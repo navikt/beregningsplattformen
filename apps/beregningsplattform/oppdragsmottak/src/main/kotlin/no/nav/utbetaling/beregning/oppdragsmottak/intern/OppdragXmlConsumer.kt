@@ -11,23 +11,11 @@ import no.nav.utbetaling.beregning.mq.MQConfig
 import no.nav.utbetaling.beregning.oppdrag.Oppdrag
 
 internal class OppdragXmlConsumer(
-    config: Map<String, String> = System.getenv(),
+    config: MQConfig,
     private val oppdragslyttere: List<Oppdragslytter> = emptyList(),
 ) : AutoCloseable {
-    private fun Map<String, String>.configFor(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }
-
-    private val mqConfig =
-        MQConfig(
-            host = config.configFor("OPPDRAGSMOTTAK_MQ_HOST"),
-            port = config.configFor("OPPDRAGSMOTTAK_MQ_PORT").toInt(),
-            channel = config.configFor("OPPDRAGSMOTTAK_MQ_CHANNEL"),
-            manager = config.configFor("OPPDRAGSMOTTAK_MQ_MANAGER"),
-            username = config.configFor("OPPDRAGSMOTTAK_MQ_USERNAME"),
-            password = config.configFor("OPPDRAGSMOTTAK_MQ_PASSWORD"),
-        )
-
-    private val queueName = config.configFor("OPPDRAGSMOTTAK_MQ_QUEUE")
-    private val consumer = DefaultMQConsumer(DefaultMQ(mqConfig), MQQueue(queueName), ::onMessage)
+    private val queueName = config.queueName
+    private val consumer = DefaultMQConsumer(DefaultMQ(config), MQQueue(queueName), ::onMessage)
 
     fun start() {
         consumer.start()

@@ -251,4 +251,5 @@ data class MQConfig(
     val manager: String,
     val username: String,
     val password: String,
+    val queueName: String,
 )
