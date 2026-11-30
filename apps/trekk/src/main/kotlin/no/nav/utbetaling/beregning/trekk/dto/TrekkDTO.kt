@@ -13,7 +13,7 @@ data class TrekkDTO(
 
 @Serializable
 data class Trekk(
-    var id: Long? = null,
+    val id: Long? = null,
     val trekkvedtakId: Long? = null,
     val kodeTrekktype: String,
     val kreditorIdTss: String? = null,
@@ -37,7 +37,7 @@ data class Trekk(
 
 @Serializable
 data class Perioder(
-    val periode: MutableList<Periode> = mutableListOf(),
+    val periode: List<Periode> = emptyList(),
 )
 
 @Serializable
@@ -53,7 +53,7 @@ data class Periode(
 
 @Serializable
 data class Fagomraader(
-    val fagomraade: MutableList<Fagomraade> = mutableListOf(),
+    val fagomraade: List<Fagomraade> = emptyList(),
 )
 
 @Serializable

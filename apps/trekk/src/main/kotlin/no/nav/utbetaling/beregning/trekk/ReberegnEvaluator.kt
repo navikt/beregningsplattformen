@@ -1,82 +1,67 @@
 package no.nav.utbetaling.beregning.trekk
 
-import kotlin.collections.intersect
-
-import no.nav.utbetaling.beregning.trekk.domain.TrekkFagomraade
 import no.nav.utbetaling.beregning.trekk.domain.Trekkvedtak
-import no.nav.utbetaling.beregning.trekk.dto.Fagomraade
 import no.nav.utbetaling.beregning.trekk.dto.Trekk
 
 object ReberegnEvaluator {
-    // ersom det er endring på saldobeløp, periodedatoer, periodestatus, trekkvedtakstatus eller fagområder vil det påvirke trekkberegningen.
+    // dersom det er endring på saldobeløp, periodedatoer, periodestatus, trekkvedtakstatus eller fagområder vil det påvirke trekkberegningen.
     // De trekkvedtakene som OS sender vil inneholde kun de fagområder og trekkperioder som har løpenr = 9999. Normalt vil de også ha en feilregertreringskode = N (dvs ikke feilregistrert).
     // Ved patch-jobber på OS kan det forekomme at fagområder eller trekkperioder med løpenr = 9999 vil få feilregistreringskode = J (dvs feilregistrert). Dette må følgelig også håndteres på mottakssiden.
+
     fun erReberegningPaakrevd(
         eksisterendeTrekkVedtak: Trekkvedtak,
         endredeTrekkvedtak: Trekk,
+    ): Boolean = erReberegningPaakrevd(eksisterendeTrekkVedtak, endredeTrekkvedtak.valider())
+
+    internal fun erReberegningPaakrevd(
+        eksisterende: Trekkvedtak,
+        endret: ValidertTrekk,
     ): Boolean =
-        erTrekkvedtakSaldoEllerGyldigTomEndret(eksisterendeTrekkVedtak, endredeTrekkvedtak) ||
-            erTrekkperiodeendret(eksisterendeTrekkVedtak, endredeTrekkvedtak) ||
-            erTrekkStatusEndret(eksisterendeTrekkVedtak, endredeTrekkvedtak)
+        erSaldoEllerGyldigTomEndret(eksisterende, endret.trekk) ||
+            erTrekkstatusEndret(eksisterende, endret.trekk) ||
+            erTrekkperiodeEndret(eksisterende, endret) ||
+            erFagomraaderEndret(eksisterende, endret.trekk)
 
-    private fun erTrekkStatusEndret(
-        eksisterendeTrekkVedtak: Trekkvedtak,
-        endredeTrekkvedtak: Trekk,
+    private fun erSaldoEllerGyldigTomEndret(
+        eksisterende: Trekkvedtak,
+        endret: Trekk,
+    ): Boolean =
+        eksisterende.belopSaldo?.stripTrailingZeros() != endret.belopSaldo?.stripTrailingZeros() ||
+            eksisterende.gyldigTom != endret.datoGyldigTom
+
+    private fun erTrekkstatusEndret(
+        eksisterende: Trekkvedtak,
+        endret: Trekk,
+    ): Boolean = eksisterende.trekkstatus.name != endret.trekkstatus
+
+    private fun erTrekkperiodeEndret(
+        eksisterende: Trekkvedtak,
+        endret: ValidertTrekk,
     ): Boolean {
-        val eksisterendeTrekkFagomraader: Map<String, TrekkFagomraade> = eksisterendeTrekkVedtak.fagomraader.associateBy { it.fagomraadeKode }
-        val endredeTrekkFagomraader: Map<String, Fagomraade> =
-            endredeTrekkvedtak.fagomraader.fagomraade
-                .filter { it.lopenrFagomraade == 9999 }
-                .associateBy { it.kodeFagomraade }
+        val eksisterendePerioder = eksisterende.trekkperioder.associateBy { it.datoFom to it.datoTom }
+        val mottattePerioder =
+            endret.trekk.perioder.periode
+                .associateBy { it.periodeFomDato to it.periodeTomDato }
+        if (eksisterendePerioder.keys != mottattePerioder.keys) return true
 
-        val endretFagomraadeStatus =
-            eksisterendeTrekkFagomraader.keys.intersect(endredeTrekkFagomraader.keys).any { fagomraadeKode ->
-                val eksisterendeFagomraade = eksisterendeTrekkFagomraader.getValue(fagomraadeKode)
-                val endretFagomraade = endredeTrekkFagomraader.getValue(fagomraadeKode)
-                val endretFagomraadeErAktiv = endretFagomraade.feilRegFagomraade == "N"
-                eksisterendeFagomraade.aktiv != endretFagomraadeErAktiv
-            }
-
-        val nyeFagomraader = endredeTrekkFagomraader.keys.any { it !in eksisterendeTrekkFagomraader }
-        val fjernedeFagomraader = eksisterendeTrekkFagomraader.keys.any { it !in endredeTrekkFagomraader }
-        val endretTrekkvedtakStatus =
-            eksisterendeTrekkVedtak.trekkstatus.name
-                .equals(endredeTrekkvedtak.trekkstatus, ignoreCase = true)
-                .not()
-
-        return nyeFagomraader || endretFagomraadeStatus || endretTrekkvedtakStatus || fjernedeFagomraader
+        return mottattePerioder.any { (noekkel, periode) ->
+            val lagret = eksisterendePerioder.getValue(noekkel)
+            lagret.sats.compareTo(requireNotNull(periode.sats)) != 0 ||
+                lagret.satstype != endret.satstype ||
+                lagret.feilReg != (periode.feilRegPeriode == "J")
+        }
     }
 
-    private fun erTrekkperiodeendret(
-        eksisterendeTrekkvedtak: Trekkvedtak,
-        endretTrekkvedtak: Trekk,
+    private fun erFagomraaderEndret(
+        eksisterende: Trekkvedtak,
+        endret: Trekk,
     ): Boolean {
-        val nyTrekkperiode =
-            endretTrekkvedtak.perioder.periode.any { endretPeriod ->
-                eksisterendeTrekkvedtak.trekkperioder.none { it.datoFom == endretPeriod.periodeFomDato && it.datoTom == endretPeriod.periodeTomDato }
-            }
-        val trekkperiodeEndret =
-            eksisterendeTrekkvedtak.trekkperioder.any { eksisterendePeriod ->
-                val endretPeriod =
-                    endretTrekkvedtak.perioder.periode
-                        .filter { it.lopenrPeriode == 9999 }
-                        .find { it.periodeFomDato == eksisterendePeriod.datoFom && it.periodeTomDato == eksisterendePeriod.datoTom }
-                        ?: return true
+        val eksisterendeFagomraader = eksisterende.fagomraader.associateBy { it.fagomraadeKode }
+        val mottatteFagomraader = endret.fagomraader.fagomraade.associateBy { it.kodeFagomraade }
+        if (eksisterendeFagomraader.keys != mottatteFagomraader.keys) return true
 
-                val endretSats = eksisterendePeriod.sats != endretPeriod.sats
-
-                val endretPeriodIsInactive = endretPeriod.feilRegPeriode.equals("J", true)
-
-                val endretStatus = eksisterendePeriod.feilReg != endretPeriodIsInactive
-                endretSats || endretStatus || nyTrekkperiode
-            }
-
-        return trekkperiodeEndret
+        return mottatteFagomraader.any { (kode, fagomraade) ->
+            eksisterendeFagomraader.getValue(kode).aktiv != (fagomraade.feilRegFagomraade == "N")
+        }
     }
-
-    private fun erTrekkvedtakSaldoEllerGyldigTomEndret(
-        eksisterendeTrekkVedtak: Trekkvedtak,
-        changedTrekkvedtak: Trekk,
-    ) = eksisterendeTrekkVedtak.belopSaldo != changedTrekkvedtak.belopSaldo ||
-        eksisterendeTrekkVedtak.gyldigTom != changedTrekkvedtak.datoGyldigTom
 }

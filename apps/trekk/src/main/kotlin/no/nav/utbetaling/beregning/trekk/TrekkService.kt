@@ -6,6 +6,7 @@ import kotliquery.TransactionalSession
 
 import no.nav.utbetaling.beregning.log.Log
 import no.nav.utbetaling.beregning.trekk.domain.SatsType
+import no.nav.utbetaling.beregning.trekk.domain.Trekkvedtak
 import no.nav.utbetaling.beregning.trekk.domain.TrekkvedtakId
 import no.nav.utbetaling.beregning.trekk.dto.Trekk
 import no.nav.utbetaling.beregning.trekk.repository.TrekkFagomraadeRepository
@@ -26,33 +27,40 @@ class TrekkService(
 ) {
     private val endringsplanlegger = TrekkvedtakEndringsplanlegger()
 
-    fun lagreTrekkvedtakBevis(trekkJson: String) =
-        dataSource.transaction { session ->
-            trekkvedtakHistorikkRepository.insertTrekkvedtak(trekkJson, session)
-        }
+    fun lagreTrekkvedtakBevis(
+        trekkJson: String,
+        meldingsId: String? = null,
+    ) = dataSource.transaction { session ->
+        trekkvedtakHistorikkRepository.insertTrekkvedtak(trekkJson, session, meldingsId)
+    }
 
     fun lagEllerOppdaterTrekkvedtak(trekk: Trekk) {
+        val validertTrekk = trekk.valider()
         dataSource.transaction { session ->
-            when (trekkvedtakRepository.existsByOsId(trekk.trekkvedtakId!!, session)) {
-                true -> oppdaterTrekkvedtak(trekk, session)
-                false -> lagTrekkvedtak(trekk, session)
+            val eksternId = requireNotNull(trekk.trekkvedtakId)
+            val eksisterende = trekkvedtakRepository.findByEksternTrekkId(eksternId, session)
+            if (eksisterende == null) {
+                lagTrekkvedtak(validertTrekk, session)
+            } else {
+                oppdaterTrekkvedtak(validertTrekk, eksisterende, session)
             }
         }
     }
 
-    fun lagTrekkvedtak(
-        newTrekkvedtak: Trekk,
+    private fun lagTrekkvedtak(
+        validertTrekk: ValidertTrekk,
         tx: TransactionalSession,
     ) {
-        Log.info("Oppretter nytt trekkvedtak for OS-trekkId: ${newTrekkvedtak.trekkvedtakId}")
+        val nyttTrekkvedtak = validertTrekk.trekk
+        Log.info("Oppretter nytt trekkvedtak for OS-trekkId: ${nyttTrekkvedtak.trekkvedtakId}")
         val trekkId =
-            trekkvedtakRepository.insertTrekkvedtak(newTrekkvedtak.toTrekkVedtak(), tx)
-                ?: throw IllegalStateException("Kunne ikke opprette trekkvedtak for debitorId: ${newTrekkvedtak.debitorId}")
+            trekkvedtakRepository.insertTrekkvedtak(nyttTrekkvedtak.toTrekkVedtak(), tx)
+                ?: throw IllegalStateException("Kunne ikke opprette trekkvedtak for debitorId: ${nyttTrekkvedtak.debitorId}")
 
-        val endringsplan = endringsplanlegger.planlegg(newTrekkvedtak)
+        val endringsplan = endringsplanlegger.planlegg(nyttTrekkvedtak)
         endringsplan.nyePerioder.forEach { periode ->
             trekkperiodeRepository.insertTrekkperiode(
-                trekkperiode = periode.toTrekkperiode(trekkId, SatsType.valueOf(newTrekkvedtak.kodeTrekkAlternativ.substring(3, 4))),
+                trekkperiode = periode.toTrekkperiode(trekkId, validertTrekk.satstype),
                 session = tx,
             )
         }
@@ -65,53 +73,51 @@ class TrekkService(
         Log.info("Trekkvedtak opprettet med id: $trekkId")
     }
 
-    fun oppdaterTrekkvedtak(
-        changedTrekkvedtak: Trekk,
+    private fun oppdaterTrekkvedtak(
+        validertTrekk: ValidertTrekk,
+        eksisterendeTrekkvedtak: Trekkvedtak,
         tx: TransactionalSession,
-    ): Trekk {
-        Log.info("Oppdaterer trekkvedtak for OS-trekkId: ${changedTrekkvedtak.trekkvedtakId}")
-        val existingTrekkvedtak =
-            trekkvedtakRepository.findByEksternTrekkId(changedTrekkvedtak.trekkvedtakId!!, tx)
-                ?: throw IllegalStateException("Kunne ikke finne trekkvedtak for eksternTrekkId ${changedTrekkvedtak.trekkvedtakId} og debitorId ${changedTrekkvedtak.debitorId}")
-        val trekkvedtakId = existingTrekkvedtak.id!!
-        val endringsplan = endringsplanlegger.planlegg(changedTrekkvedtak, existingTrekkvedtak)
+    ) {
+        val endretTrekkvedtak = validertTrekk.trekk
+        Log.info("Oppdaterer trekkvedtak for OS-trekkId: ${endretTrekkvedtak.trekkvedtakId}")
+        val trekkvedtakId = checkNotNull(eksisterendeTrekkvedtak.id)
+        val endringsplan = endringsplanlegger.planlegg(endretTrekkvedtak, eksisterendeTrekkvedtak)
 
-        trekkvedtakRepository.updateTrekkvedtak(trekkvedtakId, changedTrekkvedtak.toTrekkVedtak(), tx)
-        lagreTrekkperioder(endringsplan, changedTrekkvedtak, trekkvedtakId, tx)
+        trekkvedtakRepository.updateTrekkvedtak(trekkvedtakId, endretTrekkvedtak.toTrekkVedtak(), tx)
+        lagreTrekkperioder(endringsplan, validertTrekk.satstype, trekkvedtakId, tx)
         lagreFagomraader(endringsplan, trekkvedtakId, tx)
 
-        val recalculateNecessary = ReberegnEvaluator.erReberegningPaakrevd(existingTrekkvedtak, changedTrekkvedtak)
-        if (recalculateNecessary) {
-            Log.info("Reberegning av trekkvedtak med OS-trekkId ${changedTrekkvedtak.trekkvedtakId} er nødvendig.")
+        val reberegningPaakrevd = ReberegnEvaluator.erReberegningPaakrevd(eksisterendeTrekkvedtak, validertTrekk)
+        if (reberegningPaakrevd) {
+            Log.info("Reberegning av trekkvedtak med OS-trekkId ${endretTrekkvedtak.trekkvedtakId} er nødvendig.")
+            trekkvedtakRepository.updateTrekkvedtakReberegningstidspkt(trekkvedtakId, tx)
         }
-        trekkvedtakRepository.updateTrekkvedtakReberegningstidspkt(trekkvedtakId, tx)
-        Log.info("Trekkvedtak med OS-trekkId ${changedTrekkvedtak.trekkvedtakId} endret")
-        return changedTrekkvedtak.apply { id = trekkvedtakId.id }
+        Log.info("Trekkvedtak med OS-trekkId ${endretTrekkvedtak.trekkvedtakId} endret")
     }
 
     private fun lagreTrekkperioder(
         endringsplan: TrekkvedtakEndringsplan,
-        changedTrekkvedtak: Trekk,
+        satstype: SatsType,
         trekkvedtakId: TrekkvedtakId,
         session: TransactionalSession,
     ) {
+        endringsplan.fjernedePerioder.forEach { periode ->
+            trekkperiodeRepository.deleteByTrekkvedtakIdAndPeriode(
+                trekkvedtakId = trekkvedtakId,
+                periode = periode,
+                session = session,
+            )
+        }
         endringsplan.nyePerioder.forEach { periode ->
             trekkperiodeRepository.insertTrekkperiode(
-                trekkperiode = periode.toTrekkperiode(trekkvedtakId.id, SatsType.valueOf(changedTrekkvedtak.kodeTrekkAlternativ.substring(3, 4))),
+                trekkperiode = periode.toTrekkperiode(trekkvedtakId.id, satstype),
                 session = session,
             )
         }
         endringsplan.oppdatertePerioder.forEach { periode ->
             trekkperiodeRepository.updateTrekkperiode(
                 trekkvedtakId = trekkvedtakId,
-                trekkperiode = periode.toTrekkperiode(trekkvedtakId.id, SatsType.valueOf(changedTrekkvedtak.kodeTrekkAlternativ.substring(3, 4))),
-                session = session,
-            )
-        }
-        endringsplan.fjernedePerioder.forEach { periode ->
-            trekkperiodeRepository.deleteByTrekkvedtakIdAndPeriode(
-                trekkvedtakId = trekkvedtakId,
-                periode = periode,
+                trekkperiode = periode.toTrekkperiode(trekkvedtakId.id, satstype),
                 session = session,
             )
         }

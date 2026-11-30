@@ -14,8 +14,9 @@ import no.nav.utbetaling.beregning.trekk.dto.Trekk
 object TrekkConverter {
     fun Trekk.toTrekkVedtak(): Trekkvedtak =
         Trekkvedtak(
-            eksternTrekkId = trekkvedtakId,
+            eksternTrekkId = requireNotNull(trekkvedtakId) { "Ekstern trekk-ID mangler" },
             trekktypeKode = kodeTrekktype,
+            kodeTrekkAlternativ = kodeTrekkAlternativ,
             kreditorIdTss = kreditorIdTss,
             kreditorTrekkId = kreditorTrekkId,
             kreditorRef = kreditorRef,
@@ -47,7 +48,7 @@ object TrekkConverter {
             trekkvedtakId = trekkvedtakId,
             datoFom = periodeFomDato,
             datoTom = periodeTomDato,
-            sats = sats!!,
+            sats = requireNotNull(sats) { "Sats mangler i trekkperioden" },
             satstype = satstype,
             feilReg = !("N".equals(feilRegPeriode, ignoreCase = true) && lopenrPeriode == 9999),
             bruker = brukerIdPeriode,
@@ -64,7 +65,7 @@ object TrekkConverter {
             kreditorRef = kreditorRef,
             kreditorKid = kreditorKid,
             debitorId = debitorId,
-            kodeTrekkAlternativ = belopSaldo?.let { "SAL" } ?: "LOP",
+            kodeTrekkAlternativ = kodeTrekkAlternativ,
             belopSaldo = belopSaldo,
             datoPriFom = datoPriFom,
             datoGyldigTom = gyldigTom,
@@ -84,7 +85,7 @@ object TrekkConverter {
                                     feilRegFagomraade = if (it.aktiv) "N" else "J",
                                     tidsPktRegFagomraade = it.tidspktReg,
                                 )
-                            }.toMutableList(),
+                            },
                 ),
             perioder =
                 Perioder(
@@ -96,11 +97,11 @@ object TrekkConverter {
                                     periodeTomDato = it.datoTom,
                                     sats = it.sats,
                                     lopenrPeriode = 9999,
-                                    feilRegPeriode = if (it.feilReg) "N" else "J",
+                                    feilRegPeriode = if (it.feilReg) "J" else "N",
                                     brukerIdPeriode = it.bruker,
                                     tidsPktRegPeriode = it.tidspktReg,
                                 )
-                            }.toMutableList(),
+                            },
                 ),
         )
 }

@@ -14,7 +14,7 @@ data class Trekkperiode(
     val datoTom: LocalDate? = null,
     val sats: BigDecimal,
     val satstype: SatsType,
-    var feilReg: Boolean = false,
+    val feilReg: Boolean = false,
     val bruker: String,
     val tidspktReg: LocalDateTime,
 ) {

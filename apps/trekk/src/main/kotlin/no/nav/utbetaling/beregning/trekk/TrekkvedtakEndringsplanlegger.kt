@@ -13,25 +13,25 @@ class TrekkvedtakEndringsplanlegger {
         eksisterendeTrekk: Trekkvedtak? = null,
     ): TrekkvedtakEndringsplan {
         val eksisterendePerioder = eksisterendeTrekk?.trekkperioder.orEmpty()
+        val mottattePerioder = mottatteTrekk.perioder.periode.filter { it.lopenrPeriode == 9999 }
+        val mottatteFagomraader = mottatteTrekk.fagomraader.fagomraade.filter { it.lopenrFagomraade == 9999 }
         val eksisterendePeriodenoekler = eksisterendePerioder.map { it.datoFom to it.datoTom }.toSet()
         val mottattePeriodenoekler =
-            mottatteTrekk.perioder.periode
+            mottattePerioder
                 .map { it.periodeFomDato to it.periodeTomDato }
                 .toSet()
         val (oppdatertePerioder, nyePerioder) =
-            mottatteTrekk.perioder.periode
-                .filter { it.lopenrPeriode == 9999 }
+            mottattePerioder
                 .partition { (it.periodeFomDato to it.periodeTomDato) in eksisterendePeriodenoekler }
 
         val eksisterendeFagomraader = eksisterendeTrekk?.fagomraader.orEmpty()
         val eksisterendeFagomraadekoder = eksisterendeFagomraader.map { it.fagomraadeKode }.toSet()
         val mottatteFagomraadekoder =
-            mottatteTrekk.fagomraader.fagomraade
+            mottatteFagomraader
                 .map { it.kodeFagomraade }
                 .toSet()
         val (oppdaterteFagomraader, nyeFagomraader) =
-            mottatteTrekk.fagomraader.fagomraade
-                .filter { it.lopenrFagomraade == 9999 }
+            mottatteFagomraader
                 .partition { it.kodeFagomraade in eksisterendeFagomraadekoder }
 
         return TrekkvedtakEndringsplan(

@@ -1,35 +1,22 @@
 package no.nav.utbetaling.beregning.trekk.utils
 
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import javax.sql.DataSource
 
-import kotlin.reflect.full.memberProperties
-import kotlin.reflect.full.primaryConstructor
-
 import kotliquery.Row
-import kotliquery.TransactionalSession
 import kotliquery.sessionOf
 import kotliquery.using
 
+val oppdragTidssone: ZoneId = ZoneId.of("Europe/Oslo")
+
+fun Row.oppdragTidspunkt(kolonne: String): LocalDateTime = underlying.getObject(kolonne, OffsetDateTime::class.java).atZoneSameInstant(oppdragTidssone).toLocalDateTime()
+
 object SqlUtils {
-    inline fun <reified T : Any> Row.optionalOrNull(columnLabel: String): T? =
-        runCatching {
-            this.any(columnLabel) as? T
-        }.getOrNull()
-
-    inline fun <reified T : Any> T.asMap(): Map<String, Any?> {
-        val constructorPropertyNames = T::class.primaryConstructor?.parameters?.mapNotNull { it.name }
-        val props = T::class.memberProperties.associateBy { it.name }
-        val propertyNames = constructorPropertyNames ?: props.keys.toList()
-        return propertyNames.associateWith {
-            props[it]?.get(this)
-        }
-    }
-
-    fun <A> DataSource.transaction(operation: (TransactionalSession) -> A): A =
-        using(sessionOf(this, returnGeneratedKey = true)) { session ->
-            session.transaction { tx ->
-                operation(tx)
-            }
+    fun <A> DataSource.transaction(operation: (kotliquery.TransactionalSession) -> A): A =
+        using(sessionOf(this, returnGeneratedKey = true, strict = true)) { session ->
+            session.transaction(operation)
         }
 }
 
