@@ -7,8 +7,11 @@ plugins {
 group = "no.nav.utbetaling.beregning"
 
 dependencies {
-    api(libs.micrometer.registry.prometheus)
-    api(project(":libs:mq"))
-    api(project(":libs:oppdrag"))
+    implementation(libs.micrometer.core)
+    implementation(project(":libs:mq"))
     implementation(project(":libs:log"))
+
+    api(project(":libs:oppdrag"))
+
+    testImplementation(libs.micrometer.registry.prometheus)
 }

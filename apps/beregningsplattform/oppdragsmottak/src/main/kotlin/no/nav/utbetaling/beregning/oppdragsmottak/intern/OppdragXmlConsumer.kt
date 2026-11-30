@@ -9,10 +9,10 @@ import no.nav.utbetaling.beregning.mq.DefaultMQ
 import no.nav.utbetaling.beregning.mq.DefaultMQConsumer
 import no.nav.utbetaling.beregning.mq.MQConfig
 import no.nav.utbetaling.beregning.oppdrag.Oppdrag
-import no.nav.utbetaling.beregning.oppdragsmottak.metrics.Metrics
 
 internal class OppdragXmlConsumer(
     config: Map<String, String> = System.getenv(),
+    private val oppdragslyttere: List<Oppdragslytter> = emptyList(),
 ) : AutoCloseable {
     private fun Map<String, String>.configFor(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }
 
@@ -41,8 +41,8 @@ internal class OppdragXmlConsumer(
 
     private fun onMessage(message: TextMessage) {
         val oppdrag = Oppdrag.fraXml(message.text)
+        oppdragslyttere.forEach { it.nyttOppdrag(oppdrag) }
         // TODO: Lagre i database
-        Metrics.registrerOppdrag(oppdrag)
         secureLog.info("Received MQ message: {}", oppdrag.toString())
     }
 }

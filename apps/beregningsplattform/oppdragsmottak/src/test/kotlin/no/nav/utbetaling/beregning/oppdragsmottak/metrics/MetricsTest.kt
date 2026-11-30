@@ -1,21 +1,33 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.metrics
 
+import kotlin.collections.component1
+import kotlin.collections.component2
+import kotlin.collections.map
+import kotlin.collections.plus
+
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.Tag
+import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 
 import no.nav.utbetaling.beregning.oppdrag.Oppdrag
 import no.nav.utbetaling.beregning.oppdrag.Oppdragstidslinje
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter.Companion.MOTTAK_METRICS_NAMESPACE
 
 class MetricsTest :
     FunSpec({
+
+        val registry = TestMeterRegistry()
+        val lytter = MetricsLytter(registry)
+
         beforeEach {
-            resettCounters()
+            registry.resettCounters()
         }
 
         afterEach {
-            resettCounters()
+            registry.resettCounters()
         }
 
         listOf("utbetaling", "simulering", "ugyldig_oppdrag", "ugyldig_kombinasjon").forEach { type ->
@@ -30,11 +42,11 @@ class MetricsTest :
                         else -> Oppdrag.UgyldigKombinasjon(IllegalArgumentException("Ugyldige testdata"), metrikker)
                     }
 
-                Metrics.registrerOppdrag(oppdrag)
+                lytter.nyttOppdrag(oppdrag)
 
-                antallFelt() shouldBe 1.0
-                antall(forekomst, type) shouldBe 1.0
-                Metrics.prometheusMeterRegistryMottak.relevanteMeters
+                registry.antallFelt() shouldBe 1.0
+                registry.antall(forekomst, type) shouldBe 1.0
+                registry.meters
                     .single()
                     .id.tags
                     .associate { it.key to it.value } shouldBe
@@ -49,12 +61,12 @@ class MetricsTest :
                     forekomst(felt = "et_annet_felt", tags = mapOf("annen_tag" to "annen_verdi")),
                 )
 
-            Metrics.registrerOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
+            lytter.nyttOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
 
-            Metrics.prometheusMeterRegistryMottak.relevanteMeters.size shouldBe 2
-            forekomster.forEach { antall(it) shouldBe 1.0 }
+            registry.meters.size shouldBe 2
+            forekomster.forEach { registry.antall(it) shouldBe 1.0 }
             forekomster.forEach { metrikk ->
-                Metrics.prometheusMeterRegistryMottak
+                registry
                     .get("${MOTTAK_METRICS_NAMESPACE}_${metrikk.felt}")
                     .counter()
                     .id.tags
@@ -65,10 +77,10 @@ class MetricsTest :
         test("teller hver forekomst av samme metrikk") {
             val forekomst = forekomst()
 
-            Metrics.registrerOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst)))))
+            lytter.nyttOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst)))))
 
-            antallFelt() shouldBe 2.0
-            antall(forekomst) shouldBe 2.0
+            registry.antallFelt() shouldBe 2.0
+            registry.antall(forekomst) shouldBe 2.0
         }
 
         test("skiller tellere med samme felt og ulike taggverdier") {
@@ -78,37 +90,37 @@ class MetricsTest :
                     forekomst(tags = mapOf("testtag" to "annen_verdi")),
                 )
 
-            Metrics.registrerOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
+            lytter.nyttOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
 
-            Metrics.prometheusMeterRegistryMottak.relevanteMeters.size shouldBe 2
-            forekomster.forEach { antall(it) shouldBe 1.0 }
+            registry.meters.size shouldBe 2
+            forekomster.forEach { registry.antall(it) shouldBe 1.0 }
         }
 
         test("teller på nytt ved gjentatt behandling av samme oppdrag") {
             val forekomst = forekomst()
             val oppdrag = Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst))))
 
-            repeat(2) { Metrics.registrerOppdrag(oppdrag) }
+            repeat(2) { lytter.nyttOppdrag(oppdrag) }
 
-            antallFelt() shouldBe 4.0
-            antall(forekomst) shouldBe 4.0
+            registry.antallFelt() shouldBe 4.0
+            registry.antall(forekomst) shouldBe 4.0
         }
 
         test("skiller tellere etter oppdragstype") {
             val forekomst = forekomst()
 
-            Metrics.registrerOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
-            Metrics.registrerOppdrag(Oppdrag.Simulering(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(Oppdrag.Simulering(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
 
-            antallFelt() shouldBe 2.0
-            antall(forekomst, "utbetaling") shouldBe 1.0
-            antall(forekomst, "simulering") shouldBe 1.0
+            registry.antallFelt() shouldBe 2.0
+            registry.antall(forekomst, "utbetaling") shouldBe 1.0
+            registry.antall(forekomst, "simulering") shouldBe 1.0
         }
 
         test("registrerer ingen tellere for et oppdrag uten metrikker") {
-            Metrics.registrerOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), emptyList()))
+            lytter.nyttOppdrag(Oppdrag.Utbetaling(Oppdragstidslinje(), emptyList()))
 
-            antallFelt() shouldBe 0.0
+            registry.antallFelt() shouldBe 0.0
         }
     })
 
@@ -119,26 +131,27 @@ private fun forekomst(
 
 private val Oppdrag.Metrikk.Forekomst.felt get() = tags.getValue("felt")
 private val Oppdrag.Metrikk.Forekomst.tagsUtenFelt get() = tags.minus("felt")
-private val PrometheusMeterRegistry.relevanteMeters get() = meters.filter { it.id.name.startsWith("beregningsplattformen") }
 
-private fun resettCounters() {
-    Metrics.prometheusMeterRegistryMottak.relevanteMeters.forEach { Metrics.prometheusMeterRegistryMottak.remove(it) }
-}
+private class TestMeterRegistry : PrometheusMeterRegistry(PrometheusConfig.DEFAULT) {
+    override fun getMeters() = super.meters.filter { it.id.name.startsWith("beregningsplattformen") }
 
-private fun antallFelt() =
-    Metrics.prometheusMeterRegistryMottak.relevanteMeters.sumOf {
-        Metrics.prometheusMeterRegistryMottak
-            .get(it.id.name)
-            .tags(it.id.tags)
-            .counter()
-            .count()
+    fun resettCounters() {
+        meters.forEach { remove(it) }
     }
 
-private fun antall(
-    forekomst: Oppdrag.Metrikk.Forekomst,
-    type: String = "utbetaling",
-) = Metrics.prometheusMeterRegistryMottak
-    .get("${MOTTAK_METRICS_NAMESPACE}_${forekomst.felt}")
-    .tags((forekomst.tagsUtenFelt + ("oppdragstype" to type)).map { (navn, verdi) -> Tag.of(navn, verdi) })
-    .counter()
-    .count()
+    fun antallFelt() =
+        meters.sumOf {
+            get(it.id.name)
+                .tags(it.id.tags)
+                .counter()
+                .count()
+        }
+
+    fun antall(
+        forekomst: Oppdrag.Metrikk.Forekomst,
+        type: String = "utbetaling",
+    ) = get("${MOTTAK_METRICS_NAMESPACE}_${forekomst.felt}")
+        .tags((forekomst.tagsUtenFelt + ("oppdragstype" to type)).map { (navn, verdi) -> Tag.of(navn, verdi) })
+        .counter()
+        .count()
+}

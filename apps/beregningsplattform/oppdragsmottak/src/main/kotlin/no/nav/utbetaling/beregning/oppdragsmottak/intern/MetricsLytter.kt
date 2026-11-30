@@ -1,18 +1,15 @@
-package no.nav.utbetaling.beregning.oppdragsmottak.metrics
+package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
+import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Tag
-import io.micrometer.prometheusmetrics.PrometheusConfig
-import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 
 import no.nav.utbetaling.beregning.oppdrag.Oppdrag
+import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragslytter
 
-internal const val MOTTAK_METRICS_NAMESPACE = "beregningsplattformen_beregningsplattform_mottak"
-
-object Metrics {
-    val prometheusMeterRegistryMottak =
-        PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
-
-    fun registrerOppdrag(oppdrag: Oppdrag) {
+internal class MetricsLytter(
+    private val meterRegistry: MeterRegistry,
+) : Oppdragslytter {
+    override fun nyttOppdrag(oppdrag: Oppdrag) {
         val typeTag =
             "oppdragstype" to
                 when (oppdrag) {
@@ -28,15 +25,20 @@ object Metrics {
             val felt = forekomst.tags.getValue("felt")
             val tags = (tagsUtenFelt + typeTag).map { (navn, verdi) -> Tag.of(navn, verdi) }
 
-            prometheusMeterRegistryMottak.counter("${MOTTAK_METRICS_NAMESPACE}_$felt", tags).increment()
+            meterRegistry.counter("${MOTTAK_METRICS_NAMESPACE}_$felt", tags).increment()
         }
 
         // En counter per metrikk, feltene i innsendte_felt er en tag istedenfor en egen counter
         oppdrag.metrikker.forEach { metrikk ->
             metrikk.forekomster.forEach { forekomst ->
-                val tags = (forekomst.tags + typeTag).map { (navn, verdi) -> Tag.of(navn, verdi) }
-                prometheusMeterRegistryMottak.counter(metrikk.navn, tags).increment()
+                val tags = (forekomst.tags + typeTag + modulTag).map { (navn, verdi) -> Tag.of(navn, verdi) }
+                meterRegistry.counter(metrikk.navn, tags).increment()
             }
         }
+    }
+
+    companion object {
+        private val modulTag = "modul" to "oppdragsmottak"
+        internal const val MOTTAK_METRICS_NAMESPACE = "beregningsplattformen_beregningsplattform_mottak"
     }
 }
