@@ -11,7 +11,7 @@ import {
 	Table,
 	VStack,
 } from "@navikt/ds-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type {
 	BeregningResponse,
 	EkstraInfo,
@@ -27,6 +27,11 @@ type Delberegning = Beregning["delberegninger"][number];
 function formaterDato(dato: string) {
 	const [år, måned, dag] = dato.split("-");
 	return `${dag}.${måned}.${år}`;
+}
+
+function formaterDatoTid(datoTid: string) {
+	const [dato, tid] = datoTid.split("T");
+	return `${formaterDato(dato)} ${tid.split(".")[0]}`;
 }
 
 function formaterEkstraInfo(info: EkstraInfo): string {
@@ -84,11 +89,14 @@ function totalsum(poster: { beloep: string }[]) {
 
 function Metadata({ beregning }: { beregning: Beregning }) {
 	return (
-		<HGrid columns={{ xs: 1, sm: 2, lg: 4 }} gap="space-8">
+		<HGrid columns={{ xs: 1, sm: 2, lg: 5 }} gap="space-8">
 			<Felt label="Gjelder" verdi={beregning.gjelder} />
 			<Felt label="Status" verdi={beregning.status} />
 			<Felt label="KID" verdi={beregning.kidnummer ?? "Ikke oppgitt"} />
 			<Felt label="Mottaker" verdi={beregning.utbetalesTil} />
+			{beregning.beregnet && (
+				<Felt label="Beregnet" verdi={formaterDatoTid(beregning.beregnet)} />
+			)}
 		</HGrid>
 	);
 }
@@ -264,8 +272,10 @@ function Beregningsgruppe({
 
 export function Beregningsresultater({
 	beregninger,
+	kontroller,
 }: {
 	beregninger: Beregninger;
+	kontroller?: ReactNode;
 }) {
 	const [visEkstraInfo, settVisEkstraInfo] = useState(false);
 	const [åpneRader, settÅpneRader] = useState<Set<string>>(new Set());
@@ -296,9 +306,16 @@ export function Beregningsresultater({
 		>
 			<VStack gap="space-16">
 				<HStack align="center" justify="space-between" gap="space-16">
-					<Heading level="2" size="medium">
-						Beregningsresultater
-					</Heading>
+					<HStack align="center" gap="space-16">
+						<Heading level="2" size="medium">
+							Beregningsresultater
+						</Heading>
+						{beregninger.length > 0 && kontroller && (
+							<Box style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+								{kontroller}
+							</Box>
+						)}
+					</HStack>
 					{beregninger.length > 0 && (
 						<HStack align="center" gap="space-16">
 							{alleRader.length > 0 && (

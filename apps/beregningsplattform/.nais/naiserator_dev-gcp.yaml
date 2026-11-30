@@ -78,4 +78,5 @@ spec:
           - name: "pgaudit.log_relation"
             value: "on"
   envFrom:
-    - secret: beregningsplattformen-mottak-secrets
+    - secret: beregningsplattformen-oppdragsmottak-secrets
+    - secret: beregningsplattformen-beregningsmottak-secrets

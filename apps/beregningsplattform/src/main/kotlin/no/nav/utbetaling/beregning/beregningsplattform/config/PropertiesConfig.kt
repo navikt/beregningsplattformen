@@ -12,7 +12,6 @@ import no.nav.utbetaling.beregning.jdbc.JdbcConfig
 
 private const val APPLICATION_CONF = "application"
 private const val AZUREAD_CONF = "azureAd"
-private const val MQ_CONF = "mq"
 private const val POSTGRES_CONF = "postgres"
 
 object PropertiesConfig {
@@ -25,16 +24,17 @@ object PropertiesConfig {
         }
     }
 
+    fun configFor(modul: String) =
+        config.keys().filter { it.startsWith("$modul.") }.associate {
+            (it.replace(".", "_")).uppercase() to config.property(it).getString()
+        }
+
     val applicationProperties by lazy {
         config.property(APPLICATION_CONF).getAs<ApplicationProperties>()
     }
 
     val azureAdProperties by lazy {
         config.property(AZUREAD_CONF).getAs<AzureAdProperties>()
-    }
-
-    val mqProperties by lazy {
-        config.property(MQ_CONF).getAs<MQProperties>()
     }
 
     val postgresProperties by lazy {
@@ -55,17 +55,6 @@ object PropertiesConfig {
     data class AzureAdProperties(
         val clientId: String,
         val wellKnownUrl: String,
-    )
-
-    @Serializable
-    data class MQProperties(
-        val hostname: String,
-        val port: Int,
-        val manager: String,
-        val channel: String,
-        val oppdragXmlQueue: String,
-        val username: String,
-        val password: String,
     )
 
     @Serializable

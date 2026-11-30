@@ -9,6 +9,9 @@ import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 
+import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
+import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
+import no.nav.utbetaling.beregning.beregningsmottak.Stormaskinberegning
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
 import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.applicationLifecycleConfig
@@ -20,8 +23,7 @@ import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
 import no.nav.utbetaling.beregning.jdbc.Jdbc
 import no.nav.utbetaling.beregning.jdbc.migrate
 import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.mottak.OppdragXmlConsumer
-import no.nav.utbetaling.beregning.mq.MQConfig
+import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragsmottak
 
 fun main() {
     embeddedServer(Netty, port = 8080, module = Application::beregningsplattform).start(true)
@@ -55,29 +57,34 @@ private fun Application.beregningsplattform() {
         dataSource = dataSource,
     )
 
-    val oppdragXmlConsumer =
-        OppdragXmlConsumer(
-            mqConfig =
-                MQConfig(
-                    host = PropertiesConfig.mqProperties.hostname,
-                    port = PropertiesConfig.mqProperties.port,
-                    channel = PropertiesConfig.mqProperties.channel,
-                    manager = PropertiesConfig.mqProperties.manager,
-                    username = PropertiesConfig.mqProperties.username,
-                    password = PropertiesConfig.mqProperties.password,
+    val oppdragsmottak =
+        Oppdragsmottak(
+            config = PropertiesConfig.configFor("oppdragsmottak"),
+            meterRegistry = Metrics.prometheusMeterRegistry,
+        )
+
+    val beregningsmottak =
+        Beregningsmottak(
+            config = PropertiesConfig.configFor("beregningsmottak"),
+            beregningslyttere =
+                listOf(
+                    object : Beregningslytter {
+                        override fun nyBeregning(beregning: Stormaskinberegning) {
+                            Log.info("Mottatt ny beregning fra stormaskin")
+                        }
+                    },
                 ),
-            queueName = PropertiesConfig.mqProperties.oppdragXmlQueue,
         )
 
     monitor.subscribe(ApplicationStarted) {
         Log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
-        oppdragXmlConsumer.start()
-        Log.info("Beregningsplattform applikasjonen startet og lytter på kø: ${PropertiesConfig.mqProperties.oppdragXmlQueue}")
+        oppdragsmottak.start()
+        beregningsmottak.start()
     }
     monitor.subscribe(ApplicationStopping) {
         Log.info("Beregningsplattform applikasjonen stopper")
-        oppdragXmlConsumer.close()
-        Log.info("MQ-konsument avsluttet lytting på kø: ${PropertiesConfig.mqProperties.oppdragXmlQueue}")
+        oppdragsmottak.stop()
+        beregningsmottak.stop()
     }
 }
 
