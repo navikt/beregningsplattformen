@@ -47,3 +47,5 @@ internal class BeregningConsumer(
         beregningslyttere.forEach { it.nyBeregning(stormaskinberegning) }
     }
 }
+
+json.decodeFromString<BeregningsdataMsg>(jmsMessage)
