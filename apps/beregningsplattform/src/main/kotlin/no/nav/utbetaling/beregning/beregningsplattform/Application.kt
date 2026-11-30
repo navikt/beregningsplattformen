@@ -59,8 +59,8 @@ private fun Application.beregningsplattform() {
 
     val oppdragsmottak =
         Oppdragsmottak(
-            meterRegistry = Metrics.prometheusMeterRegistry,
             config = PropertiesConfig.asMap(),
+            meterRegistry = Metrics.prometheusMeterRegistry,
         )
 
     val beregningsmottak =
