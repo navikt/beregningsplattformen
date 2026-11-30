@@ -24,6 +24,11 @@ object PropertiesConfig {
         }
     }
 
+    fun configFor(modul: String) =
+        config.keys().filter { it.startsWith("$modul.") }.associate {
+            (it.replace(".", "_")).uppercase() to config.property(it).getString()
+        }
+
     val applicationProperties by lazy {
         config.property(APPLICATION_CONF).getAs<ApplicationProperties>()
     }

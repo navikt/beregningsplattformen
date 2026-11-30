@@ -59,11 +59,13 @@ private fun Application.beregningsplattform() {
 
     val oppdragsmottak =
         Oppdragsmottak(
+            config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
         )
 
     val beregningsmottak =
         Beregningsmottak(
+            config = PropertiesConfig.configFor("beregningsmottak"),
             beregningslyttere =
                 listOf(
                     object : Beregningslytter {
