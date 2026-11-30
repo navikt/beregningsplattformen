@@ -9,12 +9,9 @@ import io.ktor.server.config.getAs
 import io.ktor.server.config.withFallback
 
 import no.nav.utbetaling.beregning.jdbc.JdbcConfig
-import no.nav.utbetaling.beregning.mq.MQConfig
 
 private const val APPLICATION_CONF = "application"
 private const val AZUREAD_CONF = "azureAd"
-private const val BEREGNINGSMOTTAK_MQ_CONF = "beregningsmottakMq"
-private const val OPPDRAGSMOTTAK_MQ_CONF = "oppdragsmottakMq"
 private const val POSTGRES_CONF = "postgres"
 
 object PropertiesConfig {
@@ -27,6 +24,8 @@ object PropertiesConfig {
         }
     }
 
+    fun asMap(): Map<String, String> = config.keys().associateWith { config.property(it).getString() }
+
     val applicationProperties by lazy {
         config.property(APPLICATION_CONF).getAs<ApplicationProperties>()
     }
@@ -37,14 +36,6 @@ object PropertiesConfig {
 
     val postgresProperties by lazy {
         config.property(POSTGRES_CONF).getAs<PostgresProperties>()
-    }
-
-    val beregningsmottakMqProperties by lazy {
-        config.property(BEREGNINGSMOTTAK_MQ_CONF).getAs<MQProperties>()
-    }
-
-    val oppdragsmottakMqProperties by lazy {
-        config.property(OPPDRAGSMOTTAK_MQ_CONF).getAs<MQProperties>()
     }
 
     @Serializable
@@ -77,28 +68,6 @@ object PropertiesConfig {
                 jdbcUrl = jdbcUrl ?: "jdbc:postgresql://$host:$port/$name",
                 username = username,
                 password = password,
-            )
-    }
-
-    @Serializable
-    data class MQProperties(
-        val host: String,
-        val port: Int,
-        val channel: String,
-        val manager: String,
-        val username: String,
-        val password: String,
-        val queue: String,
-    ) {
-        internal fun toMQConfig(): MQConfig =
-            MQConfig(
-                host = host,
-                port = port,
-                channel = channel,
-                manager = manager,
-                username = username,
-                password = password,
-                queueName = queue,
             )
     }
 }

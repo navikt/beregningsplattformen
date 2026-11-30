@@ -60,12 +60,12 @@ private fun Application.beregningsplattform() {
     val oppdragsmottak =
         Oppdragsmottak(
             meterRegistry = Metrics.prometheusMeterRegistry,
-            config = PropertiesConfig.oppdragsmottakMqProperties.toMQConfig(),
+            config = PropertiesConfig.asMap(),
         )
 
     val beregningsmottak =
         Beregningsmottak(
-            config = PropertiesConfig.beregningsmottakMqProperties.toMQConfig(),
+            config = PropertiesConfig.asMap(),
             beregningslyttere =
                 listOf(
                     object : Beregningslytter {

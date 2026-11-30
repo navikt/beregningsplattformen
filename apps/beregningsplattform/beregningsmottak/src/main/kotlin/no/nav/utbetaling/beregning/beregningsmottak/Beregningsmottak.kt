@@ -1,10 +1,9 @@
 package no.nav.utbetaling.beregning.beregningsmottak
 
 import no.nav.utbetaling.beregning.beregningsmottak.intern.BeregningConsumer
-import no.nav.utbetaling.beregning.mq.MQConfig
 
 class Beregningsmottak(
-    config: MQConfig,
+    config: Map<String, String>,
     beregningslyttere: List<Beregningslytter>,
 ) {
     private val beregningConsumer = BeregningConsumer(config, beregningslyttere)

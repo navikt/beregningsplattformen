@@ -62,7 +62,6 @@ private fun Application.trekk() {
                 manager = PropertiesConfig.mqProperties.manager,
                 username = PropertiesConfig.mqProperties.username,
                 password = PropertiesConfig.mqProperties.password,
-                queueName = PropertiesConfig.mqProperties.trekkQueue,
             ),
         )
 

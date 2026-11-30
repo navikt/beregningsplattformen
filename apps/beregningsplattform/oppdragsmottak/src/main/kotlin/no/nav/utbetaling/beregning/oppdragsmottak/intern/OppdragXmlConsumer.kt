@@ -1,4 +1,4 @@
-package no.nav.utbetaling.beregning.oppdragsmottak
+package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
@@ -7,15 +7,29 @@ import no.nav.utbetaling.beregning.log.Log
 import no.nav.utbetaling.beregning.log.secureLog
 import no.nav.utbetaling.beregning.mq.DefaultMQ
 import no.nav.utbetaling.beregning.mq.DefaultMQConsumer
+import no.nav.utbetaling.beregning.mq.DefaultMQProducer
 import no.nav.utbetaling.beregning.mq.MQConfig
 import no.nav.utbetaling.beregning.oppdrag.Oppdrag
+import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragslytter
 
 internal class OppdragXmlConsumer(
-    config: MQConfig,
+    config: Map<String, String>,
     private val oppdragslyttere: List<Oppdragslytter> = emptyList(),
 ) : AutoCloseable {
-    private val queueName = config.queueName
-    private val consumer = DefaultMQConsumer(DefaultMQ(config), MQQueue(queueName), ::onMessage)
+    private val mq =
+        DefaultMQ(
+            MQConfig(
+                host = config.hentConfig("oppdragsmottakMq.host"),
+                port = config.hentConfig("oppdragsmottakMq.port").toInt(),
+                channel = config.hentConfig("oppdragsmottakMq.channel"),
+                manager = config.hentConfig("oppdragsmottakMq.manager"),
+                username = config.hentConfig("oppdragsmottakMq.username"),
+                password = config.hentConfig("oppdragsmottakMq.password"),
+            ),
+        )
+    private val queueName = config.hentConfig("oppdragsmottakMq.queue")
+    private val consumer = DefaultMQConsumer(mq, MQQueue(queueName), ::onMessage)
+    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queueName}_BOQ"))
 
     fun start() {
         consumer.start()
@@ -34,3 +48,5 @@ internal class OppdragXmlConsumer(
         secureLog.info("Received MQ message: {}", oppdrag.toString())
     }
 }
+
+private fun Map<String, String>.hentConfig(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }

@@ -12,11 +12,21 @@ import no.nav.utbetaling.beregning.mq.DefaultMQProducer
 import no.nav.utbetaling.beregning.mq.MQConfig
 
 internal class BeregningConsumer(
-    config: MQConfig,
+    config: Map<String, String>,
     private val beregningslyttere: List<Beregningslytter> = emptyList(),
 ) : AutoCloseable {
-    private val mq = DefaultMQ(config)
-    private val queuenavn = config.queueName
+    private val mq =
+        DefaultMQ(
+            MQConfig(
+                host = config.hentConfig("beregningsmottakMq.host"),
+                port = config.hentConfig("beregningsmottakMq.port").toInt(),
+                channel = config.hentConfig("beregningsmottakMq.channel"),
+                manager = config.hentConfig("beregningsmottakMq.manager"),
+                username = config.hentConfig("beregningsmottakMq.username"),
+                password = config.hentConfig("beregningsmottakMq.password"),
+            ),
+        )
+    private val queuenavn = config.hentConfig("beregningsmottakMq.queue")
     private val consumer = DefaultMQConsumer(mq, MQQueue(queuenavn), ::onMessage)
     private val errorProducer = DefaultMQProducer(mq, MQQueue("${queuenavn}_BOQ"))
 
@@ -35,3 +45,5 @@ internal class BeregningConsumer(
         beregningslyttere.forEach { it.nyBeregning(stormaskinberegning) }
     }
 }
+
+private fun Map<String, String>.hentConfig(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }
