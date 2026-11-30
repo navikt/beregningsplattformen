@@ -5,6 +5,7 @@ import jakarta.jms.TextMessage
 
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Stormaskinberegning
+import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
 import no.nav.utbetaling.beregning.log.Log
 import no.nav.utbetaling.beregning.mq.DefaultMQ
 import no.nav.utbetaling.beregning.mq.DefaultMQConsumer
@@ -42,10 +43,9 @@ internal class BeregningConsumer(
     }
 
     private fun onMessage(message: TextMessage) {
-        // TODO mappe message til en Stormaskinberegning
-        val stormaskinberegning = Stormaskinberegning(todo = "TODO")
-        beregningslyttere.forEach { it.nyBeregning(stormaskinberegning) }
+        val jmsMessage = message.text
+        val stormaskinberegning = KotlinxJson.decodeFromString<Stormaskinberegning>(jmsMessage)
+
     }
 }
 
-json.decodeFromString<BeregningsdataMsg>(jmsMessage)
