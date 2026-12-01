@@ -17,6 +17,7 @@ flyway = "13.12.2"
 hikaricp = "7.1.0"
 kotliquery = "2.1.3"
 postgresql = "42.7.14"
+jdbi = "3.55.0"
 
 # Serialization
 jackson = "2.23.0"
@@ -53,6 +54,8 @@ postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" 
 kotliquery = { module = "no.nav:kotliquery", version.ref = "kotliquery" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
+jdbi-core = { module = "org.jdbi:jdbi3-core", version.ref = "jdbi" }
+jdbi-kotlin = { module = "org.jdbi:jdbi3-kotlin", version.ref = "jdbi" }
 
 # Micrometer
 micrometer-core = { module = "io.micrometer:micrometer-core", version.ref = "micrometerVersion" }
