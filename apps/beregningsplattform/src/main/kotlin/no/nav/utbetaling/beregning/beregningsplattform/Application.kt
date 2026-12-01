@@ -13,7 +13,6 @@ import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
 import no.nav.utbetaling.beregning.beregningsmottak.Stormaskinberegning
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
-import no.nav.utbetaling.beregning.beregningsplattform.config.Profile
 import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.applicationLifecycleConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.commonConfig
@@ -57,7 +56,7 @@ private fun Application.beregningsplattform() {
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
             dataSource = dataSource,
-            utfoerMigrering = PropertiesConfig.applicationProperties.profile != Profile.PROD
+            brukDatabase = false,
         )
 
     val beregningsmottak =
@@ -77,7 +76,6 @@ private fun Application.beregningsplattform() {
         Log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
         oppdragsmottak.start()
         beregningsmottak.start()
-
     }
     monitor.subscribe(ApplicationStopping) {
         Log.info("Beregningsplattform applikasjonen stopper")

@@ -20,10 +20,10 @@ class Oppdragsmottak(
     config: Map<String, String> = System.getenv(),
     oppdragslyttere: List<Oppdragslytter> = emptyList(),
     dataSource: DataSource,
-    utfoerMigrering: Boolean,
+    brukDatabase: Boolean,
 ) {
     init {
-        if (utfoerMigrering) {
+        if (brukDatabase) {
             Log.info("Kjører migreringer for oppdragsmottak")
             dataSource.migrate(schema = "oppdragsmottak") {
                 locations("classpath:db/migration/oppdragmottak")
@@ -39,6 +39,7 @@ class Oppdragsmottak(
             config = config,
             oppdragslyttere = listOf(MetricsLytter(meterRegistry)) + oppdragslyttere,
             jdbi = jdbi,
+            brukDatabase = brukDatabase,
         )
 
     fun hentOppdragstidslinje(

@@ -16,7 +16,7 @@ internal class OppdragXmlConsumer(
     config: Map<String, String> = System.getenv(),
     private val oppdragslyttere: List<Oppdragslytter> = emptyList(),
     private val jdbi: Jdbi,
-    private val lagreData: Boolean
+    private val brukDatabase: Boolean,
 ) : AutoCloseable {
     private fun Map<String, String>.configFor(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }
 
@@ -44,7 +44,7 @@ internal class OppdragXmlConsumer(
     }
 
     private fun onMessage(message: TextMessage) {
-        if (lagreData) {
+        if (brukDatabase) {
             lagreOppdrag(message)
         } else {
             val oppdrag = Oppdrag.fraXml(message.text)
