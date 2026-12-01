@@ -4,12 +4,14 @@ import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Tag
 
 import no.nav.utbetaling.beregning.oppdrag.Oppdrag
-import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragslytter
 
 internal class MetricsLytter(
     private val meterRegistry: MeterRegistry,
-) : Oppdragslytter {
-    override fun nyttOppdrag(oppdrag: Oppdrag) {
+) : InternOppdragslytter {
+    override fun nyttOppdrag(
+        xml: String,
+        oppdrag: Oppdrag,
+    ) {
         val typeTag =
             "oppdragstype" to
                 when (oppdrag) {
