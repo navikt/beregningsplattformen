@@ -51,10 +51,10 @@ internal class TrekkServiceTest :
             dataSource.transaction { transaksjon ->
                 transaksjon.single(
                     queryOf(
-                        "SELECT tidspkt_reberegning FROM trekkvedtak WHERE ekstern_trekk_id = :eksternId",
+                        "SELECT tidspkt_reberegning_kvalifisert FROM trekkvedtak WHERE ekstern_trekk_id = :eksternId",
                         mapOf("eksternId" to trekk.trekkvedtakId),
                     ),
-                ) { rad -> rad.instantOrNull("tidspkt_reberegning") }
+                ) { rad -> rad.instantOrNull("tidspkt_reberegning_kvalifisert") }
             }
 
         fun settReberegningstidspunktTilFortid(trekk: Trekk): Instant {
@@ -62,7 +62,7 @@ internal class TrekkServiceTest :
             dataSource.transaction { transaksjon ->
                 transaksjon.update(
                     queryOf(
-                        "UPDATE trekkvedtak SET tidspkt_reberegning = :tidspunkt WHERE ekstern_trekk_id = :eksternId",
+                        "UPDATE trekkvedtak SET tidspkt_reberegning_kvalifisert = :tidspunkt WHERE ekstern_trekk_id = :eksternId",
                         mapOf("tidspunkt" to tidspunkt.atOffset(ZoneOffset.UTC), "eksternId" to trekk.trekkvedtakId),
                     ),
                 )
