@@ -1,4 +1,4 @@
-package no.nav.utbetaling.beregning.skattekort
+package no.nav.utbetaling.beregning.skattekort.intern
 
 import kotlinx.serialization.Serializable
 
@@ -6,7 +6,7 @@ import no.nav.utbetaling.beregning.kotlinx.BigDecimalJson
 import no.nav.utbetaling.beregning.kotlinx.LocalDateJson
 
 @Serializable
-data class SkattekortBestillingResponse(
+internal data class SkattekortBestillingResponse(
     val fnr: String,
     val inntektsaar: Int,
     val kilde: String,
@@ -18,7 +18,7 @@ data class SkattekortBestillingResponse(
 )
 
 @Serializable
-data class ForskuddstrekkResponse(
+internal data class ForskuddstrekkResponse(
     val trekkode: String,
     val frikort: FrikortResponse? = null,
     val prosentkort: ProsentkortResponse? = null,
@@ -26,18 +26,18 @@ data class ForskuddstrekkResponse(
 )
 
 @Serializable
-data class FrikortResponse(
+internal data class FrikortResponse(
     val frikortBeloep: Int?,
 )
 
 @Serializable
-data class ProsentkortResponse(
+internal data class ProsentkortResponse(
     val prosentSats: BigDecimalJson,
     val antallMaanederForTrekk: BigDecimalJson? = null,
 )
 
 @Serializable
-data class TabellkortResponse(
+internal data class TabellkortResponse(
     val tabellnummer: String,
     val prosentSats: BigDecimalJson,
     val antallMaanederForTrekk: BigDecimalJson,

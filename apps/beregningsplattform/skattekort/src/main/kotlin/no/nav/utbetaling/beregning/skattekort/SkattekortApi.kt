@@ -16,11 +16,14 @@ import io.ktor.server.routing.route
 import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
 import no.nav.utbetaling.beregning.log.appLog
 import no.nav.utbetaling.beregning.log.secureLog
+import no.nav.utbetaling.beregning.skattekort.intern.SkattekortBestillingRequest
+import no.nav.utbetaling.beregning.skattekort.intern.SkattekortBestillingResponse
 
 const val SKATTEKORT_API_PATH = "/api/v1/skattekort"
 
 @OptIn(ExperimentalSerializationApi::class)
-fun Route.skattekortApi(skattekortService: SkattekortService) {
+fun Route.skattekortApi(skattekort: Skattekort) {
+    val skattekortService = skattekort.service
     route(SKATTEKORT_API_PATH) {
         post("bestill-skattekort") {
             val skattekortBestillingRequest = call.receive<SkattekortBestillingRequest>()

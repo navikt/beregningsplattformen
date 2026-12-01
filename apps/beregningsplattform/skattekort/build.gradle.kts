@@ -14,6 +14,7 @@ dependencies {
     // Libs
     implementation(project(":libs:auth"))
     implementation(project(":libs:http"))
+    implementation(project(":libs:jdbc"))
     implementation(project(":libs:kotlinx"))
     implementation(project(":libs:log"))
 }

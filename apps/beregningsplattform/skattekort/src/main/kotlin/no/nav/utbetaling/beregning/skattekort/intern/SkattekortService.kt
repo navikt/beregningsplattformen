@@ -1,4 +1,4 @@
-package no.nav.utbetaling.beregning.skattekort
+package no.nav.utbetaling.beregning.skattekort.intern
 
 import java.math.BigDecimal
 import javax.sql.DataSource
@@ -18,17 +18,13 @@ import libs.auth.ProviderUnavailable
 import no.nav.utbetaling.beregning.log.appLog
 import no.nav.utbetaling.beregning.log.secureLog
 
-class SkattekortService(
+internal class SkattekortService(
     private val dataSource: DataSource,
-    config: Map<String, String> = System.getenv(),
+    private val skattekortUrl: String,
+    private val skattekortScope: String,
     private val azureTokenProvider: AzureTokenProvider,
     private val httpKlient: HttpClient,
 ) {
-    private fun Map<String, String>.configFor(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }
-
-    private val skattekortUrl = config.configFor("SKATTEKORT_API_URL")
-    private val skattekortScope = config.configFor("SKATTEKORT_API_SCOPE")
-
     suspend fun bestillSkattekort(request: SkattekortBestillingRequest) {
         validerPersonidentOgAar(request.personIdent, request.aar)
         val accessToken =

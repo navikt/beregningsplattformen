@@ -1,76 +1,46 @@
 package no.nav.utbetaling.beregning.skattekort
 
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
+import javax.sql.DataSource
 
-data class Skattekort(
-    val id: Long? = null,
-    val personident: String,
-    val inntektsaar: Int,
-    val kilde: String,
-    val identifikator: Int?,
-    val utstedtDato: LocalDate?,
-    val tilleggsopplysning: Set<Tilleggsopplysning> = emptySet(),
-    val forskuddsTrekk: List<Forskuddstrekk> = emptyList(),
-    val tidspktReg: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC),
-)
+import io.ktor.client.plugins.logging.LogLevel
+import libs.auth.AzureTokenProvider
 
-data class Forskuddstrekk(
-    val typeForskuddsTrekk: ForskuddstrekkType,
-    val trekkKode: ForskuddstrekkKode,
-    val trekktabell: String? = null,
-    val prosentsats: BigDecimal? = null,
-    val antallMndForTrekk: BigDecimal? = null,
-    val frikortBelop: Int? = null,
-    val tidspktReg: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC),
-)
+import no.nav.utbetaling.beregning.http.HttpClientFactory
+import no.nav.utbetaling.beregning.jdbc.migrate
+import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
+import no.nav.utbetaling.beregning.log.Log
+import no.nav.utbetaling.beregning.log.httpLog
+import no.nav.utbetaling.beregning.skattekort.intern.SkattekortService
+import no.nav.utbetaling.beregning.skattekort.intern.configFor
 
-enum class ForskuddstrekkKode(
-    val value: String,
-) {
-    LOENN_FRA_HOVEDARBEIDSGIVER("loennFraHovedarbeidsgiver"),
-    LOENN_FRA_BIARBEIDSGIVER("loennFraBiarbeidsgiver"),
-    LOENN_FRA_NAV("loennFraNAV"),
-    PENSJON("pensjon"),
-    PENSJON_FRA_NAV("pensjonFraNAV"),
-    LOENN_TIL_UTENRIKSTJENESTEMANN("loennTilUtenrikstjenestemann"),
-    LOENN_KUN_TRYGDEAVGIFT_TIL_UTENLANDSK_BORGER("loennKunTrygdeavgiftTilUtenlandskBorger"),
-    LOENN_KUN_TRYGDEAVGIFT_TIL_UTENLANDSK_BORGER_SOM_GRENSEGJENGER("loennKunTrygdeavgiftTilUtenlandskBorgerSomGrensegjenger"),
-    UFOERETRYGD_FRA_NAV("ufoeretrygdFraNAV"),
-    UFOEREYTELSER_FRA_ANDRE("ufoereytelserFraAndre"),
-    INTRODUKSJONSSTOENAD("introduksjonsstoenad"),
-    ;
+class Skattekort(
+    dataSource: DataSource,
+    config: Map<String, String> = System.getenv(),
+    azureTokenProvider: AzureTokenProvider,
+) : AutoCloseable {
+    private val skattekortUrl = config.configFor("SKATTEKORT_API_URL")
+    private val skattekortScope = config.configFor("SKATTEKORT_API_SCOPE")
 
-    companion object {
-        fun fromValue(kode: String): ForskuddstrekkKode = entries.find { it.value == kode } ?: throw IllegalArgumentException("Ukjent trekkode")
+    init {
+        Log.info("Kjører migreringer for skattekort")
+        dataSource.migrate(schema = "skattekort") {
+            locations("classpath:db/migration/skattekort")
+        }
+        Log.info("Migreringer for skattekort er fullført")
     }
-}
 
-enum class Tilleggsopplysning(
-    val value: String,
-) {
-    OPPHOLD_PAA_SVALBARD("oppholdPaaSvalbard"),
-    KILDESKATT_PENSJONIST("kildeskattpensjonist"),
-    OPPHOLD_I_TILTAKSSONE("oppholdITiltakssone"),
-    KILDESKATT_PAA_LOENN("kildeskattPaaLoenn"),
-    ;
+    private val httpClient = HttpClientFactory.new(KotlinxJson, httpLog, logLevel = LogLevel.NONE)
 
-    companion object {
-        fun fromValue(value: String): Tilleggsopplysning = entries.find { it.value == value } ?: throw IllegalArgumentException("Ukjent tilleggsopplysning")
-    }
-}
+    internal val service =
+        SkattekortService(
+            dataSource = dataSource,
+            skattekortUrl = skattekortUrl,
+            skattekortScope = skattekortScope,
+            azureTokenProvider = azureTokenProvider,
+            httpKlient = httpClient,
+        )
 
-enum class ForskuddstrekkType(
-    val value: String,
-) {
-    FRIKORT("frikort"),
-    TABELLKORT("tabell"),
-    PROSENTKORT("prosent"),
-    ;
-
-    companion object {
-        fun fromValue(value: String): ForskuddstrekkType = entries.find { it.value == value } ?: throw IllegalArgumentException("Ukjent forskuddstrekktype")
+    override fun close() {
+        httpClient.close()
     }
 }

@@ -1,8 +1,8 @@
-package no.nav.utbetaling.beregning.skattekort
+package no.nav.utbetaling.beregning.skattekort.intern
 
 import kotliquery.Row
 
-class SkattekortRepository {
+internal class SkattekortRepository {
     private fun Row.toSkattekort(): Skattekort =
         Skattekort(
             id = long("id"),
