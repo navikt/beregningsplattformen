@@ -6,17 +6,14 @@ import io.kotest.matchers.shouldBe
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ServerReady
-import io.ktor.server.application.install
-import io.ktor.server.auth.Authentication
-import io.ktor.server.auth.basic
+import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import org.testcontainers.DockerClientFactory
 
-import no.nav.utbetaling.beregning.beregningsplattform.config.AUTHENTICATION_NAME
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
 import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.applicationLifecycleConfig
-import no.nav.utbetaling.beregning.beregningsplattform.config.routingConfig
+import no.nav.utbetaling.beregning.beregningsplattform.config.internalNaisRoutes
 import no.nav.utbetaling.beregning.beregningsplattform.listener.PostgresListener
 
 class DatabaseReadinessTest :
@@ -38,12 +35,9 @@ class DatabaseReadinessTest :
                 application {
                     dataSource = initializeDatabase(postgresProperties)
                     applicationLifecycleConfig(applicationState)
-                    install(Authentication) {
-                        basic(name = AUTHENTICATION_NAME) {
-                            validate { null }
-                        }
+                    routing {
+                        internalNaisRoutes(applicationState, dataSource)
                     }
-                    routingConfig(applicationState, dataSource)
                 }
                 startApplication()
 

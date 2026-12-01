@@ -14,6 +14,8 @@ include(
 )
 
 include(
+    "libs:auth",
+    "libs:jwt",
     "libs:http",
     "libs:jdbc",
     "libs:kotlinx",

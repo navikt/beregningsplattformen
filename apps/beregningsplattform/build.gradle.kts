@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":apps:beregningsplattform:skattekort"))
 
     // Libs
+    implementation(project(":libs:auth"))
     implementation(project(":libs:oppdrag"))
     implementation(project(":libs:log"))
     implementation(project(":libs:http"))
@@ -20,13 +21,13 @@ dependencies {
     implementation(project(":libs:kotlinx"))
 
     testImplementation(libs.kotliquery)
+    testImplementation(testFixtures(project(":libs:jwt")))
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotest.extensions.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
     // Ktor
     implementation(libs.ktor.server.netty)
-    implementation(libs.ktor.server.auth.jwt)
     implementation(libs.ktor.server.metrics.micrometer)
 
     // Micrometer
