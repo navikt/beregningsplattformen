@@ -56,7 +56,6 @@ private fun Application.beregningsplattform() {
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
             dataSource = dataSource,
-            brukDatabase = false,
         )
 
     val beregningsmottak =

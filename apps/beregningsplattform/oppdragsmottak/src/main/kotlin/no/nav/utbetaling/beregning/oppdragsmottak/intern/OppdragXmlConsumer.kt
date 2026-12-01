@@ -10,11 +10,9 @@ import no.nav.utbetaling.beregning.mq.MQConfig
 import no.nav.utbetaling.beregning.oppdrag.Oppdrag
 
 internal class OppdragXmlConsumer(
-    config: Map<String, String> = System.getenv(),
+    config: Map<String, String>,
     private val oppdragslyttere: List<InternOppdragslytter> = emptyList(),
 ) : AutoCloseable {
-    private fun Map<String, String>.configFor(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }
-
     private val mqConfig =
         MQConfig(
             host = config.configFor("OPPDRAGSMOTTAK_MQ_HOST"),

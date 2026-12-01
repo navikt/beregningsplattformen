@@ -16,6 +16,7 @@ import no.nav.utbetaling.beregning.oppdragsmottak.intern.LoggeLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragXmlConsumer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragsmottakRepository
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.configFor
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.somIntern
 
 class Oppdragsmottak(
@@ -23,8 +24,9 @@ class Oppdragsmottak(
     config: Map<String, String> = System.getenv(),
     oppdragslyttere: List<Oppdragslytter> = emptyList(),
     dataSource: DataSource,
-    brukDatabase: Boolean,
 ) {
+    private val brukDatabase = config.configFor("OPPDRAGSMOTTAK_DB_ENABLED").toBoolean()
+
     init {
         if (brukDatabase) {
             Log.info("Kjører migreringer for oppdragsmottak")
