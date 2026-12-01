@@ -76,16 +76,13 @@ private fun Application.beregningsplattform() {
     monitor.subscribe(ApplicationStarted) {
         Log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
         oppdragsmottak.start()
-        if (PropertiesConfig.applicationProperties.profile != Profile.PROD) {
-            beregningsmottak.start()
-        }
+        beregningsmottak.start()
+
     }
     monitor.subscribe(ApplicationStopping) {
         Log.info("Beregningsplattform applikasjonen stopper")
         oppdragsmottak.stop()
-        if (PropertiesConfig.applicationProperties.profile != Profile.PROD) {
-            beregningsmottak.stop()
-        }
+        beregningsmottak.stop()
     }
 }
 
