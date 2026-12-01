@@ -41,12 +41,6 @@ private fun Application.beregningsplattform() {
     }
     Log.info("Migreringer for skattekort er fullført")
 
-    // Log.info("Kjører migreringer for abc")
-    // dataSource.migrate(schema = "mottak") {
-    //     locations("classpath:db/migration/mo")
-    // }
-    // Log.info("Migreringer for abc er fullført")
-
     Log.info("Alle databasemigreringer er fullført")
 
     applicationLifecycleConfig(applicationState)
@@ -61,6 +55,8 @@ private fun Application.beregningsplattform() {
         Oppdragsmottak(
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
+            dataSource = dataSource,
+            brukDatabase = false,
         )
 
     val beregningsmottak =
