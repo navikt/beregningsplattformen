@@ -45,6 +45,9 @@
         "datoVedtakFom": "2026-03-02",
         "datoVedtakTom": "2026-03-06",
         "sats": 500,
+        "vedtakssats157": {
+          "vedtakssats": 500
+        },
         "fradragTillegg": "T",
         "typeSats": "DAG",
         "skyldnerId": null,
