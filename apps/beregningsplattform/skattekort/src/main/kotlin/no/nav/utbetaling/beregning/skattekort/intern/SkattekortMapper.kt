@@ -1,0 +1,56 @@
+package no.nav.utbetaling.beregning.skattekort.intern
+
+import java.math.BigDecimal
+
+import domene.skattekort.Forskuddstrekk
+import domene.skattekort.ForskuddstrekkKode
+import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.Skattekort
+import domene.skattekort.Tilleggsopplysning
+
+internal fun SkattekortBestillingResponse.toSkattekort(): Skattekort =
+    Skattekort(
+        personident = fnr,
+        inntektsaar = inntektsaar,
+        kilde = kilde,
+        identifikator = identifikator,
+        utstedtDato = utstedtDato,
+        tilleggsopplysning = tillegsopplysningList.map { Tilleggsopplysning.fromValue(it) }.toSet(),
+        forskuddsTrekk =
+            forskuddstrekkList.map { trekk ->
+                val type = getForskuddstrekkType(trekk)
+                val tabell = trekk.trekktabell
+                val prosent = trekk.prosentkort
+                val frikort = trekk.frikort
+                val prosentsats = tabell?.prosentSats ?: prosent?.prosentSats
+                val maaneder = tabell?.antallMaanederForTrekk ?: prosent?.antallMaanederForTrekk
+                require(tabell == null || tabell.tabellnummer.isNotBlank()) { "Tabellnummer mangler" }
+                require(prosentsats == null || (prosentsats in BigDecimal.ZERO..BigDecimal("100") && prosentsats.stripTrailingZeros().scale() <= 2)) {
+                    "Ugyldig prosentsats"
+                }
+                require(maaneder == null || (maaneder > BigDecimal.ZERO && maaneder <= BigDecimal("12") && maaneder.stripTrailingZeros().scale() <= 1)) {
+                    "Ugyldig antall trekkmåneder"
+                }
+                require(frikort?.frikortBeloep == null || frikort.frikortBeloep >= 0) { "Ugyldig frikortbeløp" }
+                Forskuddstrekk(
+                    trekkKode = ForskuddstrekkKode.fromValue(trekk.trekkode),
+                    typeForskuddsTrekk = type,
+                    trekktabell = tabell?.tabellnummer,
+                    prosentsats = prosentsats,
+                    antallMndForTrekk = maaneder,
+                    frikortBelop = frikort?.frikortBeloep,
+                )
+            },
+    )
+
+private fun getForskuddstrekkType(response: ForskuddstrekkResponse): ForskuddstrekkType {
+    require(listOf(response.frikort, response.trekktabell, response.prosentkort).count { it != null } == 1) {
+        "Forskuddstrekk må ha nøyaktig én trekktype"
+    }
+    return when {
+        response.frikort != null -> ForskuddstrekkType.FRIKORT
+        response.trekktabell != null -> ForskuddstrekkType.TABELLKORT
+        response.prosentkort != null -> ForskuddstrekkType.PROSENTKORT
+        else -> throw IllegalArgumentException("Trekktypen mangler")
+    }
+}

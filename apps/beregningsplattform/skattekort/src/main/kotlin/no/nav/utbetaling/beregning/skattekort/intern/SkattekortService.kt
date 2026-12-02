@@ -1,6 +1,5 @@
 package no.nav.utbetaling.beregning.skattekort.intern
 
-import java.math.BigDecimal
 import javax.sql.DataSource
 
 import io.ktor.client.HttpClient
@@ -51,59 +50,12 @@ internal class SkattekortService(
 
     fun processSkattekortBestilling(skattekortBestillingResponse: SkattekortBestillingResponse) {
         validerPersonidentOgAar(skattekortBestillingResponse.fnr, skattekortBestillingResponse.inntektsaar)
-        val skattekort = mapSkattekortResponseToSkattekort(skattekortBestillingResponse)
+        val skattekort = skattekortBestillingResponse.toSkattekort()
         secureLog.info(
             "Mottat skattekort for ${skattekort.personident} for år ${skattekort.inntektsaar} med opplysninger: $skattekort",
         )
 
         secureLog.info("Mottok skattekort for ${skattekort.personident} for år ${skattekort.inntektsaar} fra ${skattekort.kilde}")
-    }
-
-    private fun mapSkattekortResponseToSkattekort(response: SkattekortBestillingResponse): Skattekort =
-        Skattekort(
-            personident = response.fnr,
-            inntektsaar = response.inntektsaar,
-            kilde = response.kilde,
-            identifikator = response.identifikator,
-            utstedtDato = response.utstedtDato,
-            tilleggsopplysning = response.tillegsopplysningList.map { Tilleggsopplysning.fromValue(it) }.toSet(),
-            forskuddsTrekk =
-                response.forskuddstrekkList.map { trekk ->
-                    val type = getForskuddstrekkType(trekk)
-                    val tabell = trekk.trekktabell
-                    val prosent = trekk.prosentkort
-                    val frikort = trekk.frikort
-                    val prosentsats = tabell?.prosentSats ?: prosent?.prosentSats
-                    val maaneder = tabell?.antallMaanederForTrekk ?: prosent?.antallMaanederForTrekk
-                    require(tabell == null || tabell.tabellnummer.isNotBlank()) { "Tabellnummer mangler" }
-                    require(prosentsats == null || (prosentsats in BigDecimal.ZERO..BigDecimal("100") && prosentsats.stripTrailingZeros().scale() <= 2)) {
-                        "Ugyldig prosentsats"
-                    }
-                    require(maaneder == null || (maaneder > BigDecimal.ZERO && maaneder <= BigDecimal("12") && maaneder.stripTrailingZeros().scale() <= 1)) {
-                        "Ugyldig antall trekkmåneder"
-                    }
-                    require(frikort?.frikortBeloep == null || frikort.frikortBeloep >= 0) { "Ugyldig frikortbeløp" }
-                    Forskuddstrekk(
-                        trekkKode = ForskuddstrekkKode.fromValue(trekk.trekkode),
-                        typeForskuddsTrekk = type,
-                        trekktabell = tabell?.tabellnummer,
-                        prosentsats = prosentsats,
-                        antallMndForTrekk = maaneder,
-                        frikortBelop = frikort?.frikortBeloep,
-                    )
-                },
-        )
-
-    private fun getForskuddstrekkType(response: ForskuddstrekkResponse): ForskuddstrekkType {
-        require(listOf(response.frikort, response.trekktabell, response.prosentkort).count { it != null } == 1) {
-            "Forskuddstrekk må ha nøyaktig én trekktype"
-        }
-        return when {
-            response.frikort != null -> ForskuddstrekkType.FRIKORT
-            response.trekktabell != null -> ForskuddstrekkType.TABELLKORT
-            response.prosentkort != null -> ForskuddstrekkType.PROSENTKORT
-            else -> throw IllegalArgumentException("Trekktypen mangler")
-        }
     }
 
     private fun validerPersonidentOgAar(

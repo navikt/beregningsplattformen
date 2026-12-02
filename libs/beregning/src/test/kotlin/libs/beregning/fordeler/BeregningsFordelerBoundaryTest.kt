@@ -4,6 +4,10 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+import domene.skattekort.Forskuddstrekk
+import domene.skattekort.ForskuddstrekkKode
+import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.Skattekort
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -15,10 +19,6 @@ import libs.beregning.beregningsmotor.Beregningsmotor
 import libs.beregning.beregningsmotor.Skattemotor
 import libs.beregning.beregningsmotor.Trekkmotor
 import libs.beregning.beregningsmotor.Ytelsesmotor
-import libs.beregning.skattekort.domain.Forskuddstrekk
-import libs.beregning.skattekort.domain.ForskuddstrekkKode
-import libs.beregning.skattekort.domain.ForskuddstrekkType
-import libs.beregning.skattekort.domain.Skattekort
 import libs.beregning.testFordelingInput
 import libs.beregning.trekk.TrekkAlternativ
 
@@ -186,7 +186,7 @@ class BeregningsFordelerBoundaryTest :
 
             val fjoraarsSkattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2025,
                     kilde = "TEST",
                     identifikator = 1,

@@ -6,7 +6,6 @@ import libs.beregning.BigDecimalJson
 import libs.beregning.DatoIntervall
 import libs.beregning.LocalDateJson
 import libs.beregning.LocalDateTimeJson
-import libs.beregning.structural.IdValueClass
 
 @Serializable
 data class Trekkperiode(
@@ -26,5 +25,5 @@ data class Trekkperiode(
 @Serializable
 @JvmInline
 value class TrekkperiodeId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)

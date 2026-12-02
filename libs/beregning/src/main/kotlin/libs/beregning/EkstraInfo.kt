@@ -14,8 +14,6 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-import libs.beregning.structural.IdValueClass
-
 const val MASK = "***SKJULT***"
 
 @Serializable
@@ -187,15 +185,12 @@ data class TekstEkstraInfo private constructor(
 data class EkstraInfoValue(
     val verdi: String,
     val skjult: Boolean = false,
-) {
-    constructor(verdi: IdValueClass, skjult: Boolean = false) : this(verdi.id.toString(), skjult)
-}
+)
 
 object EkstraInfoDsl {
     private fun Any?.toVerdiString(): String =
         when (this) {
             is BigDecimal -> toPlainString()
-            is IdValueClass -> id.toString()
             else -> toString()
         }
 

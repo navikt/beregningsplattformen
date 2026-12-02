@@ -8,7 +8,6 @@ import kotlinx.serialization.Serializable
 
 import libs.beregning.DatoIntervall
 import libs.beregning.aktoer.AktoerId
-import libs.beregning.structural.IdValueClass
 
 data class Oppdragslinje(
     val id: OppdragslinjeId? = null,
@@ -42,5 +41,5 @@ data class Oppdragslinje(
 @Serializable
 @JvmInline
 value class OppdragslinjeId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)

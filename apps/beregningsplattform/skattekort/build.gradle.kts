@@ -12,6 +12,7 @@ dependencies {
     implementation(libs.kotliquery)
 
     // Libs
+    implementation(project(":libs:domene"))
     implementation(project(":libs:auth"))
     implementation(project(":libs:http"))
     implementation(project(":libs:jdbc"))

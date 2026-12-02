@@ -75,7 +75,7 @@ class BeregningsFordelerUtbetalesTilTest :
                 segment.ekstraInfo.first() shouldBe
                     TekstEkstraInfo(
                         grunn = EkstraInfo.Reasons.OVERSTYRT_MOTTAKER,
-                        verdier = mapOf("utbetalesTilId" verdi segment.linjeGroupKey!!.utbetalesTilId),
+                        verdier = mapOf("utbetalesTilId" verdi segment.linjeGroupKey!!.utbetalesTilId?.id),
                     )
             }
         }
@@ -152,7 +152,7 @@ class BeregningsFordelerUtbetalesTilTest :
             overstyrtSegment.ekstraInfo.first() shouldBe
                 TekstEkstraInfo(
                     grunn = EkstraInfo.Reasons.OVERSTYRT_MOTTAKER,
-                    verdier = mapOf("utbetalesTilId" verdi AktoerId(999)),
+                    verdier = mapOf("utbetalesTilId" verdi 999L),
                 )
 
             // The segment with gjelderId should not have overstyrtMottaker

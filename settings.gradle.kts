@@ -23,6 +23,7 @@ include(
     "libs:mq",
     "libs:oppdrag",
     "libs:beregning",
+    "libs:domene",
     "libs:beregningsflyt",
     "libs:tid",
 )

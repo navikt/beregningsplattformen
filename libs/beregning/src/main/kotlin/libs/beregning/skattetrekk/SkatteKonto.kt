@@ -1,6 +1,9 @@
 package libs.beregning.skattetrekk
 
-import libs.beregning.skattekort.domain.Tilleggsopplysning
+import domene.skattekort.Skattekort
+import domene.skattekort.Tilleggsopplysning
+
+fun Skattekort.skattekonto(): SkatteKonto = SkatteKonto.from(tilleggsopplysning)
 
 enum class SkatteKonto(
     val klassekode: String,

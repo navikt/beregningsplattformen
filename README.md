@@ -18,10 +18,15 @@
 │   ├── kotlinx           # JSON-oppsett og serialisering av datoer, tidspunkter og UUID-er
 │   ├── log               # logging, JSON-koding av logghendelser og TCP-sending til sikkerlogg
 │   ├── oppdrag           # leser oppdrag fra XML/JSON og bygger utbetalings- og simuleringstidslinjer
+│   ├── domene            # felles domenemodeller for beregning og skattekortmodulen
 │   ├── tid               # datoperioder og tidslinjer med operasjoner for å kombinere dem
 │
 └── documentasjon/        # intern doc
 ```
+
+Skattekortmodellen ligger i `domene.skattekort` i `libs:domene`.
+Et skattekort må ha `personident` med 11 sifre. `SkatteKonto` og
+extension-funksjonen `Skattekort.skattekonto()` ligger fortsatt i `libs:beregning`.
 
 ## Henvendelser
 
