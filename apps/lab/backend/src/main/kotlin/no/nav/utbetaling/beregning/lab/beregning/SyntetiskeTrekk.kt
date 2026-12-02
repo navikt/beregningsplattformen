@@ -3,17 +3,16 @@ package no.nav.utbetaling.beregning.lab.beregning
 import java.time.LocalDateTime
 
 import io.ktor.server.plugins.BadRequestException
-
-import no.nav.sokos.dare.poc.trekk.FagomraadeKode
-import no.nav.sokos.dare.poc.trekk.SatsType
-import no.nav.sokos.dare.poc.trekk.TrekkFagomraade
-import no.nav.sokos.dare.poc.trekk.TrekkStatus
-import no.nav.sokos.dare.poc.trekk.Trekkberegningstype
-import no.nav.sokos.dare.poc.trekk.Trekkperiode
-import no.nav.sokos.dare.poc.trekk.TrekkperiodeId
-import no.nav.sokos.dare.poc.trekk.Trekktype
-import no.nav.sokos.dare.poc.trekk.Trekkvedtak
-import no.nav.sokos.dare.poc.trekk.TrekkvedtakId
+import libs.beregning.trekk.FagomraadeKode
+import libs.beregning.trekk.SatsType
+import libs.beregning.trekk.TrekkFagomraade
+import libs.beregning.trekk.TrekkStatus
+import libs.beregning.trekk.Trekkberegningstype
+import libs.beregning.trekk.Trekkperiode
+import libs.beregning.trekk.TrekkperiodeId
+import libs.beregning.trekk.Trekktype
+import libs.beregning.trekk.Trekkvedtak
+import libs.beregning.trekk.TrekkvedtakId
 
 internal fun List<TrekkDTO>.tilTrekkvedtak(): List<Trekkvedtak> {
     forEachIndexed { index, trekk -> trekk.valider(index + 1) }

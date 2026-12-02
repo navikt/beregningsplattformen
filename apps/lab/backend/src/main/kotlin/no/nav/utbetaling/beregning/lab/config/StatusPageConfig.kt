@@ -12,8 +12,7 @@ import io.ktor.server.plugins.statuspages.StatusPagesConfig
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
-
-import no.nav.utbetaling.beregning.log.secureLog
+import libs.log.secureLog
 
 fun StatusPagesConfig.statusPageConfig() {
     exception<RequestValidationException> { call, cause ->

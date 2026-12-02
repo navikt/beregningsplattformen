@@ -6,7 +6,8 @@ import java.time.LocalDateTime
 
 import kotlinx.serialization.Serializable
 
-import no.nav.utbetaling.beregning.tid.Periode
+import libs.tid.Periode
+
 import no.nav.utbetaling.beregning.trekk.utils.IdValueClass
 
 data class Trekkvedtak(

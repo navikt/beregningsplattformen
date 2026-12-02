@@ -7,10 +7,9 @@ import kotlinx.serialization.json.Json
 import io.ktor.http.Parameters
 import io.ktor.http.ParametersBuilder
 import libs.cache.TokenCache
+import libs.http.HttpClientFactory
+import libs.log.logger
 import libs.utils.sha256
-
-import no.nav.utbetaling.beregning.http.HttpClientFactory
-import no.nav.utbetaling.beregning.log.logger
 
 /**
  * Konfigurasjon for å hente tokens fra Entra ID og validere innkommende tokens.

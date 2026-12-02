@@ -48,7 +48,7 @@ object PostgresListener : BeforeSpecListener, AfterEachListener {
      * og aktiver beforeSpec. Flyway sjekker og migrerer da skjemaet før hver testklasse.
      *
      * import io.kotest.core.spec.Spec
-     * import no.nav.utbetaling.beregning.jdbc.migrate
+     * import libs.jdbc.migrate
      *
      * override suspend fun beforeSpec(spec: Spec) {
      *     dataSource.migrate(schema = "skattekort") {

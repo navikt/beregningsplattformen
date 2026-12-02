@@ -6,9 +6,9 @@ import java.util.IdentityHashMap
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.respond
+import libs.oppdrag.UgyldigInnsendingException
 
 import no.nav.utbetaling.beregning.lab.config.createApiError
-import no.nav.utbetaling.beregning.oppdrag.UgyldigInnsendingException
 
 internal object Feilmelding {
     private fun fra(throwable: Throwable): String {

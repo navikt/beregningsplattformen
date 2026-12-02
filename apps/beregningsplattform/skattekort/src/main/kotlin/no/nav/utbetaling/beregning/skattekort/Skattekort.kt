@@ -4,12 +4,12 @@ import javax.sql.DataSource
 
 import io.ktor.client.plugins.logging.LogLevel
 import libs.auth.AzureTokenProvider
+import libs.http.HttpClientFactory
+import libs.jdbc.migrate
+import libs.kotlinx.KotlinxJson
+import libs.log.Log
+import libs.log.httpLog
 
-import no.nav.utbetaling.beregning.http.HttpClientFactory
-import no.nav.utbetaling.beregning.jdbc.migrate
-import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.log.httpLog
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortService
 import no.nav.utbetaling.beregning.skattekort.intern.configFor
 

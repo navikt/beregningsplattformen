@@ -10,9 +10,9 @@ import com.auth0.jwk.SigningKeyNotFoundException
 import io.ktor.server.auth.AuthenticationConfig
 import io.ktor.server.auth.jwt.JWTCredential
 import io.ktor.server.auth.jwt.JWTPrincipal
+import libs.log.Log
 
 import io.ktor.server.auth.jwt.jwt as ktorJwt
-import no.nav.utbetaling.beregning.log.Log
 
 /**
  * Registrerer en navngitt JWT-leverandør i Ktors Authentication-plugin.

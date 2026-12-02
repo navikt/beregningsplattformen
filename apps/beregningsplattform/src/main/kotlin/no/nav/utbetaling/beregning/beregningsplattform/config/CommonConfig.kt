@@ -26,9 +26,9 @@ import io.micrometer.core.instrument.binder.system.UptimeMetrics
 import libs.auth.AzureConfig
 import libs.auth.TokenProvider
 import libs.auth.jwt
+import libs.jdbc.isHealthy
 
 import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
-import no.nav.utbetaling.beregning.jdbc.isHealthy
 
 fun Application.commonConfig(azureConfig: AzureConfig) {
     install(Authentication) {

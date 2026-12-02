@@ -2,8 +2,8 @@ package no.nav.utbetaling.beregning.skattekort.intern
 
 import kotlinx.serialization.Serializable
 
-import no.nav.utbetaling.beregning.kotlinx.BigDecimalJson
-import no.nav.utbetaling.beregning.kotlinx.LocalDateJson
+import libs.kotlinx.BigDecimalJson
+import libs.kotlinx.LocalDateJson
 
 @Serializable
 internal data class SkattekortBestillingResponse(

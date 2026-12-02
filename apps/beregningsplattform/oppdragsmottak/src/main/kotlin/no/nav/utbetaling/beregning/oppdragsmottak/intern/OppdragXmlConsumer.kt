@@ -2,12 +2,11 @@ package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
-
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.mq.DefaultMQ
-import no.nav.utbetaling.beregning.mq.DefaultMQConsumer
-import no.nav.utbetaling.beregning.mq.MQConfig
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
+import libs.log.Log
+import libs.mq.DefaultMQ
+import libs.mq.DefaultMQConsumer
+import libs.mq.MQConfig
+import libs.oppdrag.Oppdrag
 
 internal class OppdragXmlConsumer(
     config: Map<String, String>,

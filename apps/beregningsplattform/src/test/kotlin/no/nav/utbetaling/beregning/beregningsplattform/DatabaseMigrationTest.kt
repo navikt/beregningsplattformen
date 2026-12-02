@@ -8,10 +8,10 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
+import libs.jdbc.migrate
 import org.flywaydb.core.api.FlywayException
 
 import no.nav.utbetaling.beregning.beregningsplattform.listener.PostgresListener
-import no.nav.utbetaling.beregning.jdbc.migrate
 
 private const val FIRST_SCHEMA = "jdbc_test_first"
 private const val SECOND_SCHEMA = "jdbc_test_second"

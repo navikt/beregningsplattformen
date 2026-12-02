@@ -12,10 +12,10 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import libs.kotlinx.KotlinxJson
+import libs.log.appLog
+import libs.log.secureLog
 
-import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
-import no.nav.utbetaling.beregning.log.appLog
-import no.nav.utbetaling.beregning.log.secureLog
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortBestillingRequest
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortBestillingResponse
 

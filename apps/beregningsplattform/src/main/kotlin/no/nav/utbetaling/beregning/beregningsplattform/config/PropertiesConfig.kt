@@ -10,8 +10,7 @@ import io.ktor.server.config.HoconApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.config.withFallback
 import libs.auth.AzureConfig
-
-import no.nav.utbetaling.beregning.jdbc.JdbcConfig
+import libs.jdbc.JdbcConfig
 
 private const val APPLICATION_CONF = "application"
 private const val AZUREAD_CONF = "azureAd"

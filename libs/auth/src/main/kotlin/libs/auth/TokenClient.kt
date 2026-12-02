@@ -18,9 +18,8 @@ import io.ktor.http.contentType
 import libs.cache.Cache
 import libs.cache.CacheKey
 import libs.cache.TokenCache
-
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.log.logger
+import libs.log.Log
+import libs.log.logger
 
 private val authLog = logger("auth")
 

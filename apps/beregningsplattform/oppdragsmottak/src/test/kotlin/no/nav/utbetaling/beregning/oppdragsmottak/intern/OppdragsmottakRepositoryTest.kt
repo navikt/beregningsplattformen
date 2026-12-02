@@ -7,15 +7,14 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import libs.jdbc.Jdbc
+import libs.jdbc.JdbcConfig
+import libs.jdbc.migrate
+import libs.oppdrag.Fagområde
+import libs.oppdrag.FagsystemId
+import libs.oppdrag.Oppdrag
 import org.jdbi.v3.core.Jdbi
 import org.testcontainers.containers.PostgreSQLContainer
-
-import no.nav.utbetaling.beregning.jdbc.Jdbc
-import no.nav.utbetaling.beregning.jdbc.JdbcConfig
-import no.nav.utbetaling.beregning.jdbc.migrate
-import no.nav.utbetaling.beregning.oppdrag.Fagområde
-import no.nav.utbetaling.beregning.oppdrag.FagsystemId
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
 
 class OppdragsmottakRepositoryTest :
     FunSpec({

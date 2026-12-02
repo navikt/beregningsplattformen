@@ -4,12 +4,12 @@ import kotlinx.serialization.json.Json
 
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
+import libs.log.Log
+import libs.log.secureLog
+import libs.mq.DefaultMQConsumer
+import libs.mq.DefaultMQProducer
+import libs.mq.MQ
 
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.log.secureLog
-import no.nav.utbetaling.beregning.mq.DefaultMQConsumer
-import no.nav.utbetaling.beregning.mq.DefaultMQProducer
-import no.nav.utbetaling.beregning.mq.MQ
 import no.nav.utbetaling.beregning.trekk.Metrics
 import no.nav.utbetaling.beregning.trekk.TrekkService
 import no.nav.utbetaling.beregning.trekk.dto.TrekkDTO

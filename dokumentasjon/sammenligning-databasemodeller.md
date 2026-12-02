@@ -77,7 +77,7 @@ Andre momenter:
 ## Hva modellene skal representere
 
 Modell 0 tar utgangspunkt i mottaks-apiet i sokos-dare-poc.
-De øvrige modellene 1-4 som presenteres tar utgangspunkt i pakken `no.nav.utbetaling.beregning.oppdrag` (tidslinjemodellen) som skiller mellom innsendte oppdrag og den sammenslåtte tidslinjen. Flere
+De øvrige modellene 1-4 som presenteres tar utgangspunkt i pakken `libs.oppdrag` (tidslinjemodellen) som skiller mellom innsendte oppdrag og den sammenslåtte tidslinjen. Flere
 innsendinger kan endre samme oppdrag.
 Kotlin-koden grupperer linjer i kjeder og avgjør hvilke opplysninger som gjelder i hver periode.
 

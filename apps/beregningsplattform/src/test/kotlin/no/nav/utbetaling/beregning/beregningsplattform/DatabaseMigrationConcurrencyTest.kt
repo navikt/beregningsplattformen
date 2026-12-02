@@ -15,14 +15,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import libs.jdbc.Jdbc
+import libs.jdbc.JdbcConfig
+import libs.jdbc.migrate
 import org.flywaydb.core.api.callback.Callback
 import org.flywaydb.core.api.callback.Context
 import org.flywaydb.core.api.callback.Event
 
 import no.nav.utbetaling.beregning.beregningsplattform.listener.PostgresListener
-import no.nav.utbetaling.beregning.jdbc.Jdbc
-import no.nav.utbetaling.beregning.jdbc.JdbcConfig
-import no.nav.utbetaling.beregning.jdbc.migrate
 
 private const val CONCURRENT_SCHEMA = "jdbc_test_concurrent"
 private const val MARKER_TABLE = "migration_marker"

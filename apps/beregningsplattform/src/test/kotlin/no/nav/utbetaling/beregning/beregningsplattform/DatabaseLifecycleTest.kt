@@ -10,11 +10,11 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.testApplication
+import libs.jdbc.migrate
 import org.flywaydb.core.api.FlywayException
 
 import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
 import no.nav.utbetaling.beregning.beregningsplattform.listener.PostgresListener
-import no.nav.utbetaling.beregning.jdbc.migrate
 
 private const val BROKEN_SCHEMA = "jdbc_test_broken"
 private const val DISCONNECT_SCHEMA = "jdbc_test_disconnect"

@@ -9,18 +9,18 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import libs.beregning.aktoer.AktoerId
+import libs.beregning.fordeler.SkatteKontekst
+import libs.beregning.skattekort.domain.Forskuddstrekk
+import libs.beregning.skattekort.domain.ForskuddstrekkType
+import libs.beregning.skattekort.domain.Skattekort
+import libs.beregningsflyt.Beregningsflyt
+import libs.beregningsflyt.Beregningsgrunnlag
+import libs.oppdrag.Oppdragstidslinje
+import libs.oppdrag.Personidentifikator
+import libs.tid.Periode
 
-import no.nav.sokos.dare.poc.aktoer.AktoerId
-import no.nav.sokos.dare.poc.beregning.fordeler.SkatteKontekst
-import no.nav.sokos.dare.poc.skattekort.domain.Forskuddstrekk
-import no.nav.sokos.dare.poc.skattekort.domain.ForskuddstrekkType
-import no.nav.sokos.dare.poc.skattekort.domain.Skattekort
 import no.nav.utbetaling.beregning.lab.beregning.Feilmelding.feilResponse
-import no.nav.utbetaling.beregning.oppdrag.Oppdragstidslinje
-import no.nav.utbetaling.beregning.oppdrag.Personidentifikator
-import no.nav.utbetaling.beregning.tid.Periode
-import no.nav.utbetaling.beregningsflyt.Beregningsflyt
-import no.nav.utbetaling.beregningsflyt.Beregningsgrunnlag
 
 internal const val API_V1 = "/api/v1"
 

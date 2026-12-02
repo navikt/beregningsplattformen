@@ -2,9 +2,9 @@ package no.nav.utbetaling.beregning.trekk.dto
 
 import kotlinx.serialization.Serializable
 
-import no.nav.utbetaling.beregning.kotlinx.BigDecimalJson
-import no.nav.utbetaling.beregning.kotlinx.LocalDateJson
-import no.nav.utbetaling.beregning.kotlinx.LocalDateTimeJson
+import libs.kotlinx.BigDecimalJson
+import libs.kotlinx.LocalDateJson
+import libs.kotlinx.LocalDateTimeJson
 
 @Serializable
 data class TrekkDTO(

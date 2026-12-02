@@ -15,11 +15,10 @@ import io.ktor.server.application.Application
 import io.ktor.server.auth.authentication
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.jwt.jwt
-
-import no.nav.utbetaling.beregning.http.HttpClientFactory
-import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.log.httpLog
+import libs.http.HttpClientFactory
+import libs.kotlinx.KotlinxJson
+import libs.log.Log
+import libs.log.httpLog
 
 const val AUTHENTICATION_NAME = "azureAd"
 

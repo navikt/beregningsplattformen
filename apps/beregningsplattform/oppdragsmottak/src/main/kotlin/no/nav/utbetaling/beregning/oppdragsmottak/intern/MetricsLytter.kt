@@ -2,8 +2,7 @@ package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Tag
-
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
+import libs.oppdrag.Oppdrag
 
 internal class MetricsLytter(
     private val meterRegistry: MeterRegistry,

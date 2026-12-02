@@ -14,9 +14,8 @@ import libs.auth.AzureToken
 import libs.auth.AzureTokenProvider
 import libs.auth.ProviderRejected
 import libs.auth.ProviderUnavailable
-
-import no.nav.utbetaling.beregning.log.appLog
-import no.nav.utbetaling.beregning.log.secureLog
+import libs.log.appLog
+import libs.log.secureLog
 
 internal class SkattekortService(
     private val dataSource: DataSource,

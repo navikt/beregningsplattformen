@@ -20,9 +20,8 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import libs.cache.Cache
 import libs.cache.TokenCache
-
-import no.nav.utbetaling.beregning.http.HttpClientFactory
-import no.nav.utbetaling.beregning.log.logger
+import libs.http.HttpClientFactory
+import libs.log.logger
 
 internal class TokenClientTest :
     FunSpec({
