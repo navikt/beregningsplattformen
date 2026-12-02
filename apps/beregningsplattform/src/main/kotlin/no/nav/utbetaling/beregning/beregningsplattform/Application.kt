@@ -8,6 +8,9 @@ import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import libs.jdbc.Jdbc
+import libs.jdbc.migrate
+import libs.log.Log
 
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
@@ -20,9 +23,6 @@ import no.nav.utbetaling.beregning.beregningsplattform.config.loadEnv
 import no.nav.utbetaling.beregning.beregningsplattform.config.routingConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.securityConfig
 import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
-import no.nav.utbetaling.beregning.jdbc.Jdbc
-import no.nav.utbetaling.beregning.jdbc.migrate
-import no.nav.utbetaling.beregning.log.Log
 import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragsmottak
 
 fun main() {

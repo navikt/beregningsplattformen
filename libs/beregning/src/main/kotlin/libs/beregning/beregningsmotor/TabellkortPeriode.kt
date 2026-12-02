@@ -1,0 +1,107 @@
+package libs.beregning.beregningsmotor
+
+import java.math.BigDecimal
+import java.math.BigDecimal.ZERO
+import java.math.RoundingMode
+
+import libs.beregning.EkstraInfo
+import libs.beregning.EkstraInfoDsl.verdi
+import libs.beregning.TekstEkstraInfo
+import libs.beregning.fordeler.BeregningsScratchpad
+import libs.beregning.fordeler.OppdragDelperiode
+import libs.beregning.skatt.SkattTabellDagerPeriode
+import libs.beregning.skatt.TabellkortPeriodetype
+import libs.beregning.skattekort.domain.Forskuddstrekk
+
+internal data class TabellkortPeriode(
+    val delperiode: OppdragDelperiode,
+    val scratchpad: BeregningsScratchpad,
+    val skatteGrunnlag: BigDecimal,
+    val forskuddstrekk: Forskuddstrekk,
+) {
+    fun tabellkortPeriodetype() =
+        delperiode
+            .fagomraade
+            .tabellkortPeriodetype
+
+    fun tilSkattTabellDagerPerioder(): List<SkattTabellDagerPeriode> =
+        when (tabellkortPeriodetype()) {
+            TabellkortPeriodetype.VERDIBEREGNET -> tilVerdiberegnetSkattTabellDagerPerioder()
+            TabellkortPeriodetype.KALENDERBEREGNET -> listOf(tilSkattTabellDagerPeriode())
+        }
+
+    private fun tilVerdiberegnetSkattTabellDagerPerioder(): List<SkattTabellDagerPeriode> {
+        val vedtakssats = delperiode.ytelselinjer.sumOf { it.vedtakssats ?: ZERO }
+        val bruttoYtelse = delperiode.ytelselinjer.sumOf { it.sats }.stripTrailingZeros()
+        val hverdager = delperiode.periode.hverdager
+        return listOf(
+            SkattTabellDagerPeriode(
+                bruttoYtelse = hverdager.sumOf { bruttoYtelse },
+                vedtakssats = vedtakssats,
+                antallKalenderdager = hverdager.size, // TODO: Hvorfor er disse like?
+                antallArbeidsdager = hverdager.size,
+            ),
+        )
+    }
+
+    fun tilSkattTabellDagerPeriode(): SkattTabellDagerPeriode {
+        val hverdager = delperiode.periode.hverdager
+        val sumArbeidsdagSatser = delperiode.ytelselinjer.sumOf { it.vedtakssats ?: ZERO }
+
+        return hverdager.let { arbeidsdager ->
+            SkattTabellDagerPeriode(
+                bruttoYtelse = skatteGrunnlag,
+                vedtakssats = if (arbeidsdager.isEmpty()) ZERO else sumArbeidsdagSatser.divide(BigDecimal(arbeidsdager.size), 10, RoundingMode.HALF_UP),
+                antallKalenderdager = delperiode.periode.dager.size,
+                antallArbeidsdager = arbeidsdager.size,
+            )
+        }
+    }
+}
+
+internal fun List<TabellkortPeriode>.beregnTabellkortDager(): Pair<Int, List<TekstEkstraInfo>> =
+    groupBy { it.tabellkortPeriodetype() }
+        .values
+        .fold(0 to emptyList()) { (totalDager, totalEkstraInfo), perioder ->
+            val periodetype = perioder.first().tabellkortPeriodetype()
+            val perioderForBeregning = perioder.flatMap { it.tilSkattTabellDagerPerioder() }
+
+            when (periodetype) {
+                TabellkortPeriodetype.VERDIBEREGNET -> {
+                    val partitioner = perioderForBeregning.groupBy { it.vedtakssats.stripTrailingZeros() }.values
+                    val partitionEkstraInfo =
+                        partitioner.map { partition ->
+                            partition.tilVerdiberegnetPartiInfo()
+                        }
+                    val dager = partitioner.sumOf { partition -> TabellkortPeriodetype.VERDIBEREGNET.beregnAntallDager(partition) }
+                    (totalDager + dager) to (totalEkstraInfo + partitionEkstraInfo)
+                }
+
+                TabellkortPeriodetype.KALENDERBEREGNET -> {
+                    val dager = periodetype.beregnAntallDager(perioderForBeregning)
+                    (totalDager + dager) to totalEkstraInfo
+                }
+            }
+        }
+
+internal fun List<SkattTabellDagerPeriode>.tilVerdiberegnetPartiInfo(): TekstEkstraInfo {
+    val totalArbeidsdager = sumOf { it.antallArbeidsdager }
+    require(totalArbeidsdager > 0) { "Kan ikke beregne verdiberegnet partiinformasjon uten arbeidsdager" }
+    val bruttoYtelse = sumOf { it.bruttoYtelse }
+    val vedtakssats =
+        sumOf { it.vedtakssats * BigDecimal(it.antallArbeidsdager) }
+            .divide(BigDecimal(totalArbeidsdager), 10, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+    val skattedager = TabellkortPeriodetype.VERDIBEREGNET.beregnAntallDager(this)
+
+    return TekstEkstraInfo(
+        grunn = EkstraInfo.Reasons.SKATT_TABELL_VERDIBEREGNET_PARTISJON,
+        verdier =
+            mapOf(
+                "bruttoYtelse" verdi bruttoYtelse,
+                "vedtakssats" verdi vedtakssats,
+                "arbeidsdager" verdi totalArbeidsdager,
+                "skattedager" verdi skattedager,
+            ),
+    )
+}

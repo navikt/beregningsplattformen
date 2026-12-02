@@ -5,9 +5,9 @@ import java.math.BigDecimal
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
-import no.nav.sokos.dare.poc.skattekort.domain.ForskuddstrekkKode
-import no.nav.sokos.dare.poc.skattekort.domain.ForskuddstrekkType
-import no.nav.sokos.dare.poc.trekk.Faggruppe
+import libs.beregning.skattekort.domain.ForskuddstrekkKode
+import libs.beregning.skattekort.domain.ForskuddstrekkType
+import libs.beregning.trekk.Faggruppe
 
 @Serializable
 data class SkattekortDTO(

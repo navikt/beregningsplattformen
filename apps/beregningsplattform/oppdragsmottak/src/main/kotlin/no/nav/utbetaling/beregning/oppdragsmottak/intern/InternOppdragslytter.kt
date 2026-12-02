@@ -1,6 +1,7 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
+import libs.oppdrag.Oppdrag
+
 import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragslytter
 
 internal fun interface InternOppdragslytter {

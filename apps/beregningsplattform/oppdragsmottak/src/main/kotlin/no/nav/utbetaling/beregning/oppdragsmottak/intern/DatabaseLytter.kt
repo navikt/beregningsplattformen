@@ -1,8 +1,7 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
+import libs.oppdrag.Oppdrag
 import org.jdbi.v3.core.Handle
-
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
 
 internal class DatabaseLytter(
     private val transaction: (Handle.() -> Unit) -> Unit,

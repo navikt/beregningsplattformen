@@ -2,14 +2,14 @@ package no.nav.utbetaling.beregning.beregningsmottak.intern
 
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
+import libs.log.Log
+import libs.mq.DefaultMQ
+import libs.mq.DefaultMQConsumer
+import libs.mq.DefaultMQProducer
+import libs.mq.MQConfig
 
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Stormaskinberegning
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.mq.DefaultMQ
-import no.nav.utbetaling.beregning.mq.DefaultMQConsumer
-import no.nav.utbetaling.beregning.mq.DefaultMQProducer
-import no.nav.utbetaling.beregning.mq.MQConfig
 
 internal class BeregningConsumer(
     config: Map<String, String> = System.getenv(),

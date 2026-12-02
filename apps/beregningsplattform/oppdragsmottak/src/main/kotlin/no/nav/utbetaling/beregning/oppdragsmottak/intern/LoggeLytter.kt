@@ -1,7 +1,7 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
-import no.nav.utbetaling.beregning.log.secureLog
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
+import libs.log.secureLog
+import libs.oppdrag.Oppdrag
 
 internal object LoggeLytter : InternOppdragslytter {
     override fun nyttOppdrag(

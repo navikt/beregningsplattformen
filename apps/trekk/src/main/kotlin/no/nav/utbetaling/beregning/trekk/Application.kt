@@ -13,13 +13,13 @@ import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
+import libs.jdbc.Jdbc
+import libs.jdbc.isHealthy
+import libs.jdbc.migrate
+import libs.log.Log
+import libs.mq.DefaultMQ
+import libs.mq.MQConfig
 
-import no.nav.utbetaling.beregning.jdbc.Jdbc
-import no.nav.utbetaling.beregning.jdbc.isHealthy
-import no.nav.utbetaling.beregning.jdbc.migrate
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.mq.DefaultMQ
-import no.nav.utbetaling.beregning.mq.MQConfig
 import no.nav.utbetaling.beregning.trekk.Metrics.prometheusMeterRegistry
 import no.nav.utbetaling.beregning.trekk.config.ApplicationState
 import no.nav.utbetaling.beregning.trekk.config.PropertiesConfig

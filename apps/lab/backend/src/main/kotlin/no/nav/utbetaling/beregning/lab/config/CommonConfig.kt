@@ -18,11 +18,11 @@ import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics
 import io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics
 import io.micrometer.core.instrument.binder.system.ProcessorMetrics
 import io.micrometer.core.instrument.binder.system.UptimeMetrics
+import libs.kotlinx.KotlinxJson
+import libs.log.appLog
 import org.slf4j.event.Level
 
-import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
 import no.nav.utbetaling.beregning.lab.metrics.Metrics
-import no.nav.utbetaling.beregning.log.appLog
 
 fun Application.commonConfig() {
     install(CallLogging) {

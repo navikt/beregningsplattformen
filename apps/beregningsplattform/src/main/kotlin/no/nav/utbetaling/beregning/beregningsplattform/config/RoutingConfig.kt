@@ -8,8 +8,8 @@ import kotlinx.coroutines.withContext
 import io.ktor.server.application.Application
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
+import libs.jdbc.isHealthy
 
-import no.nav.utbetaling.beregning.jdbc.isHealthy
 import no.nav.utbetaling.beregning.skattekort.skattekortApi
 
 fun Application.routingConfig(

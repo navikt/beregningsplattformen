@@ -8,13 +8,13 @@ import java.util.UUID
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
-import no.nav.utbetaling.beregning.oppdrag.Avventingsårsak
-import no.nav.utbetaling.beregning.oppdrag.Oppdragstidslinje
-import no.nav.utbetaling.beregning.oppdrag.Opplysning
-import no.nav.utbetaling.beregning.oppdrag.Organisasjonsnummer
-import no.nav.utbetaling.beregning.oppdrag.Personidentifikator
-import no.nav.utbetaling.beregning.oppdrag.SamhandlerId
-import no.nav.utbetaling.beregning.tid.Periode
+import libs.oppdrag.Avventingsårsak
+import libs.oppdrag.Oppdragstidslinje
+import libs.oppdrag.Opplysning
+import libs.oppdrag.Organisasjonsnummer
+import libs.oppdrag.Personidentifikator
+import libs.oppdrag.SamhandlerId
+import libs.tid.Periode
 
 @Serializable
 data class OppdragstidslinjeDTO(

@@ -1,4 +1,4 @@
-package no.nav.utbetaling.beregning.oppdragsmottak
+package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
 import javax.sql.DataSource
 

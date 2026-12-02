@@ -4,7 +4,8 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-import no.nav.utbetaling.beregning.tid.Periode
+import libs.tid.Periode
+
 import no.nav.utbetaling.beregning.trekk.utils.IdValueClass
 
 data class Trekkperiode(

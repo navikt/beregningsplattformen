@@ -2,11 +2,10 @@ package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
 import java.time.LocalDateTime
 
+import libs.oppdrag.Fagområde
+import libs.oppdrag.FagsystemId
 import org.intellij.lang.annotations.Language
 import org.jdbi.v3.core.Handle
-
-import no.nav.utbetaling.beregning.oppdrag.Fagområde
-import no.nav.utbetaling.beregning.oppdrag.FagsystemId
 
 object OppdragsmottakRepository {
     fun lagreBevis(

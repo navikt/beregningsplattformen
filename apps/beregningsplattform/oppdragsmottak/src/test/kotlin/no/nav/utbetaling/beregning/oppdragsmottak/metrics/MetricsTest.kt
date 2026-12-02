@@ -10,9 +10,9 @@ import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.Tag
 import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
+import libs.oppdrag.Oppdrag
+import libs.oppdrag.Oppdragstidslinje
 
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
-import no.nav.utbetaling.beregning.oppdrag.Oppdragstidslinje
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter.Companion.MOTTAK_METRICS_NAMESPACE
 
