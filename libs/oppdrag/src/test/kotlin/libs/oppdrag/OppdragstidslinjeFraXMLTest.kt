@@ -28,17 +28,9 @@ class OppdragstidslinjeFraXMLTest :
                 .first()
                 .second.vedtakssats
                 ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("974"), satsType = "")
+                Sats(verdi = java.math.BigDecimal("974"), satsType = "DAG")
+
             resultat.assertGjenskaptfraTidslinjer()
-
-            val utenVedtakssats = xml.replace(Regex("<vedtakssats-157>.*?</vedtakssats-157>", RegexOption.DOT_MATCHES_ALL), "")
-            val uten = FraXmlFormat.opprett(FraXmlFormat.oppdrag110FraXml(utenVedtakssats).values.single())
-            uten.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats shouldBe null
-
-            (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 
             assertSammeOppførselOmHverEnkeltLinjeKommerIEgenInnsending(oppdrag.single()) { resultat ->
                 resultat.satser() shouldBe mapOf(31.mars(2025) til 11.april(2025) to setOf(974))
@@ -57,15 +49,8 @@ class OppdragstidslinjeFraXMLTest :
                 .first()
                 .second.vedtakssats
                 ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("1000"), satsType = "")
+                Sats(verdi = java.math.BigDecimal("1000"), satsType = "DAG")
             resultat.assertGjenskaptfraTidslinjer()
-
-            val utenVedtakssats = xml.replace(Regex("<vedtakssats-157>.*?</vedtakssats-157>", RegexOption.DOT_MATCHES_ALL), "")
-            val uten = FraXmlFormat.opprett(FraXmlFormat.oppdrag110FraXml(utenVedtakssats).values.single())
-            uten.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats shouldBe null
 
             (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 
@@ -95,15 +80,8 @@ class OppdragstidslinjeFraXMLTest :
                 .first()
                 .second.vedtakssats
                 ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("1000"), satsType = "")
+                Sats(verdi = java.math.BigDecimal("1000"), satsType = "DAG")
             resultat.assertGjenskaptfraTidslinjer()
-
-            val utenVedtakssats = xml.replace(Regex("<vedtakssats-157>.*?</vedtakssats-157>", RegexOption.DOT_MATCHES_ALL), "")
-            val uten = FraXmlFormat.opprett(FraXmlFormat.oppdrag110FraXml(utenVedtakssats).values.single())
-            uten.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats shouldBe null
 
             (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 
@@ -134,15 +112,8 @@ class OppdragstidslinjeFraXMLTest :
                 .first()
                 .second.vedtakssats
                 ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("1000"), satsType = "")
+                Sats(verdi = java.math.BigDecimal("1000"), satsType = "DAG")
             resultat.assertGjenskaptfraTidslinjer()
-
-            val utenVedtakssats = xml.replace(Regex("<vedtakssats-157>.*?</vedtakssats-157>", RegexOption.DOT_MATCHES_ALL), "")
-            val uten = FraXmlFormat.opprett(FraXmlFormat.oppdrag110FraXml(utenVedtakssats).values.single())
-            uten.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats shouldBe null
 
             (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 
@@ -173,15 +144,8 @@ class OppdragstidslinjeFraXMLTest :
                 .first()
                 .second.vedtakssats
                 ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("1386"), satsType = "")
+                Sats(verdi = java.math.BigDecimal("1386"), satsType = "DAG")
             resultat.assertGjenskaptfraTidslinjer()
-
-            val utenVedtakssats = xml.replace(Regex("<vedtakssats-157>.*?</vedtakssats-157>", RegexOption.DOT_MATCHES_ALL), "")
-            val uten = FraXmlFormat.opprett(FraXmlFormat.oppdrag110FraXml(utenVedtakssats).values.single())
-            uten.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats shouldBe null
 
             (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 

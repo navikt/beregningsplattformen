@@ -12,7 +12,6 @@ import libs.oppdrag.Henvisning
 import libs.oppdrag.Oppdragstidslinje
 import libs.oppdrag.Opplysning
 import libs.oppdrag.SaksbehandlerId
-import libs.oppdrag.Sats
 import libs.oppdrag.StønadId
 import libs.oppdrag.Søknadstype
 import libs.oppdrag.UgyldigInnsendingException.Companion.ugyldigInnsending
@@ -60,6 +59,7 @@ internal object FraXmlFormat {
                     linjer.aktive
                         // Verdier som entydig kan utledes fra verdier i linjen
                         .mapVerdier { oppdragsLinje150 ->
+                            val (sats, vedtakssats) = Satser.fra(kjede.fagområde, oppdragsLinje150)
                             OpplysningerIntern.Builder(
                                 vedtakId = oppdragsLinje150.vedtakId.mapVerdi { VedtakId(it) },
                                 delytelseId = oppdragsLinje150.delytelseId.mapVerdi { DelytelseId(it) } ?: error("Mangler delytelseId på linjenivå"),
@@ -67,8 +67,8 @@ internal object FraXmlFormat {
                                 linjeSaksbehandlerId = oppdragsLinje150.saksbehId.mapVerdi { SaksbehandlerId(it) } ?: error("Mangler saksbehandlerId på linjenivå"),
                                 refDelytelseId = oppdragsLinje150.refDelytelseId.mapVerdi { DelytelseId(it) },
                                 henvisning = oppdragsLinje150.henvisning.mapVerdi { Henvisning(it) },
-                                sats = Sats(verdi = oppdragsLinje150.sats, satsType = oppdragsLinje150.typeSats),
-                                vedtakssats = oppdragsLinje150.vedtakssats157?.vedtakssats?.let { Sats(verdi = it, satsType = "") },
+                                sats = sats,
+                                vedtakssats = vedtakssats,
                                 søknadstype = oppdragsLinje150.typeSoknad.mapVerdi { Søknadstype(it) },
                                 brukKjøreplan = oppdragsLinje150.brukKjoreplan?.takeIf { it == "N" }?.let { BrukKjøreplan.Nei },
                                 ytelseKlassekode = YtelseKlassekode(oppdragsLinje150.kodeKlassifik),

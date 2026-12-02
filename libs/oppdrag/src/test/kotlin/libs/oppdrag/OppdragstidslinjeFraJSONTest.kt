@@ -23,7 +23,7 @@ class OppdragstidslinjeFraJSONTest :
                 .first()
                 .second.vedtakssats
                 ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("974"), satsType = "")
+                Sats(verdi = java.math.BigDecimal("974"), satsType = "DAG")
 
             (Oppdrag.fraJson(json) is Oppdrag.Utbetaling) shouldBe true
 
