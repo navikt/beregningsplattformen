@@ -58,7 +58,7 @@ const kodeStatus: Forslag[] = [
 
 const kodeArsak: Forslag[] = [
 	{ label: "AVAV (Avventer avregning)", value: "AVAV" },
-	{ label: "AVRF (Avventer refusjonskrav)", value: "AVRF" },
+	{ label: "AVRK (Avventer refusjonskrav)", value: "AVRK" },
 ];
 
 const typeEnhet: Forslag[] = [

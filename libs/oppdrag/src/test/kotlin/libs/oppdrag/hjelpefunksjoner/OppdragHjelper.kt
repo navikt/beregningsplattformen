@@ -16,6 +16,7 @@ import libs.oppdrag.xml.Refusjonsinfo156
 import libs.oppdrag.xml.TfradragTillegg
 import libs.oppdrag.xml.TkodeStatus
 import libs.oppdrag.xml.TkodeStatusLinje
+import libs.oppdrag.xml.Vedtakssats157
 
 internal val defaultBostedsenhet = listOf(OppdragsEnhet120(typeEnhet = "BOS", enhet = "9999", datoEnhetFom = LocalDate.EPOCH))
 
@@ -107,6 +108,7 @@ internal fun linje(
     fom: LocalDate,
     tom: LocalDate?,
     sats: Long? = null,
+    vedtakssats: Long? = 10L,
     henvisning: String? = null,
     kid: String? = null,
     datoKidFom: LocalDate? = null,
@@ -125,6 +127,7 @@ internal fun linje(
     refunderesId: String? = null,
     refusjonMaksDato: LocalDate? = null,
     refusjonDatoFom: LocalDate? = null,
+    fradragTillegg: TfradragTillegg = TfradragTillegg.T,
 ) = OppdragsLinje150(
     kodeEndringLinje = "NY",
     delytelseId = delytelseId,
@@ -135,7 +138,8 @@ internal fun linje(
     datoVedtakTom = tom,
     henvisning = henvisning,
     sats = sats?.let { BigDecimal.valueOf(it) } ?: BigDecimal.TEN,
-    fradragTillegg = TfradragTillegg.T,
+    vedtakssats157 = vedtakssats?.let { Vedtakssats157(BigDecimal.valueOf(it)) },
+    fradragTillegg = fradragTillegg,
     typeSats = "DAG",
     saksbehId = "Z999999",
     kid = kid,

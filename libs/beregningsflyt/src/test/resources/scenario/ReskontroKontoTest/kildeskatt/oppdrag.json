@@ -17,7 +17,10 @@
         "sats": 1000,
         "fradragTillegg": "T",
         "typeSats": "DAG",
-        "saksbehId": "test"
+        "saksbehId": "test",
+        "vedtakssats157": {
+          "vedtakssats": 1000
+        }
       }
     ]
   }

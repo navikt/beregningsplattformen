@@ -106,7 +106,7 @@ class KjedeTest :
                     fagsystemId = fagsystemId,
                     linjer =
                         listOf(
-                            linje(fom = 1.januar, tom = 31.januar, sats = 50, refDelytelseId = "1", delytelseId = "2"),
+                            linje(fom = 1.januar, tom = 31.januar, sats = 50, vedtakssats = null, refDelytelseId = "1", delytelseId = "2"),
                         ),
                 )
             val resultat = tidslinje1 + tidslinje2
