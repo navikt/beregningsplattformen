@@ -14,7 +14,6 @@ import libs.oppdrag.Oppdrag
 import libs.oppdrag.Oppdragstidslinje
 
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
-import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter.Companion.MOTTAK_METRICS_NAMESPACE
 
 class MetricsTest :
     FunSpec({
@@ -50,15 +49,15 @@ class MetricsTest :
                     .single()
                     .id.tags
                     .associate { it.key to it.value } shouldBe
-                    (forekomst.tagsUtenFelt + ("oppdragstype" to type))
+                    (forekomst.tags + ("oppdragstype" to type) + ("modul" to "oppdragsmottak"))
             }
         }
 
         test("registrerer vilkårlige feltnavn og tagger fra oppdraget") {
             val forekomster =
                 listOf(
-                    forekomst(felt = "et_felt", tags = mapOf("annen_tag" to "helt_annen_verdi")),
-                    forekomst(felt = "et_annet_felt", tags = mapOf("annen_tag" to "annen_verdi")),
+                    forekomst(felt = "et_felt", tags = mapOf("annen_tag" to "helt_annen_verdi", "tom_tag" to "")),
+                    forekomst(felt = "et_annet_felt", tags = mapOf("annen_tag" to "annen_verdi", "tom_tag" to "ikke_tom")),
                 )
 
             lytter.nyttOppdrag("", Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
@@ -67,11 +66,22 @@ class MetricsTest :
             forekomster.forEach { registry.antall(it) shouldBe 1.0 }
             forekomster.forEach { metrikk ->
                 registry
-                    .get("${MOTTAK_METRICS_NAMESPACE}_${metrikk.felt}")
+                    .get("innsendte_felt")
+                    .tags((metrikk.tags + ("oppdragstype" to "utbetaling") + ("modul" to "oppdragsmottak")).map { (navn, verdi) -> Tag.of(navn, verdi) })
                     .counter()
                     .id.tags
-                    .associate { it.key to it.value } shouldBe (metrikk.tagsUtenFelt + ("oppdragstype" to "utbetaling"))
+                    .associate { it.key to it.value } shouldBe
+                    (metrikk.tags + ("oppdragstype" to "utbetaling") + ("modul" to "oppdragsmottak"))
             }
+        }
+
+        test("registrerer ikke legacy-tellere") {
+            val forekomst = forekomst()
+
+            lytter.nyttOppdrag("", Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+
+            registry.antall(forekomst) shouldBe 1.0
+            registry.harLegacyTellere() shouldBe false
         }
 
         test("teller hver forekomst av samme metrikk") {
@@ -129,11 +139,8 @@ private fun forekomst(
     tags: Map<String, String> = mapOf("testtag" to "testverdi"),
 ) = Oppdrag.Metrikk.Forekomst(tags + ("felt" to felt))
 
-private val Oppdrag.Metrikk.Forekomst.felt get() = tags.getValue("felt")
-private val Oppdrag.Metrikk.Forekomst.tagsUtenFelt get() = tags.minus("felt")
-
 private class TestMeterRegistry : PrometheusMeterRegistry(PrometheusConfig.DEFAULT) {
-    override fun getMeters() = super.meters.filter { it.id.name.startsWith("beregningsplattformen") }
+    override fun getMeters() = super.meters.filter { it.id.name == "innsendte_felt" }
 
     fun resettCounters() {
         meters.forEach { remove(it) }
@@ -147,11 +154,13 @@ private class TestMeterRegistry : PrometheusMeterRegistry(PrometheusConfig.DEFAU
                 .count()
         }
 
+    fun harLegacyTellere() = super.meters.any { it.id.name.startsWith("beregningsplattformen_beregningsplattform_mottak_") }
+
     fun antall(
         forekomst: Oppdrag.Metrikk.Forekomst,
         type: String = "utbetaling",
-    ) = get("${MOTTAK_METRICS_NAMESPACE}_${forekomst.felt}")
-        .tags((forekomst.tagsUtenFelt + ("oppdragstype" to type)).map { (navn, verdi) -> Tag.of(navn, verdi) })
+    ) = get("innsendte_felt")
+        .tags((forekomst.tags + ("oppdragstype" to type) + ("modul" to "oppdragsmottak")).map { (navn, verdi) -> Tag.of(navn, verdi) })
         .counter()
         .count()
 }
