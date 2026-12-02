@@ -42,7 +42,7 @@ class TrekkvedtakRepository {
                     SELECT id, ekstern_trekk_id, trekktype, trekkalternativ, kreditor_tss_id,
                            kreditor_trekk_id, kreditor_ref, belop_saldo, kreditor_kid,
                            gyldig_tom, ansv_enhet, debitor_id, dato_pri_fom, kilde,
-                           trekkstatus, bruker, tidspkt_reg, mottatt, tidspkt_reberegning_kvalifisert
+                           trekkstatus, bruker, tidspkt_reg, mottatt, tidspkt_reberegn_kvalifisert
                     FROM trekkvedtak
                     WHERE ekstern_trekk_id = :eksternTrekkId
                     """.trimIndent(),
@@ -113,7 +113,7 @@ class TrekkvedtakRepository {
                     bruker,
                     tidspkt_reg,
                     mottatt,
-                    tidspkt_reberegning_kvalifisert)
+                    tidspkt_reberegn_kvalifisert)
                     VALUES (:eksternTrekkId, :trekktypeKode, :trekkalternativ, :kreditorIdTss, :kreditorTrekkId, :kreditorRef, :belopSaldo, :kreditorKid, :gyldigTom, :ansvarligEnhet, :debitorId, :datoPriFom, :kilde, :trekkstatus, :bruker, :tidspktReg, clock_timestamp(), clock_timestamp())
                     """.trimIndent(),
                     params,
@@ -168,7 +168,7 @@ class TrekkvedtakRepository {
                 queryOf(
                     """
                     UPDATE trekkvedtak
-                    SET tidspkt_reberegning_kvalifisert = clock_timestamp()
+                    SET tidspkt_reberegn_kvalifisert = clock_timestamp()
                     WHERE id = :trekkvedtakId
                     """.trimIndent(),
                     mapOf("trekkvedtakId" to trekkvedtakId.id),
@@ -239,6 +239,6 @@ class TrekkvedtakRepository {
             bruker = string("bruker"),
             tidspktReg = oppdragTidspunkt("tidspkt_reg"),
             mottatt = instant("mottatt"),
-            reberegningstidspkt = instant("tidspkt_reberegning_kvalifisert"),
+            tidspktReberegnKvalifisert = instant("tidspkt_reberegn_kvalifisert"),
         )
 }

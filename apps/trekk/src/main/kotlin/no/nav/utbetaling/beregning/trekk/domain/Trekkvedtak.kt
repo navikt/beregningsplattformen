@@ -31,7 +31,7 @@ data class Trekkvedtak(
     val bruker: String,
     val tidspktReg: LocalDateTime,
     val mottatt: Instant? = null,
-    val reberegningstidspkt: Instant? = null,
+    val tidspktReberegnKvalifisert: Instant? = null,
 ) {
     fun isTrekkRelevantForDatoIntervall(overlappendePeriode: Periode): Boolean = trekkperioder.any { it.periode.overlapperMed(overlappendePeriode) }
 

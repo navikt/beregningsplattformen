@@ -51,10 +51,10 @@ internal class TrekkServiceTest :
             dataSource.transaction { transaksjon ->
                 transaksjon.single(
                     queryOf(
-                        "SELECT tidspkt_reberegning_kvalifisert FROM trekkvedtak WHERE ekstern_trekk_id = :eksternId",
+                        "SELECT tidspkt_reberegn_kvalifisert FROM trekkvedtak WHERE ekstern_trekk_id = :eksternId",
                         mapOf("eksternId" to trekk.trekkvedtakId),
                     ),
-                ) { rad -> rad.instantOrNull("tidspkt_reberegning_kvalifisert") }
+                ) { rad -> rad.instantOrNull("tidspkt_reberegn_kvalifisert") }
             }
 
         fun settReberegningstidspunktTilFortid(trekk: Trekk): Instant {
@@ -62,7 +62,7 @@ internal class TrekkServiceTest :
             dataSource.transaction { transaksjon ->
                 transaksjon.update(
                     queryOf(
-                        "UPDATE trekkvedtak SET tidspkt_reberegning_kvalifisert = :tidspunkt WHERE ekstern_trekk_id = :eksternId",
+                        "UPDATE trekkvedtak SET tidspkt_reberegn_kvalifisert = :tidspunkt WHERE ekstern_trekk_id = :eksternId",
                         mapOf("tidspunkt" to tidspunkt.atOffset(ZoneOffset.UTC), "eksternId" to trekk.trekkvedtakId),
                     ),
                 )
@@ -101,7 +101,7 @@ internal class TrekkServiceTest :
             persistert.tidspktReg shouldBe regTidspkt
             persistert.mottatt.shouldNotBeNull().isAfter(tidspktFoerMottak) shouldBe true
             persistert.mottatt.shouldNotBeNull().isBefore(Instant.now().plusSeconds(1)) shouldBe true
-            persistert.reberegningstidspkt.shouldNotBeNull() shouldBe hentReberegningstidspunkt(trekk)
+            persistert.tidspktReberegnKvalifisert.shouldNotBeNull() shouldBe hentReberegningstidspunkt(trekk)
 
             val periode = persistert.trekkperioder.single()
             (periode.id.shouldNotBeNull().id > 0) shouldBe true
@@ -468,7 +468,7 @@ internal class TrekkServiceTest :
             service.lagEllerOppdaterTrekkvedtak(endretTrekk)
 
             val oppdatertVedtak = hentVedtak(endretTrekk)
-            oppdatertVedtak.reberegningstidspkt shouldBe opprinneligVedtak.reberegningstidspkt
+            oppdatertVedtak.tidspktReberegnKvalifisert shouldBe opprinneligVedtak.tidspktReberegnKvalifisert
             oppdatertVedtak.datoPriFom shouldBe endretTrekk.datoPriFom
             oppdatertVedtak.debitorId shouldBe endretTrekk.debitorId
             oppdatertVedtak.trekktypeKode shouldBe endretTrekk.kodeTrekktype
@@ -519,7 +519,7 @@ internal class TrekkServiceTest :
 
                 val oppdatertVedtak = hentVedtak(endretTrekk)
                 oppdatertVedtak.id shouldBe opprinneligVedtak.id
-                oppdatertVedtak.reberegningstidspkt.shouldNotBeNull().isAfter(opprinneligTidspunkt) shouldBe true
+                oppdatertVedtak.tidspktReberegnKvalifisert.shouldNotBeNull().isAfter(opprinneligTidspunkt) shouldBe true
                 oppdatertVedtak.belopSaldo shouldBe endretTrekk.belopSaldo
                 oppdatertVedtak.gyldigTom shouldBe endretTrekk.datoGyldigTom
                 oppdatertVedtak.trekkstatus.name shouldBe endretTrekk.trekkstatus
@@ -562,7 +562,7 @@ internal class TrekkServiceTest :
                 oppdatertVedtak.id shouldBe opprinneligVedtak.id
                 erstattetPeriode shouldBe opprinneligVedtak.trekkperioder.single().copy(id = erstattetPeriode.id, datoTom = nySluttdato)
                 oppdatertVedtak.fagomraader shouldBe opprinneligVedtak.fagomraader
-                oppdatertVedtak.reberegningstidspkt.shouldNotBeNull().isAfter(opprinneligTidspunkt) shouldBe true
+                oppdatertVedtak.tidspktReberegnKvalifisert.shouldNotBeNull().isAfter(opprinneligTidspunkt) shouldBe true
                 dataSource.rowCounts() shouldBe listOf(1, 1, 1, 0)
             }
         }
@@ -577,7 +577,7 @@ internal class TrekkServiceTest :
             val oppdatertVedtak = hentVedtak(opprinneligTrekk)
             oppdatertVedtak.kodeTrekkAlternativ shouldBe "LOPP"
             oppdatertVedtak.trekkperioder shouldBe emptyList()
-            oppdatertVedtak.reberegningstidspkt shouldBe opprinneligVedtak.reberegningstidspkt
+            oppdatertVedtak.tidspktReberegnKvalifisert shouldBe opprinneligVedtak.tidspktReberegnKvalifisert
         }
 
         test("bestiller reberegning når den første perioden legges til") {
@@ -606,7 +606,7 @@ internal class TrekkServiceTest :
             val oppdatertVedtak = hentVedtak(opprinneligTrekk)
             oppdatertVedtak.trekkperioder shouldBe emptyList()
             oppdatertVedtak.fagomraader shouldBe emptyList()
-            oppdatertVedtak.reberegningstidspkt.shouldNotBeNull().isAfter(opprinneligTidspunkt) shouldBe true
+            oppdatertVedtak.tidspktReberegnKvalifisert.shouldNotBeNull().isAfter(opprinneligTidspunkt) shouldBe true
         }
 
         test("godtar endret innhold med samme kildetidspunkt") {
@@ -664,7 +664,7 @@ internal class TrekkServiceTest :
             lagret.id shouldBe nyesteVedtak.id
             lagret.tidspktReg shouldBe eldre.tidsPktReg
             lagret.belopSaldo shouldBe eldre.belopSaldo
-            lagret.reberegningstidspkt.shouldNotBeNull().isAfter(nyesteVedtak.reberegningstidspkt.shouldNotBeNull()) shouldBe true
+            lagret.tidspktReberegnKvalifisert.shouldNotBeNull().isAfter(nyesteVedtak.tidspktReberegnKvalifisert.shouldNotBeNull()) shouldBe true
             dataSource.rowCounts() shouldBe listOf(1, 1, 1, 0)
         }
 
@@ -743,7 +743,7 @@ internal class TrekkServiceTest :
 
                 service.lagEllerOppdaterTrekkvedtak(trekk)
 
-                hentVedtak(trekk).reberegningstidspkt shouldBe lagret.reberegningstidspkt
+                hentVedtak(trekk).tidspktReberegnKvalifisert shouldBe lagret.tidspktReberegnKvalifisert
                 dataSource.rowCounts() shouldBe listOf(1, 1, 1, 0)
             }
         }
