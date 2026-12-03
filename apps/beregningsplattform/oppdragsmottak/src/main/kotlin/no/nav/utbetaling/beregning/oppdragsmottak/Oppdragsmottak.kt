@@ -1,6 +1,6 @@
 package no.nav.utbetaling.beregning.oppdragsmottak
 
-import java.time.LocalDateTime
+import java.time.Instant
 import javax.sql.DataSource
 
 import io.micrometer.core.instrument.MeterRegistry
@@ -56,7 +56,7 @@ class Oppdragsmottak(
     fun hentOppdragstidslinje(
         fagområde: Fagområde,
         fagsystemId: FagsystemId,
-        beregningstidspunkt: LocalDateTime,
+        beregningstidspunkt: Instant,
     ): Oppdragstidslinje =
         transactionProvider.transaction {
             val payloads = OppdragsmottakRepository.finnOppdrag(this, fagområde, fagsystemId, beregningstidspunkt).toTypedArray()

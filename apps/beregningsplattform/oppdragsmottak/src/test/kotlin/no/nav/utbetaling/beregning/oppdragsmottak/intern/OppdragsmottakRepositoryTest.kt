@@ -1,7 +1,6 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
 import java.time.Instant
-import java.time.LocalDateTime
 
 import com.zaxxer.hikari.HikariDataSource
 import io.kotest.core.spec.style.FunSpec
@@ -66,11 +65,7 @@ class OppdragsmottakRepositoryTest :
             jdbi.useHandle<Exception> { handle ->
                 val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, "tøysete-id", Instant.now()))
                 OppdragsmottakRepository.lagreAkseptert(handle, oppdragsversjon.fagområde, oppdragsversjon.fagsystemId, bevisId)
-                val beregningstidspunkt =
-                    handle
-                        .createQuery("SELECT LOCALTIMESTAMP")
-                        .mapTo(LocalDateTime::class.java)
-                        .one()
+                val beregningstidspunkt = Instant.now()
 
                 OppdragsmottakRepository.finnOppdrag(
                     handle,
@@ -82,29 +77,24 @@ class OppdragsmottakRepositoryTest :
         }
 
         test("finner aksepterte oppdrag for riktig fagsystem og fagområde til og med beregningstidspunktet") {
-            val tidspunkt = LocalDateTime.of(2026, 1, 15, 12, 0)
+            val tidspunkt = Instant.parse("2026-01-15T12:00:00Z")
             val fagområde = Fagområde("AAP")
             val fagsystemId = FagsystemId("testoppdrag")
 
             jdbi.useHandle<Exception> { handle ->
                 fun lagre(
                     payload: String,
-                    registrert: LocalDateTime = tidspunkt,
+                    eksternt: Instant = tidspunkt,
                     fag: Fagområde = fagområde,
                     id: FagsystemId = fagsystemId,
                 ) {
-                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, null, Instant.now()))
+                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, null, eksternt))
                     OppdragsmottakRepository.lagreAkseptert(handle, fag, id, bevisId)
-                    handle
-                        .createUpdate("UPDATE oppdragsmottak.bevistabell SET tidspunkt_registrert = :tidspunkt WHERE id = :id")
-                        .bind("tidspunkt", registrert)
-                        .bind("id", bevisId)
-                        .execute()
                 }
 
-                lagre("<oppdrag>tidligere</oppdrag>", registrert = tidspunkt.minusSeconds(1))
+                lagre("<oppdrag>tidligere</oppdrag>", eksternt = tidspunkt.minusSeconds(1))
                 lagre("<oppdrag>samme tidspunkt</oppdrag>")
-                lagre("<oppdrag>senere</oppdrag>", registrert = tidspunkt.plusSeconds(1))
+                lagre("<oppdrag>senere</oppdrag>", eksternt = tidspunkt.plusSeconds(1))
                 lagre("<oppdrag>annet fagområde</oppdrag>", fag = Fagområde("PEN"))
                 lagre("<oppdrag>annet fagsystem</oppdrag>", id = FagsystemId("annet-testoppdrag"))
 

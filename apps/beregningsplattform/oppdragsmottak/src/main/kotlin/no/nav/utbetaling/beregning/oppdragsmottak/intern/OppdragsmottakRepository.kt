@@ -1,6 +1,6 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
-import java.time.LocalDateTime
+import java.time.Instant
 
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
@@ -57,13 +57,13 @@ internal object OppdragsmottakRepository {
         handle: Handle,
         fagområde: Fagområde,
         fagsystemId: FagsystemId,
-        beregningstidspunkt: LocalDateTime,
+        beregningstidspunkt: Instant,
     ): List<String> =
         @Language("PostgreSQL")
         handle
             .createQuery(
                 """SELECT payload FROM oppdragsmottak.bevistabell b JOIN oppdragsmottak.akseptert a on b.id = a.bevistabell_id
-                |WHERE a.fagomraade = :fagomraade AND a.fagsystem_id = :fagsystem_id AND b.tidspunkt_registrert <= :beregningstidspunkt
+                |WHERE a.fagomraade = :fagomraade AND a.fagsystem_id = :fagsystem_id AND b.ekstern_tidspunkt <= :beregningstidspunkt
                 """.trimMargin(),
             ).bind("fagomraade", fagområde.fagområde)
             .bind("fagsystem_id", fagsystemId.id)
