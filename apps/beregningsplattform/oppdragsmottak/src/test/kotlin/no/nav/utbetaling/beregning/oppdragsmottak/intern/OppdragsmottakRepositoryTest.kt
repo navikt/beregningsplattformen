@@ -1,5 +1,6 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
+import java.time.Instant
 import java.time.LocalDateTime
 
 import com.zaxxer.hikari.HikariDataSource
@@ -63,7 +64,7 @@ class OppdragsmottakRepositoryTest :
                     .first()
 
             jdbi.useHandle<Exception> { handle ->
-                val bevisId = OppdragsmottakRepository.lagreBevis(handle, payload)
+                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, "tøysete-id", Instant.now()))
                 OppdragsmottakRepository.lagreAkseptert(handle, oppdragsversjon.fagområde, oppdragsversjon.fagsystemId, bevisId)
                 val beregningstidspunkt =
                     handle
@@ -92,10 +93,10 @@ class OppdragsmottakRepositoryTest :
                     fag: Fagområde = fagområde,
                     id: FagsystemId = fagsystemId,
                 ) {
-                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, payload)
+                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, null, Instant.now()))
                     OppdragsmottakRepository.lagreAkseptert(handle, fag, id, bevisId)
                     handle
-                        .createUpdate("UPDATE oppdragsmottak.bevistabell SET tidspkt_reg = :tidspunkt WHERE id = :id")
+                        .createUpdate("UPDATE oppdragsmottak.bevistabell SET tidspunkt_registrert = :tidspunkt WHERE id = :id")
                         .bind("tidspunkt", registrert)
                         .bind("id", bevisId)
                         .execute()
@@ -114,7 +115,7 @@ class OppdragsmottakRepositoryTest :
 
         test("lagrer avvisning knyttet til beviset") {
             jdbi.useHandle<Exception> { handle ->
-                val bevisId = OppdragsmottakRepository.lagreBevis(handle, "<ugyldig/>")
+                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending("<ugyldig/>", null, Instant.now()))
 
                 OppdragsmottakRepository.lagreFeil(handle, "Ugyldig oppdrag", bevisId)
 

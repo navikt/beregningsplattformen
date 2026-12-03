@@ -8,7 +8,7 @@ internal class MetricsLytter(
     private val meterRegistry: MeterRegistry,
 ) : InternOppdragslytter {
     override fun nyttOppdrag(
-        xml: String,
+        innsending: Innsending,
         oppdrag: Oppdrag,
     ) {
         val typeTag =

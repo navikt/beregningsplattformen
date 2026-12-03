@@ -1,5 +1,7 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
+import java.time.Instant
+
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
 import libs.log.Log
@@ -36,8 +38,13 @@ internal class OppdragXmlConsumer(
     }
 
     private fun onMessage(message: TextMessage) {
-        val xml = message.text
-        val oppdrag = Oppdrag.fraXml(message.text)
-        oppdragslyttere.forEach { it.nyttOppdrag(xml, oppdrag) }
+        val innsending =
+            Innsending(
+                xml = message.text,
+                id = message.jmsMessageID,
+                tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
+            )
+        val oppdrag = Oppdrag.fraXml(innsending.xml)
+        oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
     }
 }

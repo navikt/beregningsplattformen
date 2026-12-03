@@ -7,16 +7,18 @@ import libs.oppdrag.FagsystemId
 import org.intellij.lang.annotations.Language
 import org.jdbi.v3.core.Handle
 
-object OppdragsmottakRepository {
+internal object OppdragsmottakRepository {
     fun lagreBevis(
         handle: Handle,
-        payload: String,
+        innsending: Innsending,
     ): Long =
         @Language("PostgreSQL")
         handle
             .createUpdate(
-                "INSERT INTO oppdragsmottak.bevistabell (payload) VALUES (:payload) RETURNING id",
-            ).bind("payload", payload)
+                "INSERT INTO oppdragsmottak.bevistabell (payload, ekstern_tidspunkt, ekstern_referanse) VALUES (:payload, :ekstern_tidspunkt, :ekstern_referanse) RETURNING id",
+            ).bind("payload", innsending.xml)
+            .bind("ekstern_tidspunkt", innsending.tidspunkt)
+            .bind("ekstern_referanse", innsending.id)
             .executeAndReturnGeneratedKeys()
             .mapTo(Long::class.java)
             .one()
@@ -61,7 +63,7 @@ object OppdragsmottakRepository {
         handle
             .createQuery(
                 """SELECT payload FROM oppdragsmottak.bevistabell b JOIN oppdragsmottak.akseptert a on b.id = a.bevistabell_id
-                |WHERE a.fagomraade = :fagomraade AND a.fagsystem_id = :fagsystem_id AND b.tidspkt_reg <= :beregningstidspunkt
+                |WHERE a.fagomraade = :fagomraade AND a.fagsystem_id = :fagsystem_id AND b.tidspunkt_registrert <= :beregningstidspunkt
                 """.trimMargin(),
             ).bind("fagomraade", fagområde.fagområde)
             .bind("fagsystem_id", fagsystemId.id)
