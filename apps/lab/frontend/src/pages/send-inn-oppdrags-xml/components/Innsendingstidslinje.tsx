@@ -28,7 +28,6 @@ import {
 import { useState } from "react";
 import type { BeregningResponse } from "../../../types/BeregningResponse";
 import type { OppdragstidslinjeDTO } from "../../../types/OppdragstidslinjeDTO";
-import styles from "./Innsendingstidslinje.module.css";
 
 type KjedePeriodeDTO =
 	OppdragstidslinjeDTO["kjeder"][number]["kjedeVersjoner"][number]["kjedePerioder"][number];
@@ -233,7 +232,7 @@ export function Innsendingstidslinje({ feilmelding, respons }: Props) {
 								Kunne ikke behandle innsendingen
 							</LocalAlert.Title>
 						</LocalAlert.Header>
-						<LocalAlert.Content className={styles.laboratorium__feilmelding}>
+						<LocalAlert.Content>
 							{feilmelding}
 						</LocalAlert.Content>
 					</LocalAlert>
@@ -346,11 +345,6 @@ export function Innsendingstidslinje({ feilmelding, respons }: Props) {
 													icon={periodeIkon}
 													statusLabel={periodeStatus.statusLabel}
 													title={periodeTekst}
-													className={
-														historisk
-															? styles.laboratorium__historikkperiode
-															: undefined
-													}
 												>
 													<p>{periodeTekst}</p>
 													{statusTekst && <p>Status: {statusTekst}</p>}
@@ -374,9 +368,6 @@ export function Innsendingstidslinje({ feilmelding, respons }: Props) {
 																			as="span"
 																			size="small"
 																			textColor="subtle"
-																			className={
-																				styles.laboratorium__historikketikett
-																			}
 																		>
 																			Etter innsending {versjon.innsending}
 																		</BodyShort>
@@ -403,11 +394,7 @@ export function Innsendingstidslinje({ feilmelding, respons }: Props) {
 												label={
 													<HStack as="div" align="center" gap="space-8">
 														<VStack as="div" gap="space-4">
-															<div
-																className={
-																	styles.laboratorium__tidslinjemetadata
-																}
-															>
+															<div>
 																<BodyShort
 																	as="h3"
 																	size="small"
@@ -547,9 +534,7 @@ export function Innsendingstidslinje({ feilmelding, respons }: Props) {
 							<BodyShort
 								size="small"
 								textColor="subtle"
-								align="end"
-								className={styles.laboratorium__kjedeid}
-							>
+								align="end">
 								Kjede-ID: {valgtPeriode.kjedeId}
 							</BodyShort>
 						</Box>
