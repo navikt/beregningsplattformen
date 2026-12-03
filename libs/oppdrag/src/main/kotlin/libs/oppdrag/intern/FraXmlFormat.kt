@@ -18,6 +18,7 @@ import libs.oppdrag.UgyldigInnsendingException.Companion.ugyldigInnsending
 import libs.oppdrag.Utbetalingsfrekvens
 import libs.oppdrag.VedtakId
 import libs.oppdrag.YtelseKlassekode
+import libs.oppdrag.intern.validering.Validator
 import libs.oppdrag.xml.Oppdrag110
 import libs.oppdrag.xml.XmlOppdrag
 import libs.tid.Periode
@@ -36,7 +37,7 @@ import tools.jackson.module.kotlin.kotlinModule
 
 internal object FraXmlFormat {
     fun opprett(oppdrag110: Oppdrag110): Oppdragstidslinje {
-        UbrukteFelter.valider(oppdrag110)
+        Validator(oppdrag110)
         val oppdragId =
             OppdragId(
                 fagområde = oppdrag110.kodeFagomraade.mapVerdi { Fagområde(it) } ?: error("Mangler kodeFagomraade på oppdragsnivå"),

@@ -27,7 +27,7 @@ import libs.oppdrag.xml.Valuta190
 import libs.tid.januar
 import org.junit.jupiter.api.assertThrows
 
-class UbrukteFelterTest :
+class UgyldigInnsendingTest :
     FunSpec({
 
         test("Får feil om det er satt felter som ikke skal brukes, eller verdier som ikke skal brukes") {
@@ -161,7 +161,6 @@ class UbrukteFelterTest :
 
             val forventetFeilmelding =
                 """
-                oppdrags-linje-150 med delytelseId 1 har satt linje-enhet-160, dette feltet skal ikke være i bruk!
                 oppdrag-110 har satt oppdrag-gjelder-112, dette skal kun være i bruk til output!
                 oppdrag-110 har satt oppdrag-status-111, dette skal kun være i bruk til output!
                 oppdrags-linje-150 med delytelseId 1 har satt linje-status-151, dette skal kun være i bruk til output!
@@ -175,6 +174,7 @@ class UbrukteFelterTest :
                 oppdrags-linje-150 med delytelseId 1 har satt refOppdragsId, dette skal kun være en verdi som blir generert på stormaskin!
                 oppdrag-110 har satt kodeStatus=LOPE, dette skal kun være en verdi som blir generert på stormaskin!
                 oppdrag-110 har satt belops-grense-130, dette feltet skal ikke være i bruk!
+                oppdrags-linje-150 med delytelseId 1 har satt linje-enhet-160, dette feltet skal ikke være i bruk!
                 oppdrags-linje-150 med delytelseId 1 har satt kravhaverId, dette feltet skal ikke være i bruk!
                 oppdrags-linje-150 med delytelseId 1 har satt datoKravhaverFom, dette feltet skal ikke være i bruk!
                 oppdrags-linje-150 med delytelseId 1 har satt kodeArbeidsgiver til P, dette feltet skal ikke være i bruk!
