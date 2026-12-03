@@ -32,8 +32,8 @@ sequenceDiagram
     activate Beregning
     beregningssammenligner<<->>Beregning: Lag beregning(oppdragid, periode)
     Beregning<<->>Oppdragsmottak: Hent oppdrag fra DB
-    Beregning<<->>Skattemottak: Hent skattekort fra DB
     activate Skattemottak
+    Beregning->>Skattemottak: Hent skattekort fra DB
     alt Skattekort eksisterer lokalt
     Skattemottak<<->>database: Hent lokalt skattekort
     else Skattekort eksisterer i sokos-skattekort
@@ -47,6 +47,7 @@ sequenceDiagram
     sokos-skattekort->>Skattemottak: Forespørsel registrert, intet skattekort
     note over sokos-skattekort,Skattemottak: Dette bør ikke kunne skje om vi gjør endringen i sokos-skattekort? Racecondition?
     end
+    Skattemottak->>Beregning:
     deactivate Skattemottak
     activate trekkvedtakmottak
     Beregning->>trekkvedtakmottak: Hent trekkvedtak
