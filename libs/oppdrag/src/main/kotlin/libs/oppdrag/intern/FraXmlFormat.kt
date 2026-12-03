@@ -3,7 +3,6 @@ package libs.oppdrag.intern
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-import libs.oppdrag.Bilagstype
 import libs.oppdrag.BrukKjøreplan
 import libs.oppdrag.DelytelseId
 import libs.oppdrag.Fagområde
@@ -174,11 +173,6 @@ internal object FraXmlFormat {
         return Oppdragsverdier(
             stønadId = oppdrag110.stonadId.mapVerdi { StønadId(it) }?.let { Opplysning(oppdragSaksbehandlerId, it) },
             utbetalingsfrekvens = oppdrag110.utbetFrekvens.mapVerdi { utbetalingsfrekvenser[it] ?: error("Kjenner ikke til utbetalingsfrekvens $it") }?.let { Opplysning(oppdragSaksbehandlerId, it) },
-            bilagstype =
-                oppdrag110.bilagstype113
-                    ?.bilagsType
-                    ?.mapVerdi { Bilagstype(it) }
-                    ?.let { Opplysning(oppdragSaksbehandlerId, it) },
             forfall = oppdrag110.datoForfall?.let { Opplysning(oppdragSaksbehandlerId, it) },
         )
     }

@@ -9,6 +9,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import libs.oppdrag.UgyldigInnsendingException
 import libs.oppdrag.xml.BelopsGrense130
+import libs.oppdrag.xml.Bilagstype113
 import libs.oppdrag.xml.Kid154
 import libs.oppdrag.xml.Klassifikasjon152
 import libs.oppdrag.xml.LinjeEnhet160
@@ -152,6 +153,10 @@ class UgyldigInnsendingTest :
                                 datoGrenseFom = 1.januar,
                             ),
                         ),
+                    bilagstype113 =
+                        Bilagstype113(
+                            bilagsType = "Jepp",
+                        ),
                 )
 
             val ugyldigOppdragException =
@@ -174,6 +179,7 @@ class UgyldigInnsendingTest :
                 oppdrags-linje-150 med delytelseId 1 har satt refOppdragsId, dette skal kun være en verdi som blir generert på stormaskin!
                 oppdrag-110 har satt kodeStatus=LOPE, dette skal kun være en verdi som blir generert på stormaskin!
                 oppdrag-110 har satt belops-grense-130, dette feltet skal ikke være i bruk!
+                oppdrag-110 har satt bilagstype-113, dette feltet skal ikke være i bruk av fagrutiner!
                 oppdrags-linje-150 med delytelseId 1 har satt linje-enhet-160, dette feltet skal ikke være i bruk!
                 oppdrags-linje-150 med delytelseId 1 har satt kravhaverId, dette feltet skal ikke være i bruk!
                 oppdrags-linje-150 med delytelseId 1 har satt datoKravhaverFom, dette feltet skal ikke være i bruk!

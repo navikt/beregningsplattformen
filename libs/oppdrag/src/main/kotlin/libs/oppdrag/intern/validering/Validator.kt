@@ -19,6 +19,7 @@ internal class Validator(
                 ::OutputdataRegel,
                 ::StormaskingenererteFelterRegel,
                 ::KodeStatusRegel,
+                ::UbrukteFelterPåOppdragRegel,
                 ::UbrukteFelterPåLinjerRegel,
                 ::RefFagsystemIdRegel,
                 ::DatoKlassifikFomRegel,

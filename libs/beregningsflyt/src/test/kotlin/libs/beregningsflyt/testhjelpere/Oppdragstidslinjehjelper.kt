@@ -48,7 +48,6 @@ fun opplysninger(
     stønadId = null,
     forfall = null,
     utbetalingsfrekvens = null,
-    bilagstype = null,
     avventingsårsak = avventingsårsak?.let(::opplysning),
     kidnummer = kidnummer?.let { opplysning(Kidnummer(it)) },
     status = opplysning(Status.Aktiv),

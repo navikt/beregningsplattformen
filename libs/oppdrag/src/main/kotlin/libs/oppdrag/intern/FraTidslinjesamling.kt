@@ -40,7 +40,6 @@ internal object FraTidslinjesamling {
                         stønadId = oppdragsdag.stønadId,
                         forfall = oppdragsdag.forfall,
                         utbetalingsfrekvens = oppdragsdag.utbetalingsfrekvens,
-                        bilagstype = oppdragsdag.bilagstype,
                     )
                 }
 

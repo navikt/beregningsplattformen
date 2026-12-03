@@ -41,11 +41,6 @@ value class SaksbehandlerId(
 )
 
 @JvmInline
-value class Bilagstype(
-    val type: String,
-)
-
-@JvmInline
 value class Henvisning(
     val henvisning: String,
 )
@@ -161,7 +156,6 @@ data class Opplysninger(
     val stønadId: Opplysning<StønadId>?,
     val forfall: Opplysning<LocalDate>?,
     val utbetalingsfrekvens: Opplysning<Utbetalingsfrekvens>?,
-    val bilagstype: Opplysning<Bilagstype>?,
     val avventingsårsak: Opplysning<Avventingsårsak>?,
     val kidnummer: Opplysning<Kidnummer>?,
     val status: Opplysning<Status>,

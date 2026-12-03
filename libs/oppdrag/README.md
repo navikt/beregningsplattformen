@@ -21,7 +21,7 @@
 | `oppdrag-110.saksbehId`                       |   ✅   | Brukes for alle opplysninger som ligger på oppdragsnivå.                                                                                    |
 | `oppdrag-110.oppdrags-status-111.*`           |   ❌   | Avvises som output-felt.                                                                                                                    |
 | `oppdrag-110.oppdrag-gjelder-112.*`           |   ❌   | Avvises som output-felt.                                                                                                                    |
-| `oppdrag-110.bilagstype-113.bilagsType`       |   ✅   | Mappes til `bilagstype`.                                                                                                                    |
+| `oppdrag-110.bilagstype-113.bilagsType`       |   ❌   | Avvises. Sendes inn av manuell postering og tilbakekrevingskomponenten. Ingen fagrutiner.                                                   |
 | `oppdrag-110.avstemming-115.kodeKomponent`    |   ☑️   | Angir hvilket system som leverer data.                                                                                                      |
 | `oppdrag-110.avstemming-115.nokkelAvstemming` |   ☑️   | Brukes ifm avstemming til å bestemme hvilke data som skal avstemmes.                                                                        |
 | `oppdrag-110.avstemming-115.tidspktMelding`   |   ☑️   | Når meldingen ble sendt.                                                                                                                    |

@@ -10,8 +10,6 @@ internal class UbrukteFelterPåLinjerRegel(
 
     override val feil =
         buildSet {
-            if (oppdrag.belopsGrense130.isNotEmpty()) add("oppdrag-110 har satt belops-grense-130, dette feltet skal ikke være i bruk!")
-
             oppdrag.oppdragsLinje150.forEach { linje ->
                 addAll(
                     listOfNotNull(

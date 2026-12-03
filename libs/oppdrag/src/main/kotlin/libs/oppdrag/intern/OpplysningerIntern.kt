@@ -4,7 +4,6 @@ import java.time.LocalDate
 
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.BehandlendeEnhet
-import libs.oppdrag.Bilagstype
 import libs.oppdrag.Bostedsenhet
 import libs.oppdrag.BrukKjøreplan
 import libs.oppdrag.DelytelseId
@@ -186,14 +185,12 @@ internal data class Oppdragsendringer(
 internal data class Oppdragsverdier(
     val stønadId: Opplysning<StønadId>?,
     val utbetalingsfrekvens: Opplysning<Utbetalingsfrekvens>?,
-    val bilagstype: Opplysning<Bilagstype>?,
     val forfall: Opplysning<LocalDate>?,
 ) {
     fun medNyeVerdierFra(ny: Oppdragsverdier) =
         Oppdragsverdier(
             stønadId = velgNullableOpplysning(ny.stønadId, stønadId),
             utbetalingsfrekvens = velgNullableOpplysning(ny.utbetalingsfrekvens, utbetalingsfrekvens),
-            bilagstype = velgNullableOpplysning(ny.bilagstype, bilagstype),
             forfall = velgNullableOpplysning(ny.forfall, forfall),
         )
 }
