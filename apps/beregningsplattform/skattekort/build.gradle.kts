@@ -18,4 +18,8 @@ dependencies {
     implementation(project(":libs:jdbc"))
     implementation(project(":libs:kotlinx"))
     implementation(project(":libs:log"))
+
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.server.netty)
+    testImplementation(libs.testcontainers.postgresql)
 }

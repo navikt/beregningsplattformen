@@ -9,12 +9,13 @@ import domene.skattekort.Tilleggsopplysning
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import libs.kotlinx.KotlinxJson
 
 class SkattekortMapperTest :
     FunSpec({
         val respons =
             SkattekortBestillingResponse(
-                fnr = "01010112345",
+                fnr = SYNTETISK_PERSONIDENT,
                 inntektsaar = 2026,
                 kilde = "SKE",
                 identifikator = 42,
@@ -58,33 +59,160 @@ class SkattekortMapperTest :
             skattekort.forskuddsTrekk[2].frikortBelop shouldBe 100000
         }
 
-        test("skal avvise manglende eller tvetydige trekktyper") {
-            listOf(
-                ForskuddstrekkResponse("loennFraNAV"),
-                respons.forskuddstrekkList[0].copy(frikort = FrikortResponse(100)),
-            ).forEach { trekk ->
+        test("skal deserialisere en uavhengig JSON-kontrakt med dato og desimaltall") {
+            val skattekort = KotlinxJson.decodeFromString<SkattekortBestillingResponse>(SKATTEKORT_JSON).toSkattekort()
+
+            skattekort.personident shouldBe SYNTETISK_PERSONIDENT
+            skattekort.inntektsaar shouldBe 2026
+            skattekort.identifikator shouldBe 42
+            skattekort.kilde shouldBe "SKE"
+            skattekort.utstedtDato shouldBe LocalDate.of(2026, 1, 15)
+            skattekort.forskuddsTrekk.single().prosentsats shouldBe BigDecimal("25.75")
+            skattekort.forskuddsTrekk.single().antallMndForTrekk shouldBe BigDecimal("10.5")
+            skattekort.svalbard() shouldBe true
+        }
+
+        val tabell = respons.forskuddstrekkList[0]
+        val prosent = respons.forskuddstrekkList[1]
+        val frikort = respons.forskuddstrekkList[2]
+        val tabellkort = requireNotNull(tabell.trekktabell)
+
+        mapOf(
+            "ingen" to ForskuddstrekkResponse("loennFraNAV"),
+            "tabell og frikort" to tabell.copy(frikort = frikort.frikort),
+            "tabell og prosent" to tabell.copy(prosentkort = prosent.prosentkort),
+            "prosent og frikort" to prosent.copy(frikort = frikort.frikort),
+            "alle tre" to tabell.copy(prosentkort = prosent.prosentkort, frikort = frikort.frikort),
+        ).forEach { (beskrivelse, trekk) ->
+            test("skal avvise $beskrivelse som trekktyper") {
                 shouldThrow<IllegalArgumentException> {
                     respons.copy(forskuddstrekkList = listOf(trekk)).toSkattekort()
+                }.message shouldBe "Forskuddstrekk må ha nøyaktig én trekktype"
+            }
+        }
+
+        listOf("", " ", "\t").forEachIndexed { indeks, nummer ->
+            test("skal avvise blankt tabellnummer variant $indeks") {
+                shouldThrow<IllegalArgumentException> {
+                    respons.copy(forskuddstrekkList = listOf(tabell.copy(trekktabell = tabellkort.copy(tabellnummer = nummer))))
+                        .toSkattekort()
+                }.message shouldBe "Tabellnummer mangler"
+            }
+        }
+
+        listOf("tabellkort", "prosentkort").forEach { type ->
+            fun trekk(
+                sats: String = "25.75",
+                maaneder: String = "10.5",
+            ): ForskuddstrekkResponse =
+                if (type == "tabellkort") {
+                    tabell.copy(trekktabell = tabellkort.copy(prosentSats = BigDecimal(sats), antallMaanederForTrekk = BigDecimal(maaneder)))
+                } else {
+                    prosent.copy(prosentkort = ProsentkortResponse(BigDecimal(sats), BigDecimal(maaneder)))
+                }
+
+            listOf("0", "100", "25.7500").forEach { sats ->
+                test("skal bevare gyldig prosentsats $sats i $type") {
+                    respons.copy(forskuddstrekkList = listOf(trekk(sats = sats)))
+                        .toSkattekort().forskuddsTrekk.single().prosentsats shouldBe BigDecimal(sats)
+                }
+            }
+            listOf("-0.01", "100.01", "1.001").forEach { sats ->
+                test("skal avvise prosentsats $sats i $type") {
+                    shouldThrow<IllegalArgumentException> {
+                        respons.copy(forskuddstrekkList = listOf(trekk(sats = sats))).toSkattekort()
+                    }.message shouldBe "Ugyldig prosentsats"
+                }
+            }
+            listOf("0.1", "12", "10.500").forEach { maaneder ->
+                test("skal bevare gyldig antall trekkmåneder $maaneder i $type") {
+                    respons.copy(forskuddstrekkList = listOf(trekk(maaneder = maaneder)))
+                        .toSkattekort().forskuddsTrekk.single().antallMndForTrekk shouldBe BigDecimal(maaneder)
+                }
+            }
+            listOf("-0.1", "0", "12.1", "10.55").forEach { maaneder ->
+                test("skal avvise antall trekkmåneder $maaneder i $type") {
+                    shouldThrow<IllegalArgumentException> {
+                        respons.copy(forskuddstrekkList = listOf(trekk(maaneder = maaneder))).toSkattekort()
+                    }.message shouldBe "Ugyldig antall trekkmåneder"
                 }
             }
         }
 
-        test("skal bevare validering av prosentsats, trekkperioder, tabellnummer og frikort") {
-            val tabell = respons.forskuddstrekkList[0]
-            val tabellkort = requireNotNull(tabell.trekktabell)
-            listOf(
-                tabell.copy(trekktabell = tabellkort.copy(tabellnummer = "")),
-                tabell.copy(trekktabell = tabellkort.copy(prosentSats = BigDecimal("100.01"))),
-                tabell.copy(trekktabell = tabellkort.copy(prosentSats = BigDecimal("-0.01"))),
-                tabell.copy(trekktabell = tabellkort.copy(prosentSats = BigDecimal("1.001"))),
-                tabell.copy(trekktabell = tabellkort.copy(antallMaanederForTrekk = BigDecimal.ZERO)),
-                tabell.copy(trekktabell = tabellkort.copy(antallMaanederForTrekk = BigDecimal("12.1"))),
-                tabell.copy(trekktabell = tabellkort.copy(antallMaanederForTrekk = BigDecimal("10.55"))),
-                respons.forskuddstrekkList[2].copy(frikort = FrikortResponse(-1)),
-            ).forEach { trekk ->
-                shouldThrow<IllegalArgumentException> {
-                    respons.copy(forskuddstrekkList = listOf(trekk)).toSkattekort()
-                }
+        test("skal tillate prosentkort uten trekkmåneder") {
+            respons.copy(forskuddstrekkList = listOf(prosent)).toSkattekort()
+                .forskuddsTrekk.single().antallMndForTrekk shouldBe null
+        }
+
+        listOf(null, 0, Int.MAX_VALUE).forEach { beloep ->
+            test("skal bevare frikortbeløp $beloep") {
+                respons.copy(forskuddstrekkList = listOf(frikort.copy(frikort = FrikortResponse(beloep))))
+                    .toSkattekort().forskuddsTrekk.single().frikortBelop shouldBe beloep
             }
+        }
+        test("skal avvise negativt frikortbeløp") {
+            shouldThrow<IllegalArgumentException> {
+                respons.copy(forskuddstrekkList = listOf(frikort.copy(frikort = FrikortResponse(-1)))).toSkattekort()
+            }.message shouldBe "Ugyldig frikortbeløp"
+        }
+
+        mapOf(
+            "loennFraHovedarbeidsgiver" to ForskuddstrekkKode.LOENN_FRA_HOVEDARBEIDSGIVER,
+            "loennFraBiarbeidsgiver" to ForskuddstrekkKode.LOENN_FRA_BIARBEIDSGIVER,
+            "loennFraNAV" to ForskuddstrekkKode.LOENN_FRA_NAV,
+            "pensjon" to ForskuddstrekkKode.PENSJON,
+            "pensjonFraNAV" to ForskuddstrekkKode.PENSJON_FRA_NAV,
+            "loennTilUtenrikstjenestemann" to ForskuddstrekkKode.LOENN_TIL_UTENRIKSTJENESTEMANN,
+            "loennKunTrygdeavgiftTilUtenlandskBorger" to ForskuddstrekkKode.LOENN_KUN_TRYGDEAVGIFT_TIL_UTENLANDSK_BORGER,
+            "loennKunTrygdeavgiftTilUtenlandskBorgerSomGrensegjenger" to
+                ForskuddstrekkKode.LOENN_KUN_TRYGDEAVGIFT_TIL_UTENLANDSK_BORGER_SOM_GRENSEGJENGER,
+            "ufoeretrygdFraNAV" to ForskuddstrekkKode.UFOERETRYGD_FRA_NAV,
+            "ufoereytelserFraAndre" to ForskuddstrekkKode.UFOEREYTELSER_FRA_ANDRE,
+            "introduksjonsstoenad" to ForskuddstrekkKode.INTRODUKSJONSSTOENAD,
+        ).forEach { (kode, forventet) ->
+            test("skal mappe trekkoden $kode") {
+                respons.copy(forskuddstrekkList = listOf(prosent.copy(trekkode = kode)))
+                    .toSkattekort().forskuddsTrekk.single().trekkKode shouldBe forventet
+            }
+        }
+        mapOf(
+            "oppholdPaaSvalbard" to Tilleggsopplysning.OPPHOLD_PAA_SVALBARD,
+            "oppholdITiltakssone" to Tilleggsopplysning.OPPHOLD_I_TILTAKSSONE,
+            "kildeskattpensjonist" to Tilleggsopplysning.KILDESKATT_PENSJONIST,
+            "kildeskattPaaLoenn" to Tilleggsopplysning.KILDESKATT_PAA_LOENN,
+        ).forEach { (kode, forventet) ->
+            test("skal mappe og deduplisere tilleggsopplysningen $kode") {
+                respons.copy(tillegsopplysningList = listOf(kode, kode)).toSkattekort()
+                    .tilleggsopplysning shouldBe setOf(forventet)
+            }
+        }
+        listOf("", "ukjent").forEach { kode ->
+            test("skal avvise ukjent trekkode '$kode' som ugyldig input") {
+                shouldThrow<IllegalArgumentException> {
+                    respons.copy(forskuddstrekkList = listOf(prosent.copy(trekkode = kode))).toSkattekort()
+                }.message shouldBe "Ukjent trekkode"
+            }
+            test("skal avvise ukjent tilleggsopplysning '$kode' som ugyldig input") {
+                shouldThrow<IllegalArgumentException> {
+                    respons.copy(tillegsopplysningList = listOf(kode)).toSkattekort()
+                }.message shouldBe "Ukjent tilleggsopplysning"
+            }
+        }
+
+        test("skal tillate tomme trekklister og manglende valgfrie opplysninger") {
+            val skattekort =
+                respons.copy(
+                    identifikator = null,
+                    utstedtDato = null,
+                    forskuddstrekkList = emptyList(),
+                    tillegsopplysningList = emptyList(),
+                ).toSkattekort()
+
+            skattekort.identifikator shouldBe null
+            skattekort.utstedtDato shouldBe null
+            skattekort.forskuddsTrekk shouldBe emptyList()
+            skattekort.tilleggsopplysning shouldBe emptySet()
+            skattekort.svalbard() shouldBe false
+            skattekort.tiltakssone() shouldBe false
         }
     })

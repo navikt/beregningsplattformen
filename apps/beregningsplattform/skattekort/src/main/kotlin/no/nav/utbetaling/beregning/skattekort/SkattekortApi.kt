@@ -1,11 +1,10 @@
 package no.nav.utbetaling.beregning.skattekort
 
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.JsonDecodingException
+import java.time.DateTimeException
 
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.request.receive
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
@@ -18,32 +17,56 @@ import libs.log.secureLog
 
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortBestillingRequest
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortBestillingResponse
+import no.nav.utbetaling.beregning.skattekort.intern.SkattekortService
+import no.nav.utbetaling.beregning.skattekort.intern.SkattekortUtilgjengeligException
 
 const val SKATTEKORT_API_PATH = "/api/v1/skattekort"
 
-@OptIn(ExperimentalSerializationApi::class)
-fun Route.skattekortApi(skattekort: Skattekort) {
-    val skattekortService = skattekort.service
+fun Route.skattekortApi(skattekort: Skattekort) = skattekortApi(skattekort.service)
+
+internal fun Route.skattekortApi(skattekortService: SkattekortService) {
     route(SKATTEKORT_API_PATH) {
         post("bestill-skattekort") {
-            val skattekortBestillingRequest = call.receive<SkattekortBestillingRequest>()
-            skattekortService.bestillSkattekort(skattekortBestillingRequest)
+            call.behandleRequest {
+                val skattekortBestillingRequest = KotlinxJson.decodeFromString<SkattekortBestillingRequest>(call.receiveText())
+                skattekortService.bestillSkattekort(skattekortBestillingRequest)
+            }
         }
 
         post("motta-skattekort-bestilling") {
-            try {
+            call.behandleRequest {
                 val skattekortBestillingResponse = KotlinxJson.decodeFromString<SkattekortBestillingResponse>(call.receiveText())
                 skattekortService.processSkattekortBestilling(skattekortBestillingResponse)
-                call.respond(HttpStatusCode.Accepted)
-            } catch (e: JsonDecodingException) {
-                appLog.warn("Avviste skattekort med ugyldig format eller innhold")
-                secureLog.error("Avviste skattekort med ugyldig format eller innhold", e)
-                call.respondText(
-                    text = "Avviste skattekort med ugyldig format eller innhold",
-                    contentType = ContentType.parse("application/problem+json"),
-                    status = HttpStatusCode.BadRequest,
-                )
             }
         }
     }
+}
+
+private suspend fun ApplicationCall.behandleRequest(behandle: suspend () -> Unit) {
+    try {
+        behandle()
+        respond(HttpStatusCode.Accepted)
+    } catch (e: SkattekortUtilgjengeligException) {
+        appLog.warn("Kunne ikke kontakte skattekorttjenesten")
+        secureLog.error("Kunne ikke kontakte skattekorttjenesten", e)
+        respondText(
+            text = """{"type":"about:blank","title":"Skattekorttjenesten er utilgjengelig","status":503,"detail":"Kunne ikke kontakte skattekorttjenesten. Prøv igjen senere."}""",
+            contentType = ContentType.parse("application/problem+json"),
+            status = HttpStatusCode.ServiceUnavailable,
+        )
+    } catch (e: IllegalArgumentException) {
+        avvisRequest(e)
+    } catch (e: DateTimeException) {
+        avvisRequest(e)
+    }
+}
+
+private suspend fun ApplicationCall.avvisRequest(feil: Exception) {
+    appLog.warn("Avviste skattekort med ugyldig format eller innhold")
+    secureLog.error("Avviste skattekort med ugyldig format eller innhold", feil)
+    respondText(
+        text = """{"type":"about:blank","title":"Avviste skattekort med ugyldig format eller innhold","status":400}""",
+        contentType = ContentType.parse("application/problem+json"),
+        status = HttpStatusCode.BadRequest,
+    )
 }

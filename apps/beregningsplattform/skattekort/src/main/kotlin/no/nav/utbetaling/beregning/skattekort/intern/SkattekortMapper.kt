@@ -15,7 +15,10 @@ internal fun SkattekortBestillingResponse.toSkattekort(): Skattekort =
         kilde = kilde,
         identifikator = identifikator,
         utstedtDato = utstedtDato,
-        tilleggsopplysning = tillegsopplysningList.map { Tilleggsopplysning.fromValue(it) }.toSet(),
+        tilleggsopplysning =
+            tillegsopplysningList.map { verdi ->
+                requireNotNull(Tilleggsopplysning.entries.find { it.value == verdi }) { "Ukjent tilleggsopplysning" }
+            }.toSet(),
         forskuddsTrekk =
             forskuddstrekkList.map { trekk ->
                 val type = getForskuddstrekkType(trekk)
@@ -33,7 +36,7 @@ internal fun SkattekortBestillingResponse.toSkattekort(): Skattekort =
                 }
                 require(frikort?.frikortBeloep == null || frikort.frikortBeloep >= 0) { "Ugyldig frikortbeløp" }
                 Forskuddstrekk(
-                    trekkKode = ForskuddstrekkKode.fromValue(trekk.trekkode),
+                    trekkKode = requireNotNull(ForskuddstrekkKode.entries.find { it.value == trekk.trekkode }) { "Ukjent trekkode" },
                     typeForskuddsTrekk = type,
                     trekktabell = tabell?.tabellnummer,
                     prosentsats = prosentsats,

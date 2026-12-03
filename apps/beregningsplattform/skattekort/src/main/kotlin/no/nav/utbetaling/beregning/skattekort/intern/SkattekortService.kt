@@ -1,5 +1,6 @@
 package no.nav.utbetaling.beregning.skattekort.intern
 
+import java.io.IOException
 import javax.sql.DataSource
 
 import io.ktor.client.HttpClient
@@ -34,16 +35,21 @@ internal class SkattekortService(
 
         appLog.info("Bestiller skattekort for år: ${request.aar}")
         val response =
-            httpKlient.post("${skattekortUrl.trimEnd('/')}/api/v1/skattekort/bestille") {
-                bearerAuth(accessToken)
-                contentType(ContentType.Application.Json)
-                setBody(request)
+            try {
+                httpKlient.post("${skattekortUrl.trimEnd('/')}/api/v1/skattekort/bestille") {
+                    bearerAuth(accessToken)
+                    contentType(ContentType.Application.Json)
+                    setBody(request)
+                }
+            } catch (feil: IOException) {
+                throw SkattekortUtilgjengeligException(feil)
             }
 
         if (!response.status.isSuccess()) {
             appLog.warn("Bestilling av skattekort feilet med status: ${response.status.value}")
             throw IllegalStateException("Feil ved bestilling av skattekort: HTTP ${response.status.value}")
         }
+
         appLog.info("Bestilling av skattekort vellykket med status: ${response.status.value}")
         secureLog.info("Bestilte skattekort for ${request.personIdent} for år ${request.aar}")
     }
@@ -66,3 +72,7 @@ internal class SkattekortService(
         require(inntektsaar in 1900..9999) { "Ugyldig inntektsår" }
     }
 }
+
+internal class SkattekortUtilgjengeligException(
+    cause: IOException,
+) : IllegalStateException("Kunne ikke kontakte skattekorttjenesten", cause)
