@@ -4,8 +4,8 @@ import com.ibm.mq.jakarta.jms.MQQueue
 import com.ibm.msg.client.jakarta.wmq.WMQConstants
 import jakarta.jms.DeliveryMode
 import jakarta.jms.Destination
+import libs.mq.MQ
 
-import no.nav.utbetaling.beregning.mq.MQ
 
 class StormaskinLockProducer(
     private val mq: MQ,

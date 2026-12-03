@@ -2,6 +2,7 @@ package no.nav.utbetaling.beregning.beregningsmottak.intern
 
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
+import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.mq.DefaultMQ
 import libs.mq.DefaultMQConsumer
@@ -10,8 +11,7 @@ import libs.mq.MQConfig
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.LockResponse
 import no.nav.utbetaling.beregning.beregningsmottak.LockStatusCode
-import no.nav.utbetaling.beregning.beregningsmottak.Stormaskinberegning
-import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
+import no.nav.utbetaling.beregning.beregningsmottak.StormaskinberegningsMelding
 
 internal class BeregningConsumer(
     config: Map<String, String> = System.getenv(),
@@ -37,22 +37,22 @@ internal class BeregningConsumer(
 
     fun start() {
         Log.info("Starter ikke beregningsmottak sin MQ-consumer ennå")
-        // consumer.start()
+        consumer.start()
     }
 
     override fun close() {
-        // consumer.close()
+        consumer.close()
     }
 
     private fun onMessage(message: TextMessage) {
         // TODO: Bevistabell?
         val jmsMessage = message.text
 
-        runCatching {
-            val stormaskinberegning = KotlinxJson.decodeFromString<Stormaskinberegning>(jmsMessage)
 
+        runCatching {
+            val stormaskinberegningMelding = KotlinxJson.decodeFromString<StormaskinberegningsMelding>(jmsMessage)
             when {
-                stormaskinberegning.lockRequest != null ->
+                stormaskinberegningMelding.lockRequest != null ->
                     lockProducer.sendLockStatus(
                         message.jmsReplyTo ?: error("Mangler reply-kø."),
                         message.jmsMessageID,
@@ -64,22 +64,29 @@ internal class BeregningConsumer(
                         ),
                     )
 
-                stormaskinberegning.unlockId != null ->
+                stormaskinberegningMelding.unlockId != null ->
                     lockProducer.sendLockStatus(
                         message.jmsReplyTo ?: error("Mangler reply-kø."),
                         message.jmsMessageID,
                         KotlinxJson.encodeToString(
                             LockResponse(
-                                lockId = stormaskinberegning.unlockId,
+                                lockId = stormaskinberegningMelding.unlockId,
                                 status = LockStatusCode.OK,
                             ),
                         ),
                     )
             }
+            stormaskinberegningMelding
+
         }.onFailure {
             Log.error("Beregningsmottak feilet ${it.message}")
         }.onSuccess {
-            Log.error("Beregningsmottak lyktes!")
+            Log.info("Beregningsdata motatt")
+            it.beregninger?.forEach { beregningsdata ->
+                beregningslyttere.forEach {
+                    it.nyBeregning(beregningsdata)
+                }
+            }
         }
     }
 }

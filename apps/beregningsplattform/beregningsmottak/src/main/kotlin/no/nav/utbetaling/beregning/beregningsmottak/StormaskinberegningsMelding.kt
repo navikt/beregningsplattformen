@@ -1,5 +1,6 @@
 package no.nav.utbetaling.beregning.beregningsmottak
 
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -12,10 +13,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonTransformingSerializer
 
-import no.nav.utbetaling.beregning.kotlinx.BigDecimalJson
-
 @Serializable
-data class Stormaskinberegning(
+internal data class StormaskinberegningsMelding(
     val lockRequest: LockRequest? = null,
     @SerialName("unlockRequest")
     val unlockId: Long? = null,
@@ -28,7 +27,7 @@ data class Stormaskinberegning(
 )
 
 @Serializable
-data class LockRequest(
+internal data class LockRequest(
     val system: String,
     val offnr: String? = null,
 )
@@ -68,9 +67,12 @@ data class Detalj(
     val delytelseId: String? = null,
     val linjenr: Int,
     val trekkType: String? = null, // feks FRIB for fribeløp, FSKT for forskudds-skattetrekk etc
-    val belop: BigDecimalJson,
-    val antall: BigDecimalJson? = null, // antallet dager for ytelser og dag-refusjonstrekk
-    val sats: BigDecimalJson? = null,
+    @Contextual
+    val belop: BigDecimal,
+    @Contextual
+    val antall: BigDecimal? = null, // antallet dager for ytelser og dag-refusjonstrekk
+    @Contextual
+    val sats: BigDecimal? = null,
     val typeSats: String? = null, // DAG,DAG7,14DG,UKE,MND,LOPD,LOPM,LOPP,SALD,SALM,SALP,ENG
 )
 
@@ -96,7 +98,7 @@ data class DetaljKorr(
 // Wrapper automatisk enkelt-Beregningsdato elementer i liste, og pakker ut en eventuell ekstra
 // "beregning"-nøkkel rundt listen/objektet (sett i enkelte meldinger fra oppdragZ, se
 // backend/src/test/resources/oszMeldinger og e2e/.../MottaBeregningJmsE2eTest/mottaBeregning.json).
-object BeregningsdataListOrObjectSerializer :
+internal object BeregningsdataListOrObjectSerializer :
     JsonTransformingSerializer<List<Beregningsdata>>(
         ListSerializer(Beregningsdata.serializer()),
     ) {

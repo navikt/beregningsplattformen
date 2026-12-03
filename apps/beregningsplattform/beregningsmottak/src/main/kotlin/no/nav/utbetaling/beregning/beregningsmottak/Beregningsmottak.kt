@@ -8,8 +8,6 @@ class Beregningsmottak(
 ) {
     private val beregningConsumer = BeregningConsumer(config, beregningslyttere)
 
-    // TODO: Hva skal vi spørre på?
-    fun hentBeregninger(): List<Stormaskinberegning> = emptyList()
 
     fun start() {
         beregningConsumer.start()

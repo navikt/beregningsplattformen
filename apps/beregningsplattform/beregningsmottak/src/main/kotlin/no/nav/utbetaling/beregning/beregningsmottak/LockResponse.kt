@@ -3,13 +3,13 @@ package no.nav.utbetaling.beregning.beregningsmottak
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class LockResponse(
+internal data class LockResponse(
     val lockId: Long? = null,
     val status: LockStatusCode? = null,
 )
 
 @Serializable
-enum class LockStatusCode {
+internal enum class LockStatusCode {
     OK,
     ALLEREDE_LAAST,
     MANGLER_LAAS,
