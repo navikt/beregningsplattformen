@@ -60,7 +60,7 @@ internal object FraXmlFormat {
                     linjer.aktive
                         // Verdier som entydig kan utledes fra verdier i linjen
                         .mapVerdier { oppdragsLinje150 ->
-                            val (sats, vedtakssats) = Satser.fra(kjede.fagområde, oppdragsLinje150)
+                            val (sats, vedtakssats) = Satser.fra(oppdragsLinje150)
                             OpplysningerIntern.Builder(
                                 vedtakId = oppdragsLinje150.vedtakId.mapVerdi { VedtakId(it) },
                                 delytelseId = oppdragsLinje150.delytelseId.mapVerdi { DelytelseId(it) } ?: error("Mangler delytelseId på linjenivå"),

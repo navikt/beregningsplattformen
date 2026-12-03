@@ -23,6 +23,8 @@ internal class Validator(
                 ::RefFagsystemIdRegel,
                 ::DatoKlassifikFomRegel,
                 ::KodeAksjonRegel,
+                ::SatsRegel,
+                ::VedtakssatsRegel,
             )
     }
 }
