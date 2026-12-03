@@ -8,6 +8,7 @@ import libs.mq.DefaultMQ
 import libs.mq.DefaultMQConsumer
 import libs.mq.DefaultMQProducer
 import libs.mq.MQConfig
+
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.LockResponse
 import no.nav.utbetaling.beregning.beregningsmottak.LockStatusCode
@@ -48,7 +49,6 @@ internal class BeregningConsumer(
         // TODO: Bevistabell?
         val jmsMessage = message.text
 
-
         runCatching {
             val stormaskinberegningMelding = KotlinxJson.decodeFromString<StormaskinberegningsMelding>(jmsMessage)
             when {
@@ -77,7 +77,6 @@ internal class BeregningConsumer(
                     )
             }
             stormaskinberegningMelding
-
         }.onFailure {
             Log.error("Beregningsmottak feilet ${it.message}")
         }.onSuccess {

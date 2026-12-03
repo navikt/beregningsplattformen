@@ -8,7 +8,6 @@ class Beregningsmottak(
 ) {
     private val beregningConsumer = BeregningConsumer(config, beregningslyttere)
 
-
     fun start() {
         beregningConsumer.start()
     }

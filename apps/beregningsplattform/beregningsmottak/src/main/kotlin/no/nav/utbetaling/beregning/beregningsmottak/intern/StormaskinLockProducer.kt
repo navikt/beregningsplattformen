@@ -6,7 +6,6 @@ import jakarta.jms.DeliveryMode
 import jakarta.jms.Destination
 import libs.mq.MQ
 
-
 class StormaskinLockProducer(
     private val mq: MQ,
 ) {
