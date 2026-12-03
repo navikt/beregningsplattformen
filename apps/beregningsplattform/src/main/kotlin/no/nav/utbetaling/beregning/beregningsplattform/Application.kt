@@ -11,8 +11,8 @@ import io.ktor.server.netty.Netty
 import libs.jdbc.Jdbc
 import libs.jdbc.migrate
 import libs.log.Log
-import no.nav.utbetaling.beregning.beregningsmottak.Beregningsdata
 
+import no.nav.utbetaling.beregning.beregningsmottak.Beregningsdata
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
