@@ -10,20 +10,19 @@ import {
 	XMarkOctagonFillIcon,
 } from "@navikt/aksel-icons";
 import {
-	BodyShort,
-	Box,
-	Button,
-	CopyButton,
-	Detail,
-	Heading,
-	HGrid,
-	HStack,
-	Label,
-	LocalAlert,
-	Timeline,
-	ToggleGroup,
-	Tooltip,
-	VStack,
+    BodyShort,
+    Box,
+    Button,
+    CopyButton,
+    Detail, ErrorSummary,
+    Heading,
+    HGrid,
+    HStack,
+    Label,
+    Timeline,
+    ToggleGroup,
+    Tooltip,
+    VStack,
 } from "@navikt/ds-react";
 import { useState } from "react";
 import type { BeregningResponse } from "../../../types/BeregningResponse";
@@ -226,16 +225,11 @@ export function Innsendingstidslinje({ feilmelding, respons }: Props) {
 					Innsendingstidslinje
 				</Heading>
 				{feilmelding ? (
-					<LocalAlert status="error">
-						<LocalAlert.Header>
-							<LocalAlert.Title>
-								Kunne ikke behandle innsendingen
-							</LocalAlert.Title>
-						</LocalAlert.Header>
-						<LocalAlert.Content>
-							{feilmelding}
-						</LocalAlert.Content>
-					</LocalAlert>
+                    <ErrorSummary>
+                        {feilmelding.split("\n").map((linje, index) => (
+                            <ErrorSummary.Item key={index}>{linje}</ErrorSummary.Item>
+                        ))}
+                    </ErrorSummary>
 				) : allePerioder.length === 0 ? (
 					<BodyShort>Ingen innsendingstidslinje å vise.</BodyShort>
 				) : (
