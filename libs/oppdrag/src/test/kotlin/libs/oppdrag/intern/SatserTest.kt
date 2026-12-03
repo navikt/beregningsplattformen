@@ -121,6 +121,10 @@ class SatserTest :
                             ),
                     )
                 }
-            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har negativ vedtakssats"
+            feil.message shouldBe
+                """
+                oppdrags-linje-150 med delytelseId 1 har negativ vedtakssats
+                oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats
+                """.trimIndent()
         }
     })

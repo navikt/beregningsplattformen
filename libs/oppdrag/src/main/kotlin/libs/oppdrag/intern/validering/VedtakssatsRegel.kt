@@ -21,6 +21,7 @@ internal class VedtakssatsRegel(
                             add("oppdrags-linje-150 med delytelseId ${linje.delytelseId} mangler vedtakssats157. Det må settes for fagområde ${fagområde.fagområde}")
                         } else {
                             if (linje.vedtakssats157.vedtakssats < ZERO) add("oppdrags-linje-150 med delytelseId ${linje.delytelseId} har negativ vedtakssats")
+                            if (linje.vedtakssats157.vedtakssats < linje.sats) add("oppdrags-linje-150 med delytelseId ${linje.delytelseId} har vedtakssats lave enn sats")
                             if (linje.fradragTillegg == TfradragTillegg.F) add("oppdrags-linje-150 med delytelseId ${linje.delytelseId} har vedtakssats og fradrag. Dette kan ikke kombineres")
                         }
                     }
