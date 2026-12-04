@@ -12,5 +12,6 @@ dependencies {
     implementation(project(":libs:kotlinx"))
     api(project(":libs:mq"))
     api(project(":libs:oppdrag"))
+    api(project(":libs:domene"))
     implementation(project(":libs:log"))
 }
