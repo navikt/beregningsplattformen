@@ -82,7 +82,7 @@ Ytelsesmotor {
                                         grunn = Reasons.KREVER_TILBAKEKREVING,
                                         verdier =
                                             mapOf(
-                                                "oppdrag" verdi content.oppdragId,
+                                                "oppdrag" verdi content.oppdragId.id,
                                                 "periode" verdi delperiode,
                                                 "utbetalt" verdi deduction,
                                                 "ytelse" verdi skalarKapasitet,

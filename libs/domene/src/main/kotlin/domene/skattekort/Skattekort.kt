@@ -1,26 +1,23 @@
-package libs.beregning.skattekort.domain
+package domene.skattekort
 
 import java.time.LocalDateTime
 
 import kotlinx.serialization.Serializable
 
-import libs.beregning.BigDecimalJson
-import libs.beregning.LocalDateJson
-import libs.beregning.LocalDateTimeJson
-import libs.beregning.aktoer.AktoerId
-import libs.beregning.skattetrekk.SkatteKonto
-import libs.beregning.structural.IdValueClass
+import libs.kotlinx.BigDecimalJson
+import libs.kotlinx.LocalDateJson
+import libs.kotlinx.LocalDateTimeJson
 
 @Serializable
 @JvmInline
 value class SkattekortId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)
 
 @Serializable
 data class Skattekort(
     val id: SkattekortId? = null,
-    val aktoerId: AktoerId,
+    val personident: String,
     val inntektsaar: Int,
     val kilde: String,
     val identifikator: Int?,
@@ -29,11 +26,15 @@ data class Skattekort(
     val tilleggsopplysning: Set<Tilleggsopplysning> = emptySet(),
     val forskuddsTrekk: List<Forskuddstrekk> = listOf(),
 ) {
+    init {
+        require(personident.length == 11 && personident.all { it in '0'..'9' }) {
+            "Personident must consist of 11 ASCII digits"
+        }
+    }
+
     fun svalbard(): Boolean = tilleggsopplysning.contains(Tilleggsopplysning.OPPHOLD_PAA_SVALBARD)
 
     fun tiltakssone(): Boolean = tilleggsopplysning.contains(Tilleggsopplysning.OPPHOLD_I_TILTAKSSONE)
-
-    fun skattekonto(): SkatteKonto = SkatteKonto.from(tilleggsopplysning)
 
     fun erGyldigForBeregningsDato(beregnet: LocalDateTime): Skattekort? {
         if (beregnet.year == inntektsaar || (beregnet.year == inntektsaar + 1 && beregnet.monthValue == 1)) {
@@ -47,8 +48,8 @@ data class Skattekort(
 @Serializable
 @JvmInline
 value class ForskuddstrekkId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)
 
 @Serializable
 data class Forskuddstrekk(

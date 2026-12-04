@@ -17,14 +17,6 @@ class OppdragstidslinjeFraJSONTest :
             val oppdrag = FraXmlFormat.oppdrag110FraJson(json).values
             oppdrag.size shouldBe 1
 
-            val resultat = FraXmlFormat.opprett(oppdrag.single())
-            resultat.tidslinjer.values
-                .first()
-                .first()
-                .second.vedtakssats
-                ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("974"), satsType = "DAG")
-
             (Oppdrag.fraJson(json) is Oppdrag.Utbetaling) shouldBe true
 
             assertSammeOppførselOmHverEnkeltLinjeKommerIEgenInnsending(oppdrag.single()) { resultat ->

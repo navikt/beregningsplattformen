@@ -22,16 +22,6 @@ class OppdragstidslinjeFraXMLTest :
             val oppdrag = FraXmlFormat.oppdrag110FraXml(xml).values
             oppdrag.size shouldBe 1
 
-            val resultat = FraXmlFormat.opprett(oppdrag.single())
-            resultat.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats
-                ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("974"), satsType = "DAG")
-
-            resultat.assertGjenskaptfraTidslinjer()
-
             assertSammeOppførselOmHverEnkeltLinjeKommerIEgenInnsending(oppdrag.single()) { resultat ->
                 resultat.satser() shouldBe mapOf(31.mars(2025) til 11.april(2025) to setOf(974))
                 resultat.assertGjenskaptfraTidslinjer()
@@ -42,15 +32,6 @@ class OppdragstidslinjeFraXMLTest :
             val xml = Filhjelper.lesFil("xml/OpphørAvEksisterendeLinje.xml")
             val oppdrag = FraXmlFormat.oppdrag110FraXml(xml).values
             oppdrag.size shouldBe 1
-
-            val resultat = FraXmlFormat.opprett(oppdrag.single())
-            resultat.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats
-                ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("1000"), satsType = "DAG")
-            resultat.assertGjenskaptfraTidslinjer()
 
             (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 
@@ -74,15 +55,6 @@ class OppdragstidslinjeFraXMLTest :
             val oppdrag = FraXmlFormat.oppdrag110FraXml(xml).values
             oppdrag.size shouldBe 1
 
-            val resultat = FraXmlFormat.opprett(oppdrag.single())
-            resultat.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats
-                ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("1000"), satsType = "DAG")
-            resultat.assertGjenskaptfraTidslinjer()
-
             (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 
             assertSammeOppførselOmHverEnkeltLinjeKommerIEgenInnsending(oppdrag.single()) { resultat ->
@@ -104,16 +76,6 @@ class OppdragstidslinjeFraXMLTest :
             val xml = Filhjelper.lesFil("xml/EndrerOgOpphørerLinje.xml")
             val oppdrag = FraXmlFormat.oppdrag110FraXml(xml).values
             oppdrag.size shouldBe 1
-
-            val resultat = FraXmlFormat.opprett(oppdrag.single())
-            // println(resultat.tidslinjer)
-            resultat.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats
-                ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("1000"), satsType = "DAG")
-            resultat.assertGjenskaptfraTidslinjer()
 
             (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 
@@ -137,15 +99,6 @@ class OppdragstidslinjeFraXMLTest :
             val xml = Filhjelper.lesFil("xml/NyttOppdragDP.xml")
             val oppdrag = FraXmlFormat.oppdrag110FraXml(xml).values
             oppdrag.size shouldBe 1
-
-            val resultat = FraXmlFormat.opprett(oppdrag.single())
-            resultat.tidslinjer.values
-                .single()
-                .first()
-                .second.vedtakssats
-                ?.opplysning shouldBe
-                Sats(verdi = java.math.BigDecimal("1386"), satsType = "DAG")
-            resultat.assertGjenskaptfraTidslinjer()
 
             (Oppdrag.fraXml(xml) is Oppdrag.Utbetaling) shouldBe true
 

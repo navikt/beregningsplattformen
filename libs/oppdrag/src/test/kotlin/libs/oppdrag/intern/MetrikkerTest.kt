@@ -15,6 +15,25 @@ class MetrikkerTest :
             tags = mapOf("kodeKlassifik" to "") + tags + ("felt" to felt),
         )
 
+        fun datometrikk(periodetype: String) =
+            Oppdrag.Metrikk(
+                navn = "innsendte_datoer",
+                forekomster =
+                    listOf("datoOppdragGjelderFom", "datoEnhetFom").map { datofelt ->
+                        Oppdrag.Metrikk.Forekomst(
+                            tags =
+                                mapOf(
+                                    "datofelt" to datofelt,
+                                    "nivaa" to "Oppdrag",
+                                    "fagomraade" to "AAP",
+                                    "klassekode" to "",
+                                    "periodetype" to periodetype,
+                                    "verdi" to "Foer",
+                                ),
+                        )
+                    },
+            )
+
         test("Metrikker fra XML & JSON") {
             val xml = Filhjelper.lesFil("xml/NyttOppdragMedSkyldner.xml")
             val json = Filhjelper.lesFil("json/oppdrag_med_komplisert_kjeding.json")
@@ -101,6 +120,14 @@ class MetrikkerTest :
                         ),
                 )
 
-            metrikker shouldBe listOf(forventetJsonMetrikk, forventetXmlMetrikk)
+            metrikker shouldBe
+                listOf(
+                    forventetJsonMetrikk,
+                    datometrikk("Innsending"),
+                    datometrikk("Oppdrag"),
+                    forventetXmlMetrikk,
+                    datometrikk("Innsending"),
+                    datometrikk("Oppdrag"),
+                )
         }
     })

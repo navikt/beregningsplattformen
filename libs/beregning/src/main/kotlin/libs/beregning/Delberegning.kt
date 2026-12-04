@@ -13,7 +13,6 @@ import libs.beregning.Delberegning.Companion.COLUMN_WIDTH
 import libs.beregning.dataklasser.Satstype
 import libs.beregning.oppdrag.OppdragId
 import libs.beregning.oppdrag.OppdragslinjekjedeId
-import libs.beregning.structural.IdValueClass
 import libs.beregning.trekk.TrekkvedtakId
 
 @Serializable
@@ -241,11 +240,11 @@ operator fun List<Delberegningslinje>.unaryMinus() = map { -it }
 @Serializable
 @JvmInline
 value class DelberegningId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)
 
 @Serializable
 @JvmInline
 value class DelberegningslinjeId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)

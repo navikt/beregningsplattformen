@@ -4,16 +4,15 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+import domene.skattekort.Forskuddstrekk
+import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.Skattekort
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
-import libs.beregning.aktoer.AktoerId
 import libs.beregning.fordeler.SkatteKontekst
-import libs.beregning.skattekort.domain.Forskuddstrekk
-import libs.beregning.skattekort.domain.ForskuddstrekkType
-import libs.beregning.skattekort.domain.Skattekort
 import libs.beregningsflyt.Beregningsflyt
 import libs.beregningsflyt.Beregningsgrunnlag
 import libs.oppdrag.Oppdragstidslinje
@@ -53,7 +52,13 @@ internal fun Route.beregningApi() {
                     beregningsperiode = Periode.LukketPeriode(beregningFom, beregningTom),
                     oppdragstidslinje = oppdragstidslinje,
                     beregningstidspunkt = beregningsRequest.beregningsTidspunkt?.atTime(12, 0) ?: LocalDateTime.now(),
-                    skatteKontekst = skattekort?.skatteKontekst() ?: SkatteKontekst(null, emptyMap()),
+                    skatteKontekst =
+                        skattekort?.skatteKontekst(
+                            personident =
+                                requireNotNull(oppdragstidslinje.skattekortGjelder()) {
+                                    "Oppdragstidslinjen maa ha en entydig personidentifikator for skattekort"
+                                }.identifikator,
+                        ) ?: SkatteKontekst(null, emptyMap()),
                     trekkVedtak = trekkvedtak,
                     overføres = LocalDate.now(),
                     relaterteBeregninger = emptyList(),
@@ -72,11 +77,11 @@ internal fun Route.beregningApi() {
     }
 }
 
-private fun SkattekortDTO.skatteKontekst(): SkatteKontekst =
+internal fun SkattekortDTO.skatteKontekst(personident: String): SkatteKontekst =
     SkatteKontekst(
         skattekort =
             Skattekort(
-                aktoerId = AktoerId(0L),
+                personident = personident,
                 inntektsaar = inntektsaar,
                 kilde = "SYNTETISK",
                 identifikator = null,

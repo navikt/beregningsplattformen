@@ -3,7 +3,6 @@ package libs.beregning.trekk
 import kotlinx.serialization.Serializable
 
 import libs.beregning.LocalDateTimeJson
-import libs.beregning.structural.IdValueClass
 
 @Serializable
 data class TrekkFagomraade(
@@ -17,5 +16,5 @@ data class TrekkFagomraade(
 @Serializable
 @JvmInline
 value class TrekkFagomraadeId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)

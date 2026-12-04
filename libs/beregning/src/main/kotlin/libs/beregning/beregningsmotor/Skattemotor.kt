@@ -6,6 +6,11 @@ import java.math.RoundingMode
 import java.time.Month.DECEMBER
 import java.time.Month.JANUARY
 
+import domene.skattekort.Forskuddstrekk
+import domene.skattekort.ForskuddstrekkKode
+import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.Skattekort
+import domene.skattekort.Tilleggsopplysning
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType
 import libs.beregning.Delberegningslinje
@@ -20,13 +25,9 @@ import libs.beregning.fordeler.BeregningsScratchpad
 import libs.beregning.fordeler.BeregningsSegment
 import libs.beregning.fordeler.BeregningsmotorKontekst
 import libs.beregning.fordeler.OppdragDelperiode
-import libs.beregning.skattekort.domain.Forskuddstrekk
-import libs.beregning.skattekort.domain.ForskuddstrekkKode
-import libs.beregning.skattekort.domain.ForskuddstrekkType
-import libs.beregning.skattekort.domain.Skattekort
-import libs.beregning.skattekort.domain.Tilleggsopplysning
 import libs.beregning.skattetrekk.SkatteKonto
 import libs.beregning.skattetrekk.SkatteTabell
+import libs.beregning.skattetrekk.skattekonto
 
 // TODO: Legg til ekstrainfo-informasjon ved skatteberegning (grunnlag, sats, type frikort, etc.)
 class Skattemotor {
