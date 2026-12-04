@@ -1,10 +1,5 @@
 package no.nav.utbetaling.beregning.beregningsplattform.config
 
-import javax.sql.DataSource
-
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -17,9 +12,9 @@ import io.ktor.server.auth.Authentication
 import io.ktor.server.metrics.micrometer.MicrometerMetrics
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.respondText
-import io.ktor.server.routing.Routing
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
 import io.micrometer.core.instrument.binder.jvm.JvmGcMetrics
 import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics
 import io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics
@@ -28,20 +23,12 @@ import io.micrometer.core.instrument.binder.system.UptimeMetrics
 import libs.auth.AzureConfig
 import libs.auth.TokenProvider
 import libs.auth.jwt
-import libs.jdbc.isHealthy
 import libs.kotlinx.KotlinxJson
 import libs.log.authLog
 
 import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
 
-fun Application.commonConfig(azureConfig: AzureConfig) {
-    install(Authentication) {
-        jwt(TokenProvider.AZURE, azureConfig, authLog)
-    }
-
-    install(ContentNegotiation) {
-        json(KotlinxJson)
-    }
+internal fun Application.installMetrics() {
     install(MicrometerMetrics) {
         registry = Metrics.prometheusMeterRegistry
         meterBinders =
@@ -55,42 +42,55 @@ fun Application.commonConfig(azureConfig: AzureConfig) {
     }
 }
 
-fun Routing.internalNaisRoutes(
+internal fun Application.installContentNegotiation() {
+    install(ContentNegotiation) {
+        json(KotlinxJson)
+    }
+}
+
+internal fun Application.installAzureAuthentication(azureConfig: AzureConfig) {
+    install(Authentication) {
+        jwt(TokenProvider.AZURE, azureConfig, authLog)
+    }
+}
+
+internal fun Application.installNaisRoutes(
     applicationState: ApplicationState,
-    dataSource: DataSource,
-    readynessCheck: suspend () -> Boolean = { applicationState.ready && withContext(Dispatchers.IO) { dataSource.isHealthy() } },
-    alivenessCheck: () -> Boolean = { applicationState.alive },
+    readynessCheck: suspend () -> Boolean = { true },
+    alivenessCheck: suspend () -> Boolean = { true },
 ) {
-    route("internal") {
-        get("isAlive") {
-            if (alivenessCheck()) {
-                call.respondText("OK")
-            } else {
+    routing {
+        route("internal") {
+            get("isAlive") {
+                if (applicationState.alive && alivenessCheck()) {
+                    call.respondText("OK")
+                } else {
+                    call.respondText(
+                        text = "Not alive",
+                        status = HttpStatusCode.InternalServerError,
+                    )
+                }
+            }
+            get("isReady") {
+                if (applicationState.ready && readynessCheck()) {
+                    call.respondText("OK")
+                } else {
+                    call.respondText(
+                        text = "Not ready",
+                        status = HttpStatusCode.InternalServerError,
+                    )
+                }
+            }
+            get("metrics") {
                 call.respondText(
-                    text = "Not alive",
-                    status = HttpStatusCode.InternalServerError,
+                    Metrics.prometheusMeterRegistry.scrape(),
                 )
             }
-        }
-        get("isReady") {
-            if (readynessCheck()) {
-                call.respondText("OK")
-            } else {
-                call.respondText(
-                    text = "Not ready",
-                    status = HttpStatusCode.InternalServerError,
-                )
-            }
-        }
-        get("metrics") {
-            call.respondText(
-                Metrics.prometheusMeterRegistry.scrape(),
-            )
         }
     }
 }
 
-fun Application.applicationLifecycleConfig(applicationState: ApplicationState) {
+internal fun Application.applicationLifecycleConfig(applicationState: ApplicationState) {
     monitor.subscribe(ApplicationStarted) {
         applicationState.alive = true
         it.log.info("Application is started")
@@ -108,7 +108,7 @@ fun Application.applicationLifecycleConfig(applicationState: ApplicationState) {
     }
 }
 
-class ApplicationState(
+internal class ApplicationState(
     var ready: Boolean = false,
     var alive: Boolean = false,
 )

@@ -3,7 +3,6 @@ package no.nav.utbetaling.beregning.beregningsplattform.security
 import java.net.URI
 import java.time.Instant
 import java.util.Base64
-import javax.sql.DataSource
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -13,20 +12,38 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.server.auth.authenticate
+import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.mockk.mockk
 import libs.auth.AzureConfig
+import libs.auth.TokenProvider
 
 import no.nav.security.mock.oauth2.withMockOAuth2Server
-import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
-import no.nav.utbetaling.beregning.beregningsplattform.config.commonConfig
-import no.nav.utbetaling.beregning.beregningsplattform.config.routingConfig
+import no.nav.utbetaling.beregning.beregningsplattform.config.installAzureAuthentication
+import no.nav.utbetaling.beregning.beregningsplattform.config.installContentNegotiation
 import no.nav.utbetaling.beregning.skattekort.Skattekort
+import no.nav.utbetaling.beregning.skattekort.skattekortApi
 
 internal class AutentiseringIntegrasjonTest :
     FunSpec({
-        val dataSource = mockk<DataSource>()
         val skattekort = mockk<Skattekort>(relaxed = true)
+
+        fun setupTestApplication(
+            config: AzureConfig,
+            testblock: suspend ApplicationTestBuilder.() -> Unit,
+        ) = testApplication {
+            application {
+                installContentNegotiation()
+                installAzureAuthentication(config)
+            }
+            routing {
+                authenticate(TokenProvider.AZURE) {
+                    skattekortApi(skattekort)
+                }
+            }
+            testblock()
+        }
 
         test("gyldig token slipper gjennom autentisering på begge skattekortendepunktene") {
             withMockOAuth2Server {
@@ -40,12 +57,7 @@ internal class AutentiseringIntegrasjonTest :
                     )
                 val token = issueToken(issuerId = "default", audience = config.clientId).serialize()
 
-                testApplication {
-                    application {
-                        commonConfig(config)
-                        routingConfig(ApplicationState(), dataSource, skattekort)
-                    }
-
+                setupTestApplication(config) {
                     val bestilling =
                         client.post("/api/v1/skattekort/bestill-skattekort") {
                             bearerAuth(token)
@@ -79,12 +91,7 @@ internal class AutentiseringIntegrasjonTest :
                     )
                 val tokenMedFeilAudience = issueToken(issuerId = "default", audience = "annen-tjeneste").serialize()
 
-                testApplication {
-                    application {
-                        commonConfig(config)
-                        routingConfig(ApplicationState(), dataSource, skattekort)
-                    }
-
+                setupTestApplication(config) {
                     listOf("ugyldig-token", tokenMedFeilAudience).forEach { token ->
                         listOf(
                             "bestill-skattekort",
@@ -123,12 +130,7 @@ internal class AutentiseringIntegrasjonTest :
                         expiry = -3600,
                     ).serialize()
 
-                testApplication {
-                    application {
-                        commonConfig(config)
-                        routingConfig(ApplicationState(), dataSource, skattekort)
-                    }
-
+                setupTestApplication(config) {
                     listOf(
                         "bestill-skattekort",
                         "motta-skattekort-bestilling",
@@ -163,12 +165,7 @@ internal class AutentiseringIntegrasjonTest :
                         claims = mapOf("iss" to issuerUrl("annen-utsteder").toString()),
                     ).serialize()
 
-                testApplication {
-                    application {
-                        commonConfig(config)
-                        routingConfig(ApplicationState(), dataSource, skattekort)
-                    }
-
+                setupTestApplication(config) {
                     listOf(
                         "bestill-skattekort",
                         "motta-skattekort-bestilling",
@@ -202,12 +199,7 @@ internal class AutentiseringIntegrasjonTest :
                 val ugyldigSignatur = Base64.getUrlEncoder().withoutPadding().encodeToString(signatur)
                 val token = "${deler[0]}.${deler[1]}.$ugyldigSignatur"
 
-                testApplication {
-                    application {
-                        commonConfig(config)
-                        routingConfig(ApplicationState(), dataSource, skattekort)
-                    }
-
+                setupTestApplication(config) {
                     listOf(
                         "bestill-skattekort",
                         "motta-skattekort-bestilling",
@@ -236,12 +228,7 @@ internal class AutentiseringIntegrasjonTest :
                         clientSecret = "ubrukt-testverdi",
                     )
 
-                testApplication {
-                    application {
-                        commonConfig(config)
-                        routingConfig(ApplicationState(), dataSource, skattekort)
-                    }
-
+                setupTestApplication(config) {
                     listOf(
                         "bestill-skattekort",
                         "motta-skattekort-bestilling",
