@@ -9,7 +9,6 @@ import libs.beregning.aktoer.AktoerId
 import libs.beregning.dataklasser.BeregningsStatus
 import libs.beregning.dataklasser.BeregningsStatusflagg
 import libs.beregning.ekstern.BeregningsKilde
-import libs.beregning.structural.IdValueClass
 import libs.beregning.trekk.FagomraadeKode
 
 @Serializable
@@ -36,5 +35,5 @@ data class Beregning(
 @Serializable
 @JvmInline
 value class BeregningId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)

@@ -1,5 +1,7 @@
 package no.nav.utbetaling.beregning.beregningsplattform.config
 
+import java.net.URI
+
 import kotlinx.serialization.Serializable
 
 import com.typesafe.config.ConfigFactory
@@ -7,6 +9,7 @@ import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.HoconApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.config.withFallback
+import libs.auth.AzureConfig
 import libs.jdbc.JdbcConfig
 
 private const val APPLICATION_CONF = "application"
@@ -52,9 +55,21 @@ object PropertiesConfig {
 
     @Serializable
     data class AzureAdProperties(
+        val tokenEndpoint: String,
         val clientId: String,
-        val wellKnownUrl: String,
-    )
+        val clientSecret: String,
+        val issuer: String,
+        val jwksUri: String,
+    ) {
+        internal fun toAzureConfig(): AzureConfig =
+            AzureConfig(
+                tokenEndpoint = URI(tokenEndpoint).toURL(),
+                clientId = clientId,
+                clientSecret = clientSecret,
+                issuer = issuer,
+                jwks = URI(jwksUri).toURL(),
+            )
+    }
 
     @Serializable
     data class PostgresProperties(

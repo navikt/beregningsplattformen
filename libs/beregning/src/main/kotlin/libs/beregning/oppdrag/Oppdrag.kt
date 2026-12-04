@@ -10,7 +10,6 @@ import libs.beregning.DatoIntervall
 import libs.beregning.aktoer.AktoerId
 import libs.beregning.avvent.Avvent
 import libs.beregning.isWeekday
-import libs.beregning.structural.IdValueClass
 import libs.beregning.trekk.FagomraadeKode
 
 data class Oppdrag(
@@ -79,5 +78,5 @@ data class Oppdrag(
 @Serializable
 @JvmInline
 value class OppdragId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)

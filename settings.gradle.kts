@@ -14,6 +14,7 @@ include(
 )
 
 include(
+    "libs:auth",
     "libs:http",
     "libs:jdbc",
     "libs:kotlinx",
@@ -21,6 +22,7 @@ include(
     "libs:mq",
     "libs:oppdrag",
     "libs:beregning",
+    "libs:domene",
     "libs:beregningsflyt",
     "libs:tid",
 )

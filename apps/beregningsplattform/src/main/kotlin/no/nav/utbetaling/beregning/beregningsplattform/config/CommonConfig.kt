@@ -1,13 +1,21 @@
 package no.nav.utbetaling.beregning.beregningsplattform.config
 
+import javax.sql.DataSource
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ServerReady
 import io.ktor.server.application.install
 import io.ktor.server.application.log
+import io.ktor.server.auth.Authentication
 import io.ktor.server.metrics.micrometer.MicrometerMetrics
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.get
@@ -17,10 +25,23 @@ import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics
 import io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics
 import io.micrometer.core.instrument.binder.system.ProcessorMetrics
 import io.micrometer.core.instrument.binder.system.UptimeMetrics
+import libs.auth.AzureConfig
+import libs.auth.TokenProvider
+import libs.auth.jwt
+import libs.jdbc.isHealthy
+import libs.kotlinx.KotlinxJson
+import libs.log.authLog
 
 import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
 
-fun Application.commonConfig() {
+fun Application.commonConfig(azureConfig: AzureConfig) {
+    install(Authentication) {
+        jwt(TokenProvider.AZURE, azureConfig, authLog)
+    }
+
+    install(ContentNegotiation) {
+        json(KotlinxJson)
+    }
     install(MicrometerMetrics) {
         registry = Metrics.prometheusMeterRegistry
         meterBinders =
@@ -36,7 +57,8 @@ fun Application.commonConfig() {
 
 fun Routing.internalNaisRoutes(
     applicationState: ApplicationState,
-    readynessCheck: suspend () -> Boolean = { applicationState.ready },
+    dataSource: DataSource,
+    readynessCheck: suspend () -> Boolean = { applicationState.ready && withContext(Dispatchers.IO) { dataSource.isHealthy() } },
     alivenessCheck: () -> Boolean = { applicationState.alive },
 ) {
     route("internal") {

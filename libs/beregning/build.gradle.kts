@@ -11,6 +11,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":libs:domene"))
     api(libs.kotlinx.serialization.json)
     implementation(libs.trekkrutine2025)
     api(libs.trekkrutine2026)

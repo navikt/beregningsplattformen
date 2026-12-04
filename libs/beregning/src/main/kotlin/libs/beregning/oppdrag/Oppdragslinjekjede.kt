@@ -5,8 +5,6 @@ import java.time.LocalDateTime
 
 import kotlinx.serialization.Serializable
 
-import libs.beregning.structural.IdValueClass
-
 data class Oppdragslinjekjede(
     val id: OppdragslinjekjedeId? = null,
     val oppdragId: OppdragId,
@@ -83,5 +81,5 @@ internal fun List<Oppdragslinje>.harOverlappendePerioder(): Boolean =
 @Serializable
 @JvmInline
 value class OppdragslinjekjedeId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)

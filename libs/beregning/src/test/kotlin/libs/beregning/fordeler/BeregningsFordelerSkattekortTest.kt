@@ -4,19 +4,18 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+import domene.skattekort.Forskuddstrekk
+import domene.skattekort.ForskuddstrekkKode
+import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.Skattekort
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import libs.beregning.DatoIntervall
 import libs.beregning.TestUtil.oppdragFraFil
-import libs.beregning.aktoer.AktoerId
 import libs.beregning.beregningsmotor.Beregningsmotor
 import libs.beregning.beregningsmotor.Skattemotor
 import libs.beregning.beregningsmotor.Trekkmotor
 import libs.beregning.beregningsmotor.Ytelsesmotor
-import libs.beregning.skattekort.domain.Forskuddstrekk
-import libs.beregning.skattekort.domain.ForskuddstrekkKode
-import libs.beregning.skattekort.domain.ForskuddstrekkType
-import libs.beregning.skattekort.domain.Skattekort
 import libs.beregning.testFordelingInput
 import libs.beregning.trekk.Faggruppe
 
@@ -47,7 +46,7 @@ class BeregningsFordelerSkattekortTest :
         test("byggBeregningsmotorKontekst med prosentkort skattekort sender skattekort til skatteKontekst") {
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -76,7 +75,7 @@ class BeregningsFordelerSkattekortTest :
 
             result.skatteKontekst.skattekort shouldBe skattekort
             val resultSkattekort = result.skatteKontekst.skattekort!!
-            resultSkattekort.aktoerId shouldBe AktoerId(1)
+            resultSkattekort.personident shouldBe "01010112345"
             resultSkattekort.inntektsaar shouldBe 2026
             resultSkattekort.forskuddsTrekk.size shouldBe 1
             resultSkattekort.forskuddsTrekk.first().typeForskuddsTrekk shouldBe ForskuddstrekkType.PROSENTKORT
@@ -86,7 +85,7 @@ class BeregningsFordelerSkattekortTest :
         test("byggBeregningsmotorKontekst med tabellkort skattekort sender skattekort til skatteKontekst") {
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "SKE",
                     identifikator = 2,

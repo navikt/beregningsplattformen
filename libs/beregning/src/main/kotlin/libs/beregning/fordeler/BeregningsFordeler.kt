@@ -303,7 +303,7 @@ class BeregningsFordeler(
                         grunn = EkstraInfo.Reasons.OVERSTYRT_MOTTAKER,
                         verdier =
                             mapOf(
-                                "utbetalesTilId" verdi key.utbetalesTilId,
+                                "utbetalesTilId" verdi key.utbetalesTilId?.id,
                             ),
                     ),
                 )

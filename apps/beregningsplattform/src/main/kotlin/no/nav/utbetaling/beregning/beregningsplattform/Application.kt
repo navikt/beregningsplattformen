@@ -8,9 +8,12 @@ import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import libs.auth.AzureTokenProvider
+import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
-import libs.jdbc.migrate
+import libs.kotlinx.KotlinxJson
 import libs.log.Log
+import libs.log.authLog
 
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsdata
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
@@ -21,9 +24,9 @@ import no.nav.utbetaling.beregning.beregningsplattform.config.applicationLifecyc
 import no.nav.utbetaling.beregning.beregningsplattform.config.commonConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.loadEnv
 import no.nav.utbetaling.beregning.beregningsplattform.config.routingConfig
-import no.nav.utbetaling.beregning.beregningsplattform.config.securityConfig
 import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
 import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragsmottak
+import no.nav.utbetaling.beregning.skattekort.Skattekort
 
 fun main() {
     embeddedServer(Netty, port = 8080, module = Application::beregningsplattform).start(true)
@@ -32,23 +35,31 @@ fun main() {
 private fun Application.beregningsplattform() {
     PropertiesConfig.load(environment.config.loadEnv())
     val applicationState = ApplicationState()
+    val azureConfig = PropertiesConfig.azureAdProperties.toAzureConfig()
+    commonConfig(azureConfig)
+    applicationLifecycleConfig(applicationState)
 
     val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
-    Log.info("Starter alle databasemigreringer")
-    Log.info("Kjører migreringer for skattekort")
-    dataSource.migrate(schema = "skattekort") {
-        locations("classpath:db/migration/skattekort")
-    }
-    Log.info("Migreringer for skattekort er fullført")
 
-    Log.info("Alle databasemigreringer er fullført")
+    val authHttpKlient = HttpClientFactory.new(KotlinxJson, authLog)
+    val azureTokenProvider =
+        AzureTokenProvider(
+            config = azureConfig,
+            httpClient = authHttpKlient,
+            logger = authLog,
+        )
 
-    applicationLifecycleConfig(applicationState)
-    commonConfig()
-    securityConfig(PropertiesConfig.azureAdProperties)
+    val skattekort =
+        Skattekort(
+            dataSource = dataSource,
+            config = PropertiesConfig.configFor("skattekort"),
+            azureTokenProvider = azureTokenProvider,
+        )
+
     routingConfig(
         applicationState = applicationState,
         dataSource = dataSource,
+        skattekort = skattekort,
     )
 
     val oppdragsmottak =
@@ -80,6 +91,8 @@ private fun Application.beregningsplattform() {
         Log.info("Beregningsplattform applikasjonen stopper")
         oppdragsmottak.stop()
         beregningsmottak.stop()
+        skattekort.close()
+        authHttpKlient.close()
     }
 }
 

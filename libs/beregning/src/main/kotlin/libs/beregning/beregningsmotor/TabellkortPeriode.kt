@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.math.BigDecimal.ZERO
 import java.math.RoundingMode
 
+import domene.skattekort.Forskuddstrekk
 import libs.beregning.EkstraInfo
 import libs.beregning.EkstraInfoDsl.verdi
 import libs.beregning.TekstEkstraInfo
@@ -11,7 +12,6 @@ import libs.beregning.fordeler.BeregningsScratchpad
 import libs.beregning.fordeler.OppdragDelperiode
 import libs.beregning.skatt.SkattTabellDagerPeriode
 import libs.beregning.skatt.TabellkortPeriodetype
-import libs.beregning.skattekort.domain.Forskuddstrekk
 
 internal data class TabellkortPeriode(
     val delperiode: OppdragDelperiode,

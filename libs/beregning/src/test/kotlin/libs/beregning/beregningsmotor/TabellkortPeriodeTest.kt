@@ -4,6 +4,10 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+import domene.skattekort.Forskuddstrekk
+import domene.skattekort.ForskuddstrekkKode
+import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.Skattekort
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -24,10 +28,6 @@ import libs.beregning.oppdrag.Oppdragslinje
 import libs.beregning.oppdrag.TypeSats
 import libs.beregning.oppdrag.YtelseKlasseKode
 import libs.beregning.oppdrag.YtelseKlasseKodeRef
-import libs.beregning.skattekort.domain.Forskuddstrekk
-import libs.beregning.skattekort.domain.ForskuddstrekkKode
-import libs.beregning.skattekort.domain.ForskuddstrekkType
-import libs.beregning.skattekort.domain.Skattekort
 import libs.beregning.testFordelingInput
 import libs.beregning.trekk.Faggruppe
 import libs.beregning.trekk.FagomraadeKode
@@ -72,7 +72,7 @@ class TabellkortPeriodeTest :
             val periode = DatoIntervall("2026-03-02", "2026-03-06")
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,

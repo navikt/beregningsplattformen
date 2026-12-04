@@ -5,8 +5,6 @@ import java.time.LocalDateTime
 
 import kotlinx.serialization.Serializable
 
-import libs.beregning.structural.IdValueClass
-
 data class Oppdragsenhet(
     val id: OppdragsenhetId? = null,
     val oppdragsId: OppdragId,
@@ -20,5 +18,5 @@ data class Oppdragsenhet(
 @Serializable
 @JvmInline
 value class OppdragsenhetId(
-    override val id: Long,
-) : IdValueClass
+    val id: Long,
+)

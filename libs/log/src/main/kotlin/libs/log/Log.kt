@@ -22,6 +22,7 @@ fun logger(name: String): Logger = LoggerFactory.getLogger(name)
 val secureLog: Logger = logger("secureLog")
 val auditLog: Logger = logger("audit")
 val appLog: Logger = logger("appLog")
+val authLog: Logger = logger("auth")
 val jdbcLog: Logger = logger("jdbc")
 val httpLog: Logger = logger("http")
 

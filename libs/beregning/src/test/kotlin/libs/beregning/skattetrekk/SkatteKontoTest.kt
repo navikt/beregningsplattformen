@@ -1,12 +1,37 @@
 package libs.beregning.skattetrekk
 
+import domene.skattekort.Skattekort
+import domene.skattekort.Tilleggsopplysning
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import libs.beregning.skattekort.domain.Tilleggsopplysning
 
 class SkatteKontoTest :
     FunSpec({
+        test("skal velge skattekonto for den felles skattekortmodellen") {
+            val skattekort =
+                Skattekort(
+                    personident = "01010112345",
+                    inntektsaar = 2026,
+                    kilde = "SKE",
+                    identifikator = null,
+                    utstedtDato = null,
+                )
+
+            skattekort.skattekonto() shouldBe SkatteKonto.FORSKUDDSTREKK
+            skattekort
+                .copy(tilleggsopplysning = setOf(Tilleggsopplysning.KILDESKATT_PAA_LOENN))
+                .skattekonto() shouldBe SkatteKonto.FORSKUDDSTREKK_KILDESKATT
+            skattekort
+                .copy(
+                    tilleggsopplysning =
+                        setOf(
+                            Tilleggsopplysning.KILDESKATT_PAA_LOENN,
+                            Tilleggsopplysning.OPPHOLD_PAA_SVALBARD,
+                        ),
+                ).skattekonto() shouldBe SkatteKonto.FORSKUDDSTREKK_SVALBARD
+        }
+
         test("skal bevare sju ASCII-sifre i alle reskontrokontoer") {
             SkatteKonto.entries.forEach { konto ->
                 konto.konto.matches(Regex("[0-9]{7}")) shouldBe true

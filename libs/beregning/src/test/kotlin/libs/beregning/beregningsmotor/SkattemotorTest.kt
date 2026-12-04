@@ -5,6 +5,11 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+import domene.skattekort.Forskuddstrekk
+import domene.skattekort.ForskuddstrekkKode
+import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.Skattekort
+import domene.skattekort.Tilleggsopplysning
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSingleElement
 import io.kotest.matchers.collections.shouldHaveSize
@@ -29,11 +34,6 @@ import libs.beregning.fordeler.SkatteKontekst
 import libs.beregning.oppdrag.OppdragId
 import libs.beregning.oppdrag.YtelseKlasseKode
 import libs.beregning.oppdrag.YtelseKlasseKodeRef
-import libs.beregning.skattekort.domain.Forskuddstrekk
-import libs.beregning.skattekort.domain.ForskuddstrekkKode
-import libs.beregning.skattekort.domain.ForskuddstrekkType
-import libs.beregning.skattekort.domain.Skattekort
-import libs.beregning.skattekort.domain.Tilleggsopplysning
 import libs.beregning.skattetrekk.SkatteTabell
 import libs.beregning.testFordelingInput
 import libs.beregning.trekk.Faggruppe
@@ -83,7 +83,7 @@ class SkattemotorTest :
             val periode = DatoIntervall("2026-03-02", "2026-03-06")
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -232,7 +232,7 @@ class SkattemotorTest :
 
             val fjoraarsProsentkort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2025,
                     kilde = "TEST",
                     identifikator = 1,
@@ -281,7 +281,7 @@ class SkattemotorTest :
 
             val fjoraarsProsentkort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2025,
                     kilde = "TEST",
                     identifikator = 1,
@@ -338,7 +338,7 @@ class SkattemotorTest :
             val prosentsats = BigDecimal("33.5")
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -400,7 +400,7 @@ class SkattemotorTest :
             val prosentsats = BigDecimal("33.5")
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -448,7 +448,7 @@ class SkattemotorTest :
             val prosentsats = BigDecimal("33.5")
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -500,7 +500,7 @@ class SkattemotorTest :
 
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -558,7 +558,7 @@ class SkattemotorTest :
             frikortBelop: Int = 100,
             tilleggsopplysning: Set<Tilleggsopplysning> = emptySet(),
         ) = Skattekort(
-            aktoerId = AktoerId(1),
+            personident = "01010112345",
             inntektsaar = 2026,
             kilde = "TEST",
             identifikator = 1,
@@ -750,7 +750,7 @@ class SkattemotorTest :
             val prosentsats = BigDecimal("30")
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -810,7 +810,7 @@ class SkattemotorTest :
             val prosentsats = BigDecimal("30")
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -882,7 +882,7 @@ class SkattemotorTest :
             val tabellNummer = "8010"
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -1000,7 +1000,7 @@ class SkattemotorTest :
 
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
@@ -1090,7 +1090,7 @@ class SkattemotorTest :
             val tabellNummer = "8010"
             val skattekort =
                 Skattekort(
-                    aktoerId = AktoerId(1),
+                    personident = "01010112345",
                     inntektsaar = 2026,
                     kilde = "TEST",
                     identifikator = 1,
