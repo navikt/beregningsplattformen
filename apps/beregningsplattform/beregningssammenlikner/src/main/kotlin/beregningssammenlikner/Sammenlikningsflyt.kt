@@ -2,6 +2,7 @@ package beregningssammenlikner
 
 import java.math.BigDecimal
 import java.time.LocalDate
+
 import domene.stormaskinberegning.Beregningsdata
 import libs.beregning.DelberegningType
 import libs.beregning.fordeler.SkatteKontekst
@@ -21,23 +22,24 @@ object Sammenlikningsflyt {
         tidslinje: Oppdragstidslinje,
     ) {
         if (tidslinje.isEmpty()) {
-            Log.info("Fant ikke oppdrag som matcher stormaskinberegning på ${oppdrag}")
+            Log.info("Fant ikke oppdrag som matcher stormaskinberegning på $oppdrag")
             return
         }
 
-        val fom = beregning.beregningsdetaljer.beregningsdetalj.minOfOrNull { it.fomDato } ?: return Log.info( "Fant ikke fomDato på beregning ${beregning} tilhørende ${oppdrag}")
+        val fom = beregning.beregningsdetaljer.beregningsdetalj.minOfOrNull { it.fomDato } ?: return Log.info("Fant ikke fomDato på beregning $beregning tilhørende $oppdrag")
         val tom = beregning.beregningsdetaljer.beregningsdetalj.maxOf { it.tomDato }
 
-        val grunnlag = Beregningsgrunnlag(
-            beregningsperiode = Periode.LukketPeriode(fom, tom),
-            oppdragstidslinje = tidslinje,
-            skatteKontekst = SkatteKontekst(null, emptyMap()),
-            trekkVedtak = emptyList(),
-            beregningstidspunkt = beregning.tidsPktReg,
-            overføres = LocalDate.now(),
-            relaterteBeregninger = emptyList(),
-            tilgjengeligFrikortbeløp = BigDecimal.ZERO,
-        )
+        val grunnlag =
+            Beregningsgrunnlag(
+                beregningsperiode = Periode.LukketPeriode(fom, tom),
+                oppdragstidslinje = tidslinje,
+                skatteKontekst = SkatteKontekst(null, emptyMap()),
+                trekkVedtak = emptyList(),
+                beregningstidspunkt = beregning.tidsPktReg,
+                overføres = LocalDate.now(),
+                relaterteBeregninger = emptyList(),
+                tilgjengeligFrikortbeløp = BigDecimal.ZERO,
+            )
 
         val resultat = beregningsflyt.beregn(grunnlag)
 
@@ -52,8 +54,8 @@ object Sammenlikningsflyt {
 
         val sum = mutableMapOf<String, BigDecimal>()
         resultat.second.forEach { beregning ->
-            beregning.delberegning.forEach {  delberegning ->
-                delberegning.linjer.forEach {linje ->
+            beregning.delberegning.forEach { delberegning ->
+                delberegning.linjer.forEach { linje ->
                     when (linje.type) {
                         DelberegningType.YTELSE -> sum.compute("YTELSE") { _, v -> (v ?: BigDecimal.ZERO).add(linje.beloep) }
                         DelberegningType.TREKK -> sum.compute("TREKK") { _, v -> (v ?: BigDecimal.ZERO).add(linje.beloep) }
@@ -65,9 +67,9 @@ object Sammenlikningsflyt {
         }
 
         if (stormaskinSum != sum) {
-            Log.info("Mismatch between stormaskinSum and sum: stormaskinSum=$stormaskinSum, sum=$sum på beregning av ${oppdrag} ")
+            Log.info("Mismatch between stormaskinSum and sum: stormaskinSum=$stormaskinSum, sum=$sum på beregning av $oppdrag ")
         } else {
-            Log.info("Vi regnet faktisk riktig på ${oppdrag}!")
+            Log.info("Vi regnet faktisk riktig på $oppdrag!")
         }
     }
 }

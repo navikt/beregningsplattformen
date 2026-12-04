@@ -1,5 +1,7 @@
 package no.nav.utbetaling.beregning.beregningsmottak.intern
 
+import java.time.Instant
+
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
 import libs.kotlinx.KotlinxJson
@@ -17,6 +19,7 @@ import no.nav.utbetaling.beregning.beregningsmottak.StormaskinberegningsMelding
 internal class BeregningConsumer(
     config: Map<String, String> = System.getenv(),
     private val beregningslyttere: List<Beregningslytter> = emptyList(),
+    private val persisteringsLytter: PersisteringsLytter,
 ) : AutoCloseable {
     private fun Map<String, String>.configFor(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }
 
@@ -79,8 +82,10 @@ internal class BeregningConsumer(
             stormaskinberegningMelding
         }.onFailure {
             Log.error("Beregningsmottak feilet ${it.message}")
+            persisteringsLytter.nyStormaskinberegningsmeldingFeil(message.text, it.message ?: "Ukjent feil", message.jmsMessageID, Instant.ofEpochMilli(message.jmsTimestamp))
         }.onSuccess {
             Log.info("Beregningsdata motatt")
+            persisteringsLytter.nyStormaskinberegningsmelding(message.text, it.beregninger ?: emptyList(), message.jmsMessageID, Instant.ofEpochMilli(message.jmsTimestamp))
             it.beregninger?.forEach { beregningsdata ->
                 beregningslyttere.forEach {
                     it.nyBeregning(beregningsdata)
