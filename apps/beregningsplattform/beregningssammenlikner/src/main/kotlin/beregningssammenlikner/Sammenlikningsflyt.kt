@@ -20,7 +20,12 @@ object Sammenlikningsflyt {
         beregning: Beregningsdata,
         tidslinje: Oppdragstidslinje,
     ) {
-        val fom = beregning.beregningsdetaljer.beregningsdetalj.minOfOrNull { it.fomDato } ?: return
+        if (tidslinje.isEmpty()) {
+            Log.info("Fant ikke oppdrag som matcher stormaskinberegning på ${oppdrag}")
+            return
+        }
+
+        val fom = beregning.beregningsdetaljer.beregningsdetalj.minOfOrNull { it.fomDato } ?: return Log.info( "Fant ikke fomDato på beregning ${beregning} tilhørende ${oppdrag}")
         val tom = beregning.beregningsdetaljer.beregningsdetalj.maxOf { it.tomDato }
 
         val grunnlag = Beregningsgrunnlag(
