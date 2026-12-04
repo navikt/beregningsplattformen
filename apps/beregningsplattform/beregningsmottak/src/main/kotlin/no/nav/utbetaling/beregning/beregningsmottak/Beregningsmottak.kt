@@ -14,18 +14,14 @@ class Beregningsmottak(
     beregningslyttere: List<Beregningslytter>,
     dataSource: DataSource,
 ) {
-    private val brukDatabase = config.configFor("BEREGNINGSMOTTAK_DB_ENABLED").toBoolean()
-
     private val transactionProvider = TransactionProvider(dataSource)
 
     init {
-        if (brukDatabase) {
-            Log.info("Kjører migreringer for beregningsmottak")
-            dataSource.migrate(schema = "beregningsmottak") {
-                locations("classpath:db/migration/beregningsmottak")
-            }
-            Log.info("Migreringer for beregningsmottak er fullført")
+        Log.info("Kjører migreringer for beregningsmottak")
+        dataSource.migrate(schema = "beregningsmottak") {
+            locations("classpath:db/migration/beregningsmottak")
         }
+        Log.info("Migreringer for beregningsmottak er fullført")
     }
 
     private val beregningConsumer = BeregningConsumer(config, beregningslyttere, PersisteringsLytter(transactionProvider::transaction))
@@ -38,5 +34,3 @@ class Beregningsmottak(
         beregningConsumer.close()
     }
 }
-
-internal fun Map<String, String>.configFor(key: String): String = requireNotNull(this[key] ?: System.getenv(key)) { "Mangler config for $key" }
