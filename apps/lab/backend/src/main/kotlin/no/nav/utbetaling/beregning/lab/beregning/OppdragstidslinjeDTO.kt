@@ -164,7 +164,7 @@ fun Oppdragstidslinje.toDTO(innsending: Int): OppdragstidslinjeDTO {
                                                 }
                                             },
                                         delytelseId = opplysning.delytelseId.id,
-                                        sats = opplysning.sats.toDto { it.verdi.toPlainString() },
+                                        sats = opplysning.sats.toDto { "${it.verdi.toPlainString()} (${it.satstype.name}" },
                                         henvisning = opplysning.henvisning?.toDto { it.henvisning },
                                         stønadId = opplysning.stønadId?.toDto { it.id },
                                         utbetalingsfrekvens = opplysning.utbetalingsfrekvens?.toDto { it.name },
@@ -175,7 +175,7 @@ fun Oppdragstidslinje.toDTO(innsending: Int): OppdragstidslinjeDTO {
                                         brukKjøreplan = opplysning.brukKjøreplan.toDto { it.name },
                                         ompostering = opplysning.ompostering?.toDto { "Registrert ${TIDSPUNKT_FORMAT.format(it.registrert)}" },
                                         ytelseKlassekode = opplysning.ytelseKlassekode.toDto { it.kode },
-                                        vedtakssats = opplysning.vedtakssats?.toDto { it.verdi.toPlainString() },
+                                        vedtakssats = opplysning.sats.toDto { "${it.verdi.toPlainString()} (${it.satstype.name}" },
                                     )
                                 },
                         ),

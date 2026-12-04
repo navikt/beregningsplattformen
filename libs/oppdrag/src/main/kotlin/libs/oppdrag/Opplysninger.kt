@@ -134,9 +134,18 @@ data class Ompostering(
     val registrert: Instant,
 )
 
+enum class Satstype {
+    Dagsats,
+    Ukessats,
+    Månedssats,
+    Fjortendagerssats,
+    Årsats,
+    Engangssats,
+}
+
 data class Sats(
     val verdi: BigDecimal,
-    val satsType: String, // TODO gjør om til enum se TypeSats
+    val satstype: Satstype,
 )
 
 data class Opplysninger(

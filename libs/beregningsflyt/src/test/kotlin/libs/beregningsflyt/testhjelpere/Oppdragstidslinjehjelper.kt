@@ -13,6 +13,7 @@ import libs.oppdrag.Opplysninger
 import libs.oppdrag.Personidentifikator
 import libs.oppdrag.SaksbehandlerId
 import libs.oppdrag.Sats
+import libs.oppdrag.Satstype
 import libs.oppdrag.Status
 import libs.oppdrag.UtbetalesTil
 import libs.oppdrag.YtelseKlassekode
@@ -38,7 +39,7 @@ fun opplysninger(
     refDelytelseId = null,
     gjelder = opplysning(Personidentifikator("12345678910")),
     utbetalesTil = utbetalesTil?.let(::opplysning),
-    sats = opplysning(Sats(BigDecimal("1000"), "MND")),
+    sats = opplysning(Sats(BigDecimal("1000"), Satstype.Månedssats)),
     vedtakssats = null,
     skyldner = null,
     refunderesTil = null,
