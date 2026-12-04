@@ -19,13 +19,15 @@ dependencies {
     implementation(project(":libs:http"))
     implementation(project(":libs:jdbc"))
     implementation(project(":libs:kotlinx"))
+    implementation(libs.ktor.server.content.negotiation)
 
     testImplementation(libs.kotliquery)
-    testImplementation(testFixtures(project(":libs:jwt")))
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotest.extensions.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.mockk)
+    testImplementation(libs.mock.oauth2.server)
     // Ktor
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.metrics.micrometer)

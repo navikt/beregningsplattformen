@@ -10,6 +10,7 @@ import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.httpLog
 
+import no.nav.utbetaling.beregning.skattekort.intern.SkattekortKlient
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortService
 import no.nav.utbetaling.beregning.skattekort.intern.configFor
 
@@ -29,18 +30,21 @@ class Skattekort(
         Log.info("Migreringer for skattekort er fullført")
     }
 
-    private val httpClient = HttpClientFactory.new(KotlinxJson, httpLog, logLevel = LogLevel.NONE)
+    private val httpKlient = HttpClientFactory.new(KotlinxJson, httpLog, logLevel = LogLevel.NONE)
 
     internal val service =
         SkattekortService(
             dataSource = dataSource,
-            skattekortUrl = skattekortUrl,
-            skattekortScope = skattekortScope,
-            azureTokenProvider = azureTokenProvider,
-            httpKlient = httpClient,
+            skattekortKlient =
+                SkattekortKlient(
+                    skattekortUrl = skattekortUrl,
+                    skattekortScope = skattekortScope,
+                    azureTokenProvider = azureTokenProvider,
+                    httpKlient = httpKlient,
+                ),
         )
 
     override fun close() {
-        httpClient.close()
+        httpKlient.close()
     }
 }

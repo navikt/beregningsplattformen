@@ -16,9 +16,10 @@ internal fun SkattekortBestillingResponse.toSkattekort(): Skattekort =
         identifikator = identifikator,
         utstedtDato = utstedtDato,
         tilleggsopplysning =
-            tillegsopplysningList.map { verdi ->
-                requireNotNull(Tilleggsopplysning.entries.find { it.value == verdi }) { "Ukjent tilleggsopplysning" }
-            }.toSet(),
+            tillegsopplysningList
+                .map { verdi ->
+                    requireNotNull(Tilleggsopplysning.entries.find { it.value == verdi }) { "Ukjent tilleggsopplysning" }
+                }.toSet(),
         forskuddsTrekk =
             forskuddstrekkList.map { trekk ->
                 val type = getForskuddstrekkType(trekk)

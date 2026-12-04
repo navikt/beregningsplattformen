@@ -18,10 +18,7 @@ import io.ktor.http.contentType
 import libs.cache.Cache
 import libs.cache.CacheKey
 import libs.cache.TokenCache
-import libs.log.Log
-import libs.log.logger
-
-private val authLog = logger("auth")
+import org.slf4j.Logger
 
 /** Samler leverandørnavn som brukes i tokenklienten og Ktors autentiseringsoppsett. */
 object TokenProvider {
@@ -37,6 +34,7 @@ object TokenProvider {
 class TokenClient(
     private val http: HttpClient,
     private val name: String,
+    private val logger: Logger,
     private val cache: Cache<AzureToken> = TokenCache(),
 ) {
     suspend fun getAccessToken(
@@ -68,7 +66,7 @@ class TokenClient(
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
-            Log.warn("Failed to get token from provider: $name (${cause::class.simpleName})")
+            logger.warn("Failed to get token from provider: $name (${cause::class.simpleName})")
             ProviderUnavailable()
         }
 
@@ -78,7 +76,7 @@ class TokenClient(
             HttpStatusCode.TooManyRequests.value -> ProviderUnavailable(status.value)
             in 400..499 -> ProviderRejected(status.value)
             else -> {
-                authLog.warn("Failed to get token from provider: $name, HTTP ${status.value}")
+                logger.warn("Failed to get token from provider: $name, HTTP ${status.value}")
                 ProviderUnavailable(status.value)
             }
         }

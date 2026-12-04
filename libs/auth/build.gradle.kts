@@ -6,12 +6,15 @@ plugins {
 }
 
 dependencies {
-    api(project(":libs:jwt"))
-    api(project(":libs:http"))
-    implementation(project(":libs:log"))
+    api(libs.ktor.client.core)
+    api(libs.slf4j.api)
     api(libs.ktor.server.auth.jwt)
+    implementation(libs.kotlinx.serialization.json)
 
-    testImplementation(testFixtures(project(":libs:jwt")))
+    testImplementation(libs.ktor.client.cio)
+    testImplementation(libs.ktor.client.content.negotiation)
+    testImplementation(libs.ktor.serialization.kotlinx.json)
+    testImplementation(libs.nimbus.jose.jwt)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.server.netty)
     testImplementation(libs.ktor.server.content.negotiation)

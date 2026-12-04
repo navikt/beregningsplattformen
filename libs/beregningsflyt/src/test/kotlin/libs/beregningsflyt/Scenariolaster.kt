@@ -20,6 +20,7 @@ import libs.beregning.fordeler.SkatteKontekst
  */
 internal object Scenariolaster {
     private val ROT: Path = Path.of("src/test/resources/scenario")
+
     // Test-Norge bruker maaned + 80 for syntetiske personidenter.
     private val syntetiskPersonident = Regex("[0-9]{2}(8[1-9]|9[0-2])[0-9]{7}")
 

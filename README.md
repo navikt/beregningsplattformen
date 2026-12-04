@@ -7,22 +7,32 @@
 ```
 .
 ├── apps/
-│   ├── beregningsplattform # hovedapp som samler API-er og meldingsbehandling
-│   │   └── skattekort     # egen Gradle-modul som kjøres i hovedappen
-│   ├── lab                # testverktøy for funksjonelle tester
-│   │   ├── backend
-│   │   └── frontend
+│   ├── beregningsplattform  # hovedapp
+│   │   ├── oppdragsmottak   # mottak og lagring av oppdrag
+│   │   ├── beregningsmottak # mottak av stormaskinberegninger (under utvikling)
+│   │   └── skattekort       # bestilling og mottak av skattekort
+│   ├── trekk                # mottak og lagring av trekkvedtak
+│   └── lab                  # testverktøy for funksjonelle tester
+│       ├── backend
+│       └── frontend
 │
 ├── libs/
-│   ├── http              # felles Ktor HTTP-klient med JSON-støtte, tidsavbrudd og nye forsøk
-│   ├── kotlinx           # JSON-oppsett og serialisering av datoer, tidspunkter og UUID-er
-│   ├── log               # logging, JSON-koding av logghendelser og TCP-sending til sikkerlogg
-│   ├── oppdrag           # leser oppdrag fra XML/JSON og bygger utbetalings- og simuleringstidslinjer
-│   ├── domene            # felles domenemodeller for beregning og skattekortmodulen
-│   ├── tid               # datoperioder og tidslinjer med operasjoner for å kombinere dem
+│   ├── auth                 # JWT-validering og henting av Entra ID-tokens med hurtigbuffer
+│   ├── beregning            # beregningsmotorer for ytelser, skatt og trekk
+│   ├── beregningsflyt       # bygger beregningsgrunnlag per periode og kjører beregningsmotorene
+│   ├── domene               # felles domenemodeller for beregning og skattekortmodulen
+│   ├── http                 # felles Ktor HTTP-klient med JSON-støtte, tidsavbrudd og nye forsøk
+│   ├── jdbc                 # databasetilkoblinger med HikariCP, helsesjekk og Flyway-migreringer
+│   ├── kotlinx              # JSON-oppsett og serialisering av datoer, tidspunkter og UUID-er
+│   ├── log                  # logging, JSON-koding av logghendelser og TCP-sending til sikkerlogg
+│   ├── mq                   # produsenter og konsumenter for IBM MQ med transaksjoner og tracing
+│   ├── oppdrag              # leser oppdrag fra XML/JSON og bygger utbetalings- og simuleringstidslinjer
+│   └── tid                  # datoperioder og tidslinjer med operasjoner for å kombinere dem
 │
-└── documentasjon/        # intern doc
+└── dokumentasjon/           # intern dokumentasjon
 ```
+
+`oppdragsmottak`, `beregningsmottak` og `skattekort` er egne Gradle-moduler som kjøres i hovedappen.
 
 Skattekortmodellen ligger i `domene.skattekort` i `libs:domene`.
 Et skattekort må ha `personident` med 11 sifre. `SkatteKonto` og

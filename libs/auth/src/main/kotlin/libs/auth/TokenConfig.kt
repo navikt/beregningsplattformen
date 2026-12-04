@@ -5,7 +5,7 @@ import java.net.URL
 /**
  * Forventede verdier ved validering av innkommende JWT-er.
  *
- * Brukes av [JwtVerifier] og av Ktors JWT-oppsett i auth-modulen.
+ * Brukes av Ktors JWT-oppsett i auth-modulen.
  *
  * @property clientId Forventet mottaker i tokenets aud-claim.
  * @property jwks Adressen som leverer offentlige signeringsnøkler i et JWKS-dokument.

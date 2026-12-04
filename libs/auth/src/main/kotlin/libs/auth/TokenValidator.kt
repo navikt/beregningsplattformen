@@ -10,7 +10,7 @@ import com.auth0.jwk.SigningKeyNotFoundException
 import io.ktor.server.auth.AuthenticationConfig
 import io.ktor.server.auth.jwt.JWTCredential
 import io.ktor.server.auth.jwt.JWTPrincipal
-import libs.log.Log
+import org.slf4j.Logger
 
 import io.ktor.server.auth.jwt.jwt as ktorJwt
 
@@ -20,11 +20,12 @@ import io.ktor.server.auth.jwt.jwt as ktorJwt
  * Brukes sammen med `authenticate(name)` for å beskytte ruter. Ktors JWT-integrasjon sjekker
  * signatur, issuer, audience og tidsclaims med offentlige nøkler fra JWKS.
  * [customValidation] kan stille ekstra krav til claims, for eksempel roller, scopes eller azp.
- * Funksjonen bruker ikke [JwtVerifier], men Ktors egen JWT-verifikator.
+ * Funksjonen bruker Ktors JWT-verifikator.
  */
 fun AuthenticationConfig.jwt(
     name: String,
     config: TokenConfig,
+    logger: Logger,
     customValidation: (JWTCredential) -> Boolean = { true },
 ) {
     val cachedProvider =
@@ -54,14 +55,14 @@ fun AuthenticationConfig.jwt(
                 val expiresAt = requireNotNull(credential.payload.expiresAt) { "Missing exp" }
                 require(credential.payload.issuedAt?.after(expiresAt) != true) { "iat after exp" }
                 if (!customValidation(credential)) {
-                    Log.warn("Custom validation failed")
+                    logger.warn("Custom validation failed")
                     return@validate null
                 }
                 JWTPrincipal(credential.payload)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                Log.warn("Token validation failed (${cause::class.simpleName})")
+                logger.warn("Token validation failed (${cause::class.simpleName})")
                 null
             }
         }

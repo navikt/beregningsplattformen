@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
@@ -14,6 +15,7 @@ import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.auth.Authentication
 import io.ktor.server.metrics.micrometer.MicrometerMetrics
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.get
@@ -27,12 +29,18 @@ import libs.auth.AzureConfig
 import libs.auth.TokenProvider
 import libs.auth.jwt
 import libs.jdbc.isHealthy
+import libs.kotlinx.KotlinxJson
+import libs.log.authLog
 
 import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
 
 fun Application.commonConfig(azureConfig: AzureConfig) {
     install(Authentication) {
-        jwt(TokenProvider.AZURE, azureConfig)
+        jwt(TokenProvider.AZURE, azureConfig, authLog)
+    }
+
+    install(ContentNegotiation) {
+        json(KotlinxJson)
     }
     install(MicrometerMetrics) {
         registry = Metrics.prometheusMeterRegistry

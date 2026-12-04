@@ -22,6 +22,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import org.slf4j.LoggerFactory
 
 internal val kotlinxJsonConfig =
     Json {
@@ -39,7 +40,7 @@ fun Application.module(
     }
 
     install(Authentication) {
-        jwt(providerName, config, customValidation)
+        jwt(providerName, config, LoggerFactory.getLogger("auth-test"), customValidation)
     }
 
     routing {

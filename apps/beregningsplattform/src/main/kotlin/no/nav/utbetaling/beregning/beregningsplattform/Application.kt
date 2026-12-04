@@ -9,9 +9,11 @@ import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import libs.auth.AzureTokenProvider
+import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
 import libs.kotlinx.KotlinxJson
 import libs.log.Log
+import libs.log.authLog
 
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
@@ -39,10 +41,12 @@ private fun Application.beregningsplattform() {
 
     val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
 
+    val authHttpKlient = HttpClientFactory.new(KotlinxJson, authLog)
     val azureTokenProvider =
         AzureTokenProvider(
-            json = KotlinxJson,
             config = azureConfig,
+            httpClient = authHttpKlient,
+            logger = authLog,
         )
 
     val skattekort =
@@ -88,6 +92,7 @@ private fun Application.beregningsplattform() {
         oppdragsmottak.stop()
         beregningsmottak.stop()
         skattekort.close()
+        authHttpKlient.close()
     }
 }
 

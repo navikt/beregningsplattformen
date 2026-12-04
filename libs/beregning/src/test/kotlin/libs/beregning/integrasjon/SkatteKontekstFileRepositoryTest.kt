@@ -43,9 +43,10 @@ class SkatteKontekstFileRepositoryTest :
         test("skal avvise personident uten syntetisk maaned ved innlesing") {
             val katalog = scenario(personident = "00000000000")
 
-            val feil = shouldThrow<IllegalArgumentException> {
-                SkatteKontekstFileRepository.les(katalog, "skatteKontekst.json")
-            }
+            val feil =
+                shouldThrow<IllegalArgumentException> {
+                    SkatteKontekstFileRepository.les(katalog, "skatteKontekst.json")
+                }
 
             feil.message shouldContain "syntetisk"
             feil.message shouldContain File(katalog, "skatteKontekst.json").path
@@ -54,9 +55,10 @@ class SkatteKontekstFileRepositoryTest :
         test("skal avvise skattekort som gjelder en annen person enn oppdraget") {
             val katalog = scenario(oppdragIdent = "03909998637")
 
-            val feil = shouldThrow<IllegalArgumentException> {
-                SkatteKontekstFileRepository.les(katalog, "skatteKontekst.json")
-            }
+            val feil =
+                shouldThrow<IllegalArgumentException> {
+                    SkatteKontekstFileRepository.les(katalog, "skatteKontekst.json")
+                }
 
             feil.message shouldContain "oppdrag"
             feil.message shouldContain File(katalog, "skatteKontekst.json").path

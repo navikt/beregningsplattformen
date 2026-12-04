@@ -11,11 +11,15 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import libs.kotlinx.KotlinxJson
 
-class SkattekortMapperTest :
+import no.nav.utbetaling.beregning.skattekort.TestUtil
+import no.nav.utbetaling.beregning.skattekort.TestUtil.readFromResource
+
+internal class SkattekortMapperTest :
     FunSpec({
+
         val respons =
             SkattekortBestillingResponse(
-                fnr = SYNTETISK_PERSONIDENT,
+                fnr = TestUtil.SYNTETISK_PERSONIDENT,
                 inntektsaar = 2026,
                 kilde = "SKE",
                 identifikator = 42,
@@ -39,7 +43,7 @@ class SkattekortMapperTest :
                     ),
             )
 
-        test("skal konvertere responsen til den felles domenemodellen med personident") {
+        test("mapper tabellkort, prosentkort og frikort til domenemodellen") {
             val skattekort = respons.toSkattekort()
 
             skattekort.personident shouldBe respons.fnr
@@ -60,9 +64,10 @@ class SkattekortMapperTest :
         }
 
         test("skal deserialisere en uavhengig JSON-kontrakt med dato og desimaltall") {
-            val skattekort = KotlinxJson.decodeFromString<SkattekortBestillingResponse>(SKATTEKORT_JSON).toSkattekort()
+            val respons = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+            val skattekort = respons.toSkattekort()
 
-            skattekort.personident shouldBe SYNTETISK_PERSONIDENT
+            skattekort.personident shouldBe TestUtil.SYNTETISK_PERSONIDENT
             skattekort.inntektsaar shouldBe 2026
             skattekort.identifikator shouldBe 42
             skattekort.kilde shouldBe "SKE"
@@ -94,7 +99,8 @@ class SkattekortMapperTest :
         listOf("", " ", "\t").forEachIndexed { indeks, nummer ->
             test("skal avvise blankt tabellnummer variant $indeks") {
                 shouldThrow<IllegalArgumentException> {
-                    respons.copy(forskuddstrekkList = listOf(tabell.copy(trekktabell = tabellkort.copy(tabellnummer = nummer))))
+                    respons
+                        .copy(forskuddstrekkList = listOf(tabell.copy(trekktabell = tabellkort.copy(tabellnummer = nummer))))
                         .toSkattekort()
                 }.message shouldBe "Tabellnummer mangler"
             }
@@ -113,8 +119,12 @@ class SkattekortMapperTest :
 
             listOf("0", "100", "25.7500").forEach { sats ->
                 test("skal bevare gyldig prosentsats $sats i $type") {
-                    respons.copy(forskuddstrekkList = listOf(trekk(sats = sats)))
-                        .toSkattekort().forskuddsTrekk.single().prosentsats shouldBe BigDecimal(sats)
+                    respons
+                        .copy(forskuddstrekkList = listOf(trekk(sats = sats)))
+                        .toSkattekort()
+                        .forskuddsTrekk
+                        .single()
+                        .prosentsats shouldBe BigDecimal(sats)
                 }
             }
             listOf("-0.01", "100.01", "1.001").forEach { sats ->
@@ -126,8 +136,12 @@ class SkattekortMapperTest :
             }
             listOf("0.1", "12", "10.500").forEach { maaneder ->
                 test("skal bevare gyldig antall trekkmåneder $maaneder i $type") {
-                    respons.copy(forskuddstrekkList = listOf(trekk(maaneder = maaneder)))
-                        .toSkattekort().forskuddsTrekk.single().antallMndForTrekk shouldBe BigDecimal(maaneder)
+                    respons
+                        .copy(forskuddstrekkList = listOf(trekk(maaneder = maaneder)))
+                        .toSkattekort()
+                        .forskuddsTrekk
+                        .single()
+                        .antallMndForTrekk shouldBe BigDecimal(maaneder)
                 }
             }
             listOf("-0.1", "0", "12.1", "10.55").forEach { maaneder ->
@@ -140,14 +154,22 @@ class SkattekortMapperTest :
         }
 
         test("skal tillate prosentkort uten trekkmåneder") {
-            respons.copy(forskuddstrekkList = listOf(prosent)).toSkattekort()
-                .forskuddsTrekk.single().antallMndForTrekk shouldBe null
+            respons
+                .copy(forskuddstrekkList = listOf(prosent))
+                .toSkattekort()
+                .forskuddsTrekk
+                .single()
+                .antallMndForTrekk shouldBe null
         }
 
         listOf(null, 0, Int.MAX_VALUE).forEach { beloep ->
             test("skal bevare frikortbeløp $beloep") {
-                respons.copy(forskuddstrekkList = listOf(frikort.copy(frikort = FrikortResponse(beloep))))
-                    .toSkattekort().forskuddsTrekk.single().frikortBelop shouldBe beloep
+                respons
+                    .copy(forskuddstrekkList = listOf(frikort.copy(frikort = FrikortResponse(beloep))))
+                    .toSkattekort()
+                    .forskuddsTrekk
+                    .single()
+                    .frikortBelop shouldBe beloep
             }
         }
         test("skal avvise negativt frikortbeløp") {
@@ -171,8 +193,12 @@ class SkattekortMapperTest :
             "introduksjonsstoenad" to ForskuddstrekkKode.INTRODUKSJONSSTOENAD,
         ).forEach { (kode, forventet) ->
             test("skal mappe trekkoden $kode") {
-                respons.copy(forskuddstrekkList = listOf(prosent.copy(trekkode = kode)))
-                    .toSkattekort().forskuddsTrekk.single().trekkKode shouldBe forventet
+                respons
+                    .copy(forskuddstrekkList = listOf(prosent.copy(trekkode = kode)))
+                    .toSkattekort()
+                    .forskuddsTrekk
+                    .single()
+                    .trekkKode shouldBe forventet
             }
         }
         mapOf(
@@ -182,7 +208,9 @@ class SkattekortMapperTest :
             "kildeskattPaaLoenn" to Tilleggsopplysning.KILDESKATT_PAA_LOENN,
         ).forEach { (kode, forventet) ->
             test("skal mappe og deduplisere tilleggsopplysningen $kode") {
-                respons.copy(tillegsopplysningList = listOf(kode, kode)).toSkattekort()
+                respons
+                    .copy(tillegsopplysningList = listOf(kode, kode))
+                    .toSkattekort()
                     .tilleggsopplysning shouldBe setOf(forventet)
             }
         }
@@ -201,12 +229,13 @@ class SkattekortMapperTest :
 
         test("skal tillate tomme trekklister og manglende valgfrie opplysninger") {
             val skattekort =
-                respons.copy(
-                    identifikator = null,
-                    utstedtDato = null,
-                    forskuddstrekkList = emptyList(),
-                    tillegsopplysningList = emptyList(),
-                ).toSkattekort()
+                respons
+                    .copy(
+                        identifikator = null,
+                        utstedtDato = null,
+                        forskuddstrekkList = emptyList(),
+                        tillegsopplysningList = emptyList(),
+                    ).toSkattekort()
 
             skattekort.identifikator shouldBe null
             skattekort.utstedtDato shouldBe null

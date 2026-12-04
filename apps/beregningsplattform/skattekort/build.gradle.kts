@@ -9,7 +9,7 @@ group = "no.nav.utbetaling.beregning"
 
 dependencies {
     api(libs.ktor.server.core)
-    implementation(libs.kotliquery)
+    implementation(libs.jdbi.core)
 
     // Libs
     implementation(project(":libs:domene"))
@@ -19,7 +19,10 @@ dependencies {
     implementation(project(":libs:kotlinx"))
     implementation(project(":libs:log"))
 
+    testImplementation(libs.ktor.client.mock)
     testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.server.content.negotiation)
     testImplementation(libs.ktor.server.netty)
     testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.mockk)
 }

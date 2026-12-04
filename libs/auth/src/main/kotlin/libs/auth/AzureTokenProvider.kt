@@ -2,14 +2,12 @@ package libs.auth
 
 import java.net.URL
 
-import kotlinx.serialization.json.Json
-
+import io.ktor.client.HttpClient
 import io.ktor.http.Parameters
 import io.ktor.http.ParametersBuilder
 import libs.cache.TokenCache
-import libs.http.HttpClientFactory
-import libs.log.logger
 import libs.utils.sha256
+import org.slf4j.Logger
 
 /**
  * Konfigurasjon for å hente tokens fra Entra ID og validere innkommende tokens.
@@ -34,15 +32,18 @@ data class AzureConfig(
  * M2M-tokens caches per scope, mens OBO-tokens caches per scope og hash av brukertokenet.
  */
 class AzureTokenProvider(
-    private val json: Json,
     private val config: AzureConfig,
-    private val client: TokenClient =
-        TokenClient(
-            http = HttpClientFactory.new(json, logger("auth")),
-            name = TokenProvider.AZURE,
-            cache = TokenCache(),
-        ),
+    httpClient: HttpClient,
+    logger: Logger,
 ) {
+    private val client =
+        TokenClient(
+            http = httpClient,
+            name = TokenProvider.AZURE,
+            logger = logger,
+            cache = TokenCache(),
+        )
+
     suspend fun getClientCredentialsToken(scope: String): TokenResponse = client.getAccessToken(config.tokenEndpoint, scope, tokenBody(scope, "client_credentials"))
 
     suspend fun getOnBehalfOfToken(
