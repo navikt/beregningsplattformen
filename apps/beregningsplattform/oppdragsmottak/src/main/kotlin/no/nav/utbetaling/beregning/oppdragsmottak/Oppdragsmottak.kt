@@ -16,19 +16,16 @@ import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragXmlConsumer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragsmottakRepository
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.TransactionProvider
-import no.nav.utbetaling.beregning.oppdragsmottak.intern.configFor
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.somIntern
 
 class Oppdragsmottak(
     meterRegistry: MeterRegistry,
     config: Map<String, String> = System.getenv(),
     oppdragslyttere: List<Oppdragslytter> = emptyList(),
-    dataSource: DataSource,
+    dataSource: DataSource?,
 ) {
-    private val brukDatabase = config.configFor("OPPDRAGSMOTTAK_DB_ENABLED").toBoolean()
-
     init {
-        if (brukDatabase) {
+        if (dataSource != null) {
             Log.info("Kjører migreringer for oppdragsmottak")
             dataSource.migrate(schema = "oppdragsmottak") {
                 locations("classpath:db/migration/oppdragmottak")
@@ -37,13 +34,13 @@ class Oppdragsmottak(
         }
     }
 
-    private val transactionProvider = TransactionProvider(dataSource)
+    private val transactionProvider = dataSource?.let { TransactionProvider(it) }
 
     private val interneOppdragslyttere =
         listOfNotNull(
             MetricsLytter(meterRegistry),
             LoggeLytter,
-            DatabaseLytter(transactionProvider::transaction).takeIf { brukDatabase },
+            transactionProvider?.let { DatabaseLytter(it::transaction) },
         ) + oppdragslyttere.map(Oppdragslytter::somIntern)
 
     private val oppdragXmlConsumer =
@@ -56,7 +53,7 @@ class Oppdragsmottak(
         oppdragId: Set<OppdragId>,
         beregningstidspunkt: Instant,
     ): Oppdragstidslinje =
-        transactionProvider.transaction {
+        transactionProvider?.transaction {
             val payloads = OppdragsmottakRepository.finnOppdrag(this, oppdragId, beregningstidspunkt).toTypedArray()
             val oppdrag = Oppdrag.fraXml(*payloads)
             when (oppdrag) {
@@ -65,7 +62,7 @@ class Oppdragsmottak(
                 is Oppdrag.UgyldigOppdrag -> throw IllegalStateException("Ugyldig oppdrag ${oppdrag.feil.message}")
                 is Oppdrag.Utbetaling -> oppdrag.oppdragstidslinje
             }
-        }
+        } ?: Oppdragstidslinje()
 
     fun start() {
         oppdragXmlConsumer.start()
