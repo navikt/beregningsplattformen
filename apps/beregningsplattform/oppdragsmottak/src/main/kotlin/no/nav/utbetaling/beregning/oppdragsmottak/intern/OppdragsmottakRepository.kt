@@ -4,6 +4,7 @@ import java.time.Instant
 
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
+import libs.oppdrag.OppdragId
 import org.intellij.lang.annotations.Language
 import org.jdbi.v3.core.Handle
 
@@ -55,19 +56,28 @@ internal object OppdragsmottakRepository {
 
     fun finnOppdrag(
         handle: Handle,
-        fagområde: Fagområde,
-        fagsystemId: FagsystemId,
+        oppdragId: Set<OppdragId>,
         beregningstidspunkt: Instant,
-    ): List<String> =
+    ): List<String> {
+        if (oppdragId.isEmpty()) return emptyList()
+
+        val parametere = oppdragId.joinToString { "(?, ?)" }
+
         @Language("PostgreSQL")
-        handle
-            .createQuery(
-                """SELECT payload FROM oppdragsmottak.bevistabell b JOIN oppdragsmottak.akseptert a on b.id = a.bevistabell_id
-                |WHERE a.fagomraade = :fagomraade AND a.fagsystem_id = :fagsystem_id AND b.ekstern_tidspunkt <= :beregningstidspunkt
-                """.trimMargin(),
-            ).bind("fagomraade", fagområde.fagområde)
-            .bind("fagsystem_id", fagsystemId.id)
-            .bind("beregningstidspunkt", beregningstidspunkt)
-            .mapTo(String::class.java)
+        val sql =
+            """SELECT payload FROM oppdragsmottak.bevistabell b JOIN oppdragsmottak.akseptert a on b.id = a.bevistabell_id
+                |WHERE (a.fagomraade, a.fagsystem_id) IN ($parametere) AND b.ekstern_tidspunkt <= ?
+            """.trimMargin()
+
+        return handle
+            .createQuery(sql)
+            .apply {
+                oppdragId.forEachIndexed { index, id ->
+                    bind(index * 2, id.fagområde.fagområde)
+                    bind(index * 2 + 1, id.fagsystemId.id)
+                }
+                bind(oppdragId.size * 2, beregningstidspunkt)
+            }.mapTo(String::class.java)
             .list()
+    }
 }

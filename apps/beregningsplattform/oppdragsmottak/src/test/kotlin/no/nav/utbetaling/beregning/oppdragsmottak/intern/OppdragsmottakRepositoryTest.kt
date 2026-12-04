@@ -13,6 +13,7 @@ import libs.jdbc.migrate
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.Oppdrag
+import libs.oppdrag.OppdragId
 import org.jdbi.v3.core.Jdbi
 import org.testcontainers.containers.PostgreSQLContainer
 
@@ -69,8 +70,7 @@ class OppdragsmottakRepositoryTest :
 
                 OppdragsmottakRepository.finnOppdrag(
                     handle,
-                    oppdragsversjon.fagområde,
-                    oppdragsversjon.fagsystemId,
+                    setOf(OppdragId(oppdragsversjon.fagområde, oppdragsversjon.fagsystemId)),
                     beregningstidspunkt,
                 ) shouldBe listOf(payload)
             }
@@ -98,8 +98,56 @@ class OppdragsmottakRepositoryTest :
                 lagre("<oppdrag>annet fagområde</oppdrag>", fag = Fagområde("PEN"))
                 lagre("<oppdrag>annet fagsystem</oppdrag>", id = FagsystemId("annet-testoppdrag"))
 
-                OppdragsmottakRepository.finnOppdrag(handle, fagområde, fagsystemId, tidspunkt) shouldContainExactlyInAnyOrder
+                OppdragsmottakRepository.finnOppdrag(handle, setOf(OppdragId(fagområde, fagsystemId)), tidspunkt) shouldContainExactlyInAnyOrder
                     listOf("<oppdrag>tidligere</oppdrag>", "<oppdrag>samme tidspunkt</oppdrag>")
+            }
+        }
+
+        test("finner flere oppdrags-ID-er uten å blande fagområde og fagsystem-ID") {
+            val tidspunkt = Instant.parse("2026-01-15T12:00:00Z")
+            val første = OppdragId(Fagområde("AAP"), FagsystemId("første-oppdrag"))
+            val andre = OppdragId(Fagområde("PEN"), FagsystemId("andre-oppdrag"))
+
+            jdbi.useHandle<Exception> { handle ->
+                fun lagre(
+                    payload: String,
+                    id: OppdragId,
+                    eksternt: Instant = tidspunkt,
+                ) {
+                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, null, eksternt))
+                    OppdragsmottakRepository.lagreAkseptert(handle, id.fagområde, id.fagsystemId, bevisId)
+                }
+
+                lagre("<oppdrag>første</oppdrag>", første, tidspunkt.minusSeconds(1))
+                lagre("<oppdrag>andre</oppdrag>", andre)
+                lagre("<oppdrag>første senere</oppdrag>", første, tidspunkt.plusSeconds(1))
+                lagre("<oppdrag>andre senere</oppdrag>", andre, tidspunkt.plusSeconds(1))
+                lagre("<oppdrag>første krysskombinasjon</oppdrag>", OppdragId(første.fagområde, andre.fagsystemId))
+                lagre("<oppdrag>andre krysskombinasjon</oppdrag>", OppdragId(andre.fagområde, første.fagsystemId))
+                OppdragsmottakRepository.lagreBevis(handle, Innsending("<oppdrag>ikke akseptert</oppdrag>", null, tidspunkt))
+
+                OppdragsmottakRepository.finnOppdrag(handle, setOf(første, andre), tidspunkt) shouldContainExactlyInAnyOrder
+                    listOf("<oppdrag>første</oppdrag>", "<oppdrag>andre</oppdrag>")
+            }
+        }
+
+        test("returnerer tom liste når ingen oppdrags-ID-er finnes") {
+            jdbi.useHandle<Exception> { handle ->
+                OppdragsmottakRepository.finnOppdrag(
+                    handle,
+                    setOf(OppdragId(Fagområde("AAP"), FagsystemId("ukjent"))),
+                    Instant.now(),
+                ) shouldBe emptyList()
+            }
+        }
+
+        test("returnerer tom liste for et tomt sett med oppdrags-ID-er") {
+            jdbi.useHandle<Exception> { handle ->
+                val tidspunkt = Instant.parse("2026-01-15T12:00:00Z")
+                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending("<oppdrag/>", null, tidspunkt))
+                OppdragsmottakRepository.lagreAkseptert(handle, Fagområde("AAP"), FagsystemId("testoppdrag"), bevisId)
+
+                OppdragsmottakRepository.finnOppdrag(handle, emptySet(), tidspunkt) shouldBe emptyList()
             }
         }
 

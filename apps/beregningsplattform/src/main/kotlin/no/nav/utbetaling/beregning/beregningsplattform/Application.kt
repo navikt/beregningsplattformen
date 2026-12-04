@@ -1,7 +1,9 @@
 package no.nav.utbetaling.beregning.beregningsplattform
 
+import java.time.ZoneId
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
+import domene.stormaskinberegning.Beregningsdata
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
@@ -14,8 +16,9 @@ import libs.jdbc.Jdbc
 import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.authLog
-
-import no.nav.utbetaling.beregning.beregningsmottak.Beregningsdata
+import libs.oppdrag.Fagområde
+import libs.oppdrag.FagsystemId
+import libs.oppdrag.OppdragId
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
@@ -77,6 +80,11 @@ private fun Application.beregningsplattform() {
                     object : Beregningslytter {
                         override fun nyBeregning(beregning: Beregningsdata) {
                             Log.info("Mottatt ny beregning fra stormaskin")
+                            val oppdrag =
+                                beregning.beregningsdetaljer.beregningsdetalj
+                                    .map { OppdragId(Fagområde(it.kodeFagomraade), FagsystemId(it.fagsystemId)) }
+                                    .toSet()
+                            val tidslinje = oppdragsmottak.hentOppdragstidslinje(oppdrag, beregning.tidsPktReg.atZone(ZoneId.of("Europe/Oslo")).toInstant())
                         }
                     },
                 ),

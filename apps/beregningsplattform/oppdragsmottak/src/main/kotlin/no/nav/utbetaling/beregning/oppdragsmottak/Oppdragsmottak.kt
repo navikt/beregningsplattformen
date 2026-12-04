@@ -6,9 +6,8 @@ import javax.sql.DataSource
 import io.micrometer.core.instrument.MeterRegistry
 import libs.jdbc.migrate
 import libs.log.Log
-import libs.oppdrag.Fagområde
-import libs.oppdrag.FagsystemId
 import libs.oppdrag.Oppdrag
+import libs.oppdrag.OppdragId
 import libs.oppdrag.Oppdragstidslinje
 
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.DatabaseLytter
@@ -54,12 +53,11 @@ class Oppdragsmottak(
         )
 
     fun hentOppdragstidslinje(
-        fagområde: Fagområde,
-        fagsystemId: FagsystemId,
+        oppdragId: Set<OppdragId>,
         beregningstidspunkt: Instant,
     ): Oppdragstidslinje =
         transactionProvider.transaction {
-            val payloads = OppdragsmottakRepository.finnOppdrag(this, fagområde, fagsystemId, beregningstidspunkt).toTypedArray()
+            val payloads = OppdragsmottakRepository.finnOppdrag(this, oppdragId, beregningstidspunkt).toTypedArray()
             val oppdrag = Oppdrag.fraXml(*payloads)
             when (oppdrag) {
                 is Oppdrag.Simulering -> throw IllegalStateException("Simulering ikke akseptert her")
