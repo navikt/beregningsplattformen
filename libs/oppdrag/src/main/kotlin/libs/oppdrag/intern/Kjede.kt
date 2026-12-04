@@ -6,6 +6,7 @@ import kotlin.uuid.Uuid
 import libs.oppdrag.DelytelseId
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
+import libs.oppdrag.OppdragId
 
 internal data class Kjede(
     val id: Uuid = uuidV7(),

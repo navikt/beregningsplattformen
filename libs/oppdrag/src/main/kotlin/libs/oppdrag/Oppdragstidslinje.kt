@@ -9,7 +9,6 @@ import kotlin.uuid.toJavaUuid
 import libs.oppdrag.intern.Kjede
 import libs.oppdrag.intern.Kjede.Companion.grupperPåKjede
 import libs.oppdrag.intern.Kjedeendringer
-import libs.oppdrag.intern.OppdragId
 import libs.oppdrag.intern.Oppdragsendringer
 import libs.oppdrag.intern.Oppdragsverdier
 import libs.oppdrag.intern.OpplysningerIntern

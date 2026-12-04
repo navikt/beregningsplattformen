@@ -8,6 +8,7 @@ import libs.oppdrag.DelytelseId
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.Henvisning
+import libs.oppdrag.OppdragId
 import libs.oppdrag.Oppdragstidslinje
 import libs.oppdrag.Opplysning
 import libs.oppdrag.SaksbehandlerId

@@ -55,6 +55,11 @@ value class Kidnummer(
     val nummer: String,
 )
 
+data class OppdragId(
+    val fagområde: Fagområde,
+    val fagsystemId: FagsystemId,
+)
+
 @JvmInline
 value class Fagområde(
     val fagområde: String,

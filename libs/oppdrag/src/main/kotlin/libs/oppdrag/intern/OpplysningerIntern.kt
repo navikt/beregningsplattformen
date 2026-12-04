@@ -7,8 +7,6 @@ import libs.oppdrag.BehandlendeEnhet
 import libs.oppdrag.Bostedsenhet
 import libs.oppdrag.BrukKjøreplan
 import libs.oppdrag.DelytelseId
-import libs.oppdrag.Fagområde
-import libs.oppdrag.FagsystemId
 import libs.oppdrag.Gjelder
 import libs.oppdrag.Henvisning
 import libs.oppdrag.Kidnummer
@@ -171,11 +169,6 @@ internal data class OpplysningerIntern(
 internal data class Kjedeendringer(
     val sluttdato: LocalDate?,
     val kjedestatus: Tidslinje<Statusendring>,
-)
-
-internal data class OppdragId(
-    val fagområde: Fagområde,
-    val fagsystemId: FagsystemId,
 )
 
 internal data class Oppdragsendringer(
