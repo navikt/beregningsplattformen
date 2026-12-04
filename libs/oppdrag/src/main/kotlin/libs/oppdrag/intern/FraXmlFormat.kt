@@ -3,7 +3,6 @@ package libs.oppdrag.intern
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-import libs.oppdrag.Bilagstype
 import libs.oppdrag.BrukKjøreplan
 import libs.oppdrag.DelytelseId
 import libs.oppdrag.Fagområde
@@ -18,6 +17,7 @@ import libs.oppdrag.UgyldigInnsendingException.Companion.ugyldigInnsending
 import libs.oppdrag.Utbetalingsfrekvens
 import libs.oppdrag.VedtakId
 import libs.oppdrag.YtelseKlassekode
+import libs.oppdrag.intern.validering.Validator
 import libs.oppdrag.xml.Oppdrag110
 import libs.oppdrag.xml.XmlOppdrag
 import libs.tid.Periode
@@ -36,7 +36,7 @@ import tools.jackson.module.kotlin.kotlinModule
 
 internal object FraXmlFormat {
     fun opprett(oppdrag110: Oppdrag110): Oppdragstidslinje {
-        UbrukteFelter.valider(oppdrag110)
+        Validator(oppdrag110)
         val oppdragId =
             OppdragId(
                 fagområde = oppdrag110.kodeFagomraade.mapVerdi { Fagområde(it) } ?: error("Mangler kodeFagomraade på oppdragsnivå"),
@@ -59,7 +59,7 @@ internal object FraXmlFormat {
                     linjer.aktive
                         // Verdier som entydig kan utledes fra verdier i linjen
                         .mapVerdier { oppdragsLinje150 ->
-                            val (sats, vedtakssats) = Satser.fra(kjede.fagområde, oppdragsLinje150)
+                            val (sats, vedtakssats) = Satser.fra(oppdragsLinje150)
                             OpplysningerIntern.Builder(
                                 vedtakId = oppdragsLinje150.vedtakId.mapVerdi { VedtakId(it) },
                                 delytelseId = oppdragsLinje150.delytelseId.mapVerdi { DelytelseId(it) } ?: error("Mangler delytelseId på linjenivå"),
@@ -173,11 +173,6 @@ internal object FraXmlFormat {
         return Oppdragsverdier(
             stønadId = oppdrag110.stonadId.mapVerdi { StønadId(it) }?.let { Opplysning(oppdragSaksbehandlerId, it) },
             utbetalingsfrekvens = oppdrag110.utbetFrekvens.mapVerdi { utbetalingsfrekvenser[it] ?: error("Kjenner ikke til utbetalingsfrekvens $it") }?.let { Opplysning(oppdragSaksbehandlerId, it) },
-            bilagstype =
-                oppdrag110.bilagstype113
-                    ?.bilagsType
-                    ?.mapVerdi { Bilagstype(it) }
-                    ?.let { Opplysning(oppdragSaksbehandlerId, it) },
             forfall = oppdrag110.datoForfall?.let { Opplysning(oppdragSaksbehandlerId, it) },
         )
     }

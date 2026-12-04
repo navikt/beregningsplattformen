@@ -108,7 +108,7 @@ internal fun linje(
     fom: LocalDate,
     tom: LocalDate?,
     sats: Long? = null,
-    vedtakssats: Long? = 10L,
+    vedtakssats: Long? = (sats ?: 10L),
     henvisning: String? = null,
     kid: String? = null,
     datoKidFom: LocalDate? = null,

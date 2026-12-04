@@ -15,9 +15,9 @@ import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.authLog
 
+import no.nav.utbetaling.beregning.beregningsmottak.Beregningsdata
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
-import no.nav.utbetaling.beregning.beregningsmottak.Stormaskinberegning
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
 import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.applicationLifecycleConfig
@@ -75,7 +75,7 @@ private fun Application.beregningsplattform() {
             beregningslyttere =
                 listOf(
                     object : Beregningslytter {
-                        override fun nyBeregning(beregning: Stormaskinberegning) {
+                        override fun nyBeregning(beregning: Beregningsdata) {
                             Log.info("Mottatt ny beregning fra stormaskin")
                         }
                     },

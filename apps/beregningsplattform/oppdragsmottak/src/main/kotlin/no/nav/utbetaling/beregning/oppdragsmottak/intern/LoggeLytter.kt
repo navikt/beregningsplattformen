@@ -5,7 +5,7 @@ import libs.oppdrag.Oppdrag
 
 internal object LoggeLytter : InternOppdragslytter {
     override fun nyttOppdrag(
-        xml: String,
+        innsending: Innsending,
         oppdrag: Oppdrag,
     ) {
         // TODO: Det var litt snaut med logging da..

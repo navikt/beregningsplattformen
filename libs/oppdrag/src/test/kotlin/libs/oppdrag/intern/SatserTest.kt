@@ -27,7 +27,7 @@ class SatserTest :
                             ),
                     )
                 }
-            feil.message shouldBe "Vedtakssats må settes for fagområde AAP!"
+            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 mangler vedtakssats157. Det må settes for fagområde AAP"
         }
 
         test("Dagpenger må sette vedtakssats") {
@@ -41,7 +41,7 @@ class SatserTest :
                             ),
                     )
                 }
-            feil.message shouldBe "Vedtakssats må settes for fagområde DP!"
+            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 mangler vedtakssats157. Det må settes for fagområde DP"
         }
 
         test("Andre ytelser kan ikke sette vedtakssats") {
@@ -55,7 +55,7 @@ class SatserTest :
                             ),
                     )
                 }
-            feil.message shouldBe "Vedtakssats kan ikke settes for fagområde IKKE_AAP_ELLER_DP!"
+            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har vedtakssats157. Det kan ikke settes for fagområde IKKE_AAP_ELLER_DP"
         }
 
         test("Vedtakssats kan ikke settes i kombinasjon med fradrag") {
@@ -69,7 +69,7 @@ class SatserTest :
                             ),
                     )
                 }
-            feil.message shouldBe "Det er ikke tillatt å sette vedtakssats i kombinasjon med fradrag!"
+            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har vedtakssats og fradrag. Dette kan ikke kombineres"
         }
 
         test("Fradrag") {
@@ -107,7 +107,7 @@ class SatserTest :
                             ),
                     )
                 }
-            feil.message shouldBe "Kan ikke oppgi negativ sats. Om det skal være et fradrag må fradragTillegg settes til 'F'"
+            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har negativ sats. Om det skal være et fradrag må fradragTillegg settes til 'F'"
         }
 
         test("Negativ vedtakssats") {
@@ -121,6 +121,10 @@ class SatserTest :
                             ),
                     )
                 }
-            feil.message shouldBe "Kan ikke oppgi negativ vedtakssats."
+            feil.message shouldBe
+                """
+                oppdrags-linje-150 med delytelseId 1 har negativ vedtakssats
+                oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats
+                """.trimIndent()
         }
     })

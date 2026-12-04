@@ -1,6 +1,7 @@
 package libs.oppdrag
 
 import libs.oppdrag.intern.Aksjonskode
+import libs.oppdrag.intern.DatoMetrikker
 import libs.oppdrag.intern.FraXmlFormat
 import libs.oppdrag.intern.InnsendteFeltMetrikker
 import libs.oppdrag.xml.Oppdrag110
@@ -72,7 +73,7 @@ sealed interface Oppdrag {
                 runCatching { oppdrag110() }.getOrElse { feil ->
                     return UgyldigOppdrag(feil, emptyList())
                 }
-            val metrikker = listOf(InnsendteFeltMetrikker.fra(oppdrag110.keys))
+            val metrikker = listOfNotNull(InnsendteFeltMetrikker.fra(oppdrag110.keys), DatoMetrikker.fra(oppdrag110.values))
 
             val aksjonskoder =
                 oppdrag110.values
@@ -88,8 +89,8 @@ sealed interface Oppdrag {
                 }
 
             return when (aksjonskoder.single()) {
-                Aksjonskode.Utbetaling -> Utbetaling(oppdragstidslinje, metrikker)
-                Aksjonskode.Simulering -> Simulering(oppdragstidslinje, metrikker)
+                Aksjonskode.Utbetaling -> Utbetaling(oppdragstidslinje, metrikker + listOfNotNull(DatoMetrikker.fra(oppdrag110.values, oppdragstidslinje)))
+                Aksjonskode.Simulering -> Simulering(oppdragstidslinje, metrikker + listOfNotNull(DatoMetrikker.fra(oppdrag110.values, oppdragstidslinje)))
             }
         }
     }

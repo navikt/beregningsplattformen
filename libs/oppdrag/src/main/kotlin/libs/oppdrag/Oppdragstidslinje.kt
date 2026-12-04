@@ -183,7 +183,6 @@ class Oppdragstidslinje private constructor(
             stønadId = oppdragsverdier.stønadId,
             forfall = oppdragsverdier.forfall,
             utbetalingsfrekvens = oppdragsverdier.utbetalingsfrekvens,
-            bilagstype = oppdragsverdier.bilagstype,
             avventingsårsak = opplysningerIntern.avventingsårsak,
             kidnummer = opplysningerIntern.kidnummer,
             status = opplysningerIntern.status,
