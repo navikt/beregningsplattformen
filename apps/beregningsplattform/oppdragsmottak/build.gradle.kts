@@ -10,11 +10,13 @@ dependencies {
     implementation(libs.micrometer.core)
     implementation(project(":libs:mq"))
     implementation(project(":libs:log"))
-    implementation(libs.jdbi.core)
-    implementation(libs.jdbi.kotlin)
+    api(libs.jdbi.core)
 
     api(project(":libs:oppdrag"))
-    implementation(project(":libs:jdbc"))
+    testImplementation(libs.hikaricp)
+    testImplementation(libs.flyway.core)
+    testRuntimeOnly(libs.postgresql)
+    testRuntimeOnly(libs.flyway.postgresql)
     testImplementation(libs.micrometer.registry.prometheus)
     testImplementation(libs.testcontainers.postgresql)
 }

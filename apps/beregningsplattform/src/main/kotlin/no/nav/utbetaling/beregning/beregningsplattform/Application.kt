@@ -15,6 +15,7 @@ import io.ktor.server.netty.Netty
 import libs.auth.AzureTokenProvider
 import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
+import libs.jdbc.migrate
 import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.authLog
@@ -47,6 +48,17 @@ private fun Application.beregningsplattform() {
 
     val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
 
+    fun migrate(
+        schema: String,
+        location: String,
+    ) {
+        dataSource.migrate(schema = schema) {
+            locations(location)
+        }
+    }
+
+    val transactionProvider = TransactionProvider(dataSource)
+
     val authHttpKlient = HttpClientFactory.new(KotlinxJson, authLog)
     val azureTokenProvider =
         AzureTokenProvider(
@@ -57,9 +69,10 @@ private fun Application.beregningsplattform() {
 
     val skattekort =
         Skattekort(
-            dataSource = dataSource,
+            transaction = transactionProvider::transaction,
             config = PropertiesConfig.configFor("skattekort"),
             azureTokenProvider = azureTokenProvider,
+            migrate = ::migrate,
         )
 
     routingConfig(
@@ -72,7 +85,8 @@ private fun Application.beregningsplattform() {
         Oppdragsmottak(
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
-            dataSource = dataSource,
+            transaction = transactionProvider::transaction,
+            migrate = ::migrate,
         )
 
     val beregningsmottak =
