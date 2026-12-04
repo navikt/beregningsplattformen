@@ -106,6 +106,7 @@ private fun Application.beregningsplattform() {
                         }
                     },
                 ),
+            dataSource = dataSource,
         )
 
     monitor.subscribe(ApplicationStarted) {
