@@ -43,6 +43,7 @@ class TrekkperiodeRepository {
                     """
                     UPDATE trekkperiode
                     SET
+                        dato_tom = :datoTom,
                         sats = :sats,
                         satstype = :trekksatstype,
                         feil_reg = :feilReg,
@@ -50,7 +51,6 @@ class TrekkperiodeRepository {
                         tidspkt_reg = :tidspktReg
                     WHERE trekkvedtak_id = :trekkvedtakId
                     AND dato_fom = :datoFom
-                    AND dato_tom IS NOT DISTINCT FROM :datoTom
                     """.trimIndent(),
                     trekkperiode.parametre() + ("trekkvedtakId" to trekkvedtakId.id),
                 ),

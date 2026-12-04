@@ -6,14 +6,15 @@ import no.nav.utbetaling.beregning.trekk.dto.Trekk
 object ReberegnEvaluator {
     // dersom det er endring på saldobeløp, periodedatoer, periodestatus, trekkvedtakstatus eller fagområder vil det påvirke trekkberegningen.
     // De trekkvedtakene som OS sender vil inneholde kun de fagområder og trekkperioder som har løpenr = 9999. Normalt vil de også ha en feilregertreringskode = N (dvs ikke feilregistrert).
-    // Ved patch-jobber på OS kan det forekomme at fagområder eller trekkperioder med løpenr = 9999 vil få feilregistreringskode = J (dvs feilregistrert). Dette må følgelig også håndteres på mottakssiden.
+    // Ved patch-jobber eller opphør av trekkperioder på OS kan det forekomme at trekkperioder med løpenr = 9999 vil få feilregistreringskode = J.
+    // OS vil kun sende siste gyldige tilstand for trekkvedtaket og ikke tidligere historikk for perioder. Historiske trekkvedtaksdata vil lagres i trekkvedtak-historikk.
 
-    fun erReberegningPaakrevd(
+    fun erReberegningKvalifisert(
         eksisterendeTrekkVedtak: Trekkvedtak,
         endredeTrekkvedtak: Trekk,
-    ): Boolean = erReberegningPaakrevd(eksisterendeTrekkVedtak, endredeTrekkvedtak.valider())
+    ): Boolean = erReberegningKvalifisert(eksisterendeTrekkVedtak, endredeTrekkvedtak.valider())
 
-    internal fun erReberegningPaakrevd(
+    internal fun erReberegningKvalifisert(
         eksisterende: Trekkvedtak,
         endret: ValidertTrekk,
     ): Boolean =
@@ -61,7 +62,7 @@ object ReberegnEvaluator {
         if (eksisterendeFagomraader.keys != mottatteFagomraader.keys) return true
 
         return mottatteFagomraader.any { (kode, fagomraade) ->
-            eksisterendeFagomraader.getValue(kode).aktiv != (fagomraade.feilRegFagomraade == "N")
+            eksisterendeFagomraader.getValue(kode).aktiv == (fagomraade.feilRegFagomraade == "J")
         }
     }
 }

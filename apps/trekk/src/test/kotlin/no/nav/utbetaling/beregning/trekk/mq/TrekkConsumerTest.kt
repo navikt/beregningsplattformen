@@ -5,6 +5,8 @@ import java.sql.SQLException
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+import kotlinx.serialization.json.Json
+
 import com.ibm.mq.jakarta.jms.MQQueue
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -36,6 +38,7 @@ import no.nav.utbetaling.beregning.trekk.dto.Fagomraader
 import no.nav.utbetaling.beregning.trekk.dto.Periode
 import no.nav.utbetaling.beregning.trekk.dto.Perioder
 import no.nav.utbetaling.beregning.trekk.dto.Trekk
+import no.nav.utbetaling.beregning.trekk.dto.TrekkDTO
 import no.nav.utbetaling.beregning.trekk.listener.PostgresListener
 import no.nav.utbetaling.beregning.trekk.repository.TrekkvedtakRepository
 import no.nav.utbetaling.beregning.trekk.utils.SqlUtils.transaction
@@ -67,7 +70,6 @@ internal class TrekkConsumerTest :
                             listOf(
                                 Fagomraade(
                                     kodeFagomraade = "AAP",
-                                    lopenrFagomraade = 9999,
                                     feilRegFagomraade = "N",
                                     tidsPktRegFagomraade = LocalDateTime.of(2026, 11, 27, 12, 0),
                                 ),
@@ -79,7 +81,6 @@ internal class TrekkConsumerTest :
                                 Periode(
                                     periodeFomDato = LocalDate.of(2026, 11, 1),
                                     sats = BigDecimal("100.00"),
-                                    lopenrPeriode = 9999,
                                     feilRegPeriode = "N",
                                     brukerIdPeriode = "periodebruker",
                                     tidsPktRegPeriode = LocalDateTime.of(2026, 11, 27, 12, 0),
@@ -92,12 +93,12 @@ internal class TrekkConsumerTest :
 
             verifyOrder {
                 oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
-                oppsett.service.lagEllerOppdaterTrekkvedtak(forventet)
+                oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L)
                 oppsett.kontekst.commit()
             }
             verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(forventet) }
-            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) }
+            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L) }
+            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
             verify(exactly = 1) { oppsett.kontekst.commit() }
             verify(exactly = 0) { oppsett.kontekst.rollback() }
             verify(exactly = 0) { oppsett.kontekst.createProducer() }
@@ -123,7 +124,7 @@ internal class TrekkConsumerTest :
                     oppsett.kontekst.commit()
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(innhold, "ID:incoming") }
-                verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) }
+                verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
                 oppsett.bekreftVideresending(innhold)
                 verify(exactly = 0) { melding.acknowledge() }
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
@@ -137,19 +138,19 @@ internal class TrekkConsumerTest :
         ).forEach { (beskrivelse, feil) ->
             test("sender $beskrivelse til feilkøen med originalt meldingsinnhold") {
                 val melding = oppsett.melding(gyldigMelding)
-                every { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) } throws feil
+                every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
                 oppsett.leverMelding(melding)
 
                 verifyOrder {
                     oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
-                    oppsett.service.lagEllerOppdaterTrekkvedtak(any())
+                    oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L)
                     oppsett.kontekst.createTextMessage(gyldigMelding)
                     oppsett.produsent.send(oppsett.feilkoe, oppsett.videresendtMelding)
                     oppsett.kontekst.commit()
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-                verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) }
+                verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
                 oppsett.bekreftVideresending(gyldigMelding)
                 verify(exactly = 0) { melding.acknowledge() }
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
@@ -164,17 +165,17 @@ internal class TrekkConsumerTest :
         ).forEach { (beskrivelse, feil) ->
             test("ruller tilbake mottaket ved $beskrivelse uten å sende til feilkøen") {
                 val melding = oppsett.melding(gyldigMelding)
-                every { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) } throws feil
+                every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
                 shouldThrow<Exception> { oppsett.leverMelding(melding) } shouldBe feil
 
                 verifyOrder {
                     oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
-                    oppsett.service.lagEllerOppdaterTrekkvedtak(any())
+                    oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L)
                     oppsett.kontekst.rollback()
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-                verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) }
+                verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
                 verify(exactly = 0) { oppsett.kontekst.createProducer() }
                 verify(exactly = 0) { oppsett.kontekst.commit() }
                 verify(exactly = 1) { oppsett.kontekst.rollback() }
@@ -190,7 +191,7 @@ internal class TrekkConsumerTest :
 
             shouldThrow<IllegalStateException> { oppsett.leverMelding(melding) } shouldBe feil
 
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) }
+            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
             verify(exactly = 0) { oppsett.kontekst.createProducer() }
             verify(exactly = 0) { oppsett.kontekst.commit() }
             verify(exactly = 1) { oppsett.kontekst.rollback() }
@@ -210,7 +211,7 @@ internal class TrekkConsumerTest :
             verify(exactly = 1) { oppsett.kontekst.rollback() }
             verify(exactly = 0) { melding.acknowledge() }
             verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(meldingsinnhold, "ID:incoming") }
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) }
+            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
             oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
         }
 
@@ -222,7 +223,7 @@ internal class TrekkConsumerTest :
             shouldThrow<JMSException> { oppsett.leverMelding(melding) } shouldBe feil
 
             verify(exactly = 0) { oppsett.service.lagreTrekkvedtakBevis(any(), any()) }
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) }
+            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
             verify(exactly = 0) { oppsett.kontekst.createProducer() }
             verify(exactly = 0) { oppsett.kontekst.commit() }
             verify(exactly = 1) { oppsett.kontekst.rollback() }
@@ -253,7 +254,7 @@ internal class TrekkConsumerTest :
             shouldThrow<IllegalStateException> { oppsett.leverMelding(melding) }
 
             verify(exactly = 0) { oppsett.service.lagreTrekkvedtakBevis(any(), any()) }
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any()) }
+            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
             verify(exactly = 0) { oppsett.kontekst.createProducer() }
             verify(exactly = 0) { oppsett.kontekst.commit() }
             verify(exactly = 1) { oppsett.kontekst.rollback() }
@@ -264,6 +265,35 @@ internal class TrekkConsumerTest :
 internal class TrekkConsumerIntegrasjonTest :
     FunSpec({
         extensions(PostgresListener)
+
+        val trekk = requireNotNull(Json.decodeFromString<TrekkDTO>(gyldigMelding).trekk)
+        val periode = trekk.perioder.periode.single()
+        val fagomraade = trekk.fagomraader.fagomraade.single()
+        listOf(
+            "tomt trekkalternativprefiks" to trekk.copy(kodeTrekkAlternativ = "   M"),
+            "dupliserte periodestarter" to trekk.copy(perioder = Perioder(listOf(periode, periode.copy(periodeTomDato = periode.periodeFomDato.plusDays(1))))),
+            "dupliserte fagområdekoder" to trekk.copy(fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(feilRegFagomraade = "J")))),
+        ).forEach { (beskrivelse, ugyldigTrekk) ->
+            test("sender melding med $beskrivelse til feilkøen uten å lagre vedtak") {
+                val datakilde = PostgresListener.dataSource
+                val oppsett = ConsumerFixture(TrekkService(datakilde))
+                val innhold = Json.encodeToString(TrekkDTO(ugyldigTrekk))
+                oppsett.consumer.use {
+                    oppsett.leverMelding(oppsett.melding(innhold))
+
+                    datakilde.transaction { tx ->
+                        tx.single(queryOf("SELECT trekkvedtak, trekkvedtak_id FROM trekkvedtak_historikk")) {
+                            it.string("trekkvedtak") to it.longOrNull("trekkvedtak_id")
+                        } shouldBe (innhold to null)
+                        listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").forEach { tabell ->
+                            tx.single(queryOf("SELECT COUNT(*) AS antall FROM $tabell")) { it.int("antall") } shouldBe 0
+                        }
+                    }
+                    oppsett.bekreftVideresending(innhold)
+                    oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+                }
+            }
+        }
 
         test("gjenlevering etter MQ-feil behandler vedtaket på nytt uten å duplisere beviset") {
             val datakilde = PostgresListener.dataSource
@@ -328,8 +358,8 @@ private class ConsumerFixture(
     init {
         val lytterkoe = MQQueue("test.incoming")
         if (service == null) {
-            every { this@ConsumerFixture.service.lagreTrekkvedtakBevis(any(), any()) } returns 1
-            every { this@ConsumerFixture.service.lagEllerOppdaterTrekkvedtak(any()) } just Runs
+            every { this@ConsumerFixture.service.lagreTrekkvedtakBevis(any(), any()) } returns 42L
+            every { this@ConsumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } just Runs
         }
         every { kontekst.createConsumer(lytterkoe) } returns jmsConsumer
         every { jmsConsumer.messageListener = capture(lytter) } just Runs
@@ -392,7 +422,6 @@ private val gyldigMelding =
         "fagomraader": {
           "fagomraade": [{
             "kodeFagomraade": "AAP",
-            "lopenrFagomraade": 9999,
             "feilRegFagomraade": "N",
             "tidsPktRegFagomraade": "2026-11-27T12:00:00"
           }]
@@ -401,7 +430,6 @@ private val gyldigMelding =
           "periode": [{
             "periodeFomDato": "2026-11-01",
             "sats": 100.00,
-            "lopenrPeriode": 9999,
             "feilRegPeriode": "N",
             "brukerIdPeriode": "periodebruker",
             "tidsPktRegPeriode": "2026-11-27T12:00:00"

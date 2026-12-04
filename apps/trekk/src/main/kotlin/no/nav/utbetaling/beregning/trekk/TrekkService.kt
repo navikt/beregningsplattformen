@@ -30,54 +30,61 @@ class TrekkService(
     fun lagreTrekkvedtakBevis(
         trekkJson: String,
         meldingsId: String? = null,
-    ) = dataSource.transaction { session ->
-        trekkvedtakHistorikkRepository.insertTrekkvedtak(trekkJson, session, meldingsId)
-    }
+    ): Long =
+        dataSource.transaction { session ->
+            trekkvedtakHistorikkRepository.insertTrekkvedtak(trekkJson, session, meldingsId)
+        }
 
-    fun lagEllerOppdaterTrekkvedtak(trekk: Trekk) {
+    fun lagEllerOppdaterTrekkvedtak(
+        trekk: Trekk,
+        trekkBevisId: Long,
+    ) {
         val validertTrekk = trekk.valider()
         dataSource.transaction { session ->
-            val eksternId = requireNotNull(trekk.trekkvedtakId)
-            val eksisterende = trekkvedtakRepository.findByEksternTrekkId(eksternId, session)
-            if (eksisterende == null) {
-                lagTrekkvedtak(validertTrekk, session)
-            } else {
-                oppdaterTrekkvedtak(validertTrekk, eksisterende, session)
-            }
+            val eksternId = requireNotNull(validertTrekk.trekk.trekkvedtakId)
+            val eksisterendeTrekk = trekkvedtakRepository.findByEksternTrekkId(eksternId, session)
+            val trekkvedtakId =
+                if (eksisterendeTrekk == null) {
+                    lagTrekkvedtak(validertTrekk, session)
+                } else {
+                    oppdaterTrekkvedtak(validertTrekk, eksisterendeTrekk, session)
+                }
+            trekkvedtakHistorikkRepository.updateTrekkvedtakHistorikkWithTrekkvedtakId(trekkBevisId, trekkvedtakId, session)
         }
+        Log.info("Trekkvedtak med OS-trekkId ${validertTrekk.trekk.trekkvedtakId} lagret")
     }
 
     private fun lagTrekkvedtak(
         validertTrekk: ValidertTrekk,
         tx: TransactionalSession,
-    ) {
+    ): TrekkvedtakId {
         val nyttTrekkvedtak = validertTrekk.trekk
         Log.info("Oppretter nytt trekkvedtak for OS-trekkId: ${nyttTrekkvedtak.trekkvedtakId}")
         val trekkId =
-            trekkvedtakRepository.insertTrekkvedtak(nyttTrekkvedtak.toTrekkVedtak(), tx)
-                ?: throw IllegalStateException("Kunne ikke opprette trekkvedtak for debitorId: ${nyttTrekkvedtak.debitorId}")
+            checkNotNull(trekkvedtakRepository.insertTrekkvedtak(nyttTrekkvedtak.toTrekkVedtak(), tx)) {
+                "Kunne ikke opprette trekkvedtak for OS-trekkId: ${nyttTrekkvedtak.trekkvedtakId}"
+            }
 
-        val endringsplan = endringsplanlegger.planlegg(nyttTrekkvedtak)
-        endringsplan.nyePerioder.forEach { periode ->
+        nyttTrekkvedtak.perioder.periode.forEach { periode ->
             trekkperiodeRepository.insertTrekkperiode(
                 trekkperiode = periode.toTrekkperiode(trekkId, validertTrekk.satstype),
                 session = tx,
             )
         }
-        endringsplan.nyeFagomraader.forEach { fagomraade ->
+        nyttTrekkvedtak.fagomraader.fagomraade.forEach { fagomraade ->
             trekkFagomraadeRepository.insertTrekkFagomraade(
                 trekkFagomraade = fagomraade.toTrekkFagomraade(trekkId),
                 session = tx,
             )
         }
-        Log.info("Trekkvedtak opprettet med id: $trekkId")
+        return TrekkvedtakId(trekkId)
     }
 
     private fun oppdaterTrekkvedtak(
         validertTrekk: ValidertTrekk,
         eksisterendeTrekkvedtak: Trekkvedtak,
         tx: TransactionalSession,
-    ) {
+    ): TrekkvedtakId {
         val endretTrekkvedtak = validertTrekk.trekk
         Log.info("Oppdaterer trekkvedtak for OS-trekkId: ${endretTrekkvedtak.trekkvedtakId}")
         val trekkvedtakId = checkNotNull(eksisterendeTrekkvedtak.id)
@@ -87,12 +94,12 @@ class TrekkService(
         lagreTrekkperioder(endringsplan, validertTrekk.satstype, trekkvedtakId, tx)
         lagreFagomraader(endringsplan, trekkvedtakId, tx)
 
-        val reberegningPaakrevd = ReberegnEvaluator.erReberegningPaakrevd(eksisterendeTrekkvedtak, validertTrekk)
-        if (reberegningPaakrevd) {
-            Log.info("Reberegning av trekkvedtak med OS-trekkId ${endretTrekkvedtak.trekkvedtakId} er nødvendig.")
+        val reberegningKvalifisert = ReberegnEvaluator.erReberegningKvalifisert(eksisterendeTrekkvedtak, validertTrekk)
+        if (reberegningKvalifisert) {
+            Log.info("Reberegning av trekkvedtak med OS-trekkId ${endretTrekkvedtak.trekkvedtakId} kan være nødvendig.")
             trekkvedtakRepository.updateTrekkvedtakReberegningstidspkt(trekkvedtakId, tx)
         }
-        Log.info("Trekkvedtak med OS-trekkId ${endretTrekkvedtak.trekkvedtakId} endret")
+        return trekkvedtakId
     }
 
     private fun lagreTrekkperioder(

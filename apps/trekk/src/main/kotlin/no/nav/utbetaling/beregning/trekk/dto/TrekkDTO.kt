@@ -45,8 +45,7 @@ data class Periode(
     val periodeFomDato: LocalDateJson,
     val periodeTomDato: LocalDateJson? = null,
     val sats: BigDecimalJson? = BigDecimalJson(0.00),
-    val lopenrPeriode: Int,
-    val feilRegPeriode: String,
+    val feilRegPeriode: String, // "J" eller "N"
     val brukerIdPeriode: String,
     val tidsPktRegPeriode: LocalDateTimeJson,
 )
@@ -59,7 +58,6 @@ data class Fagomraader(
 @Serializable
 data class Fagomraade(
     val kodeFagomraade: String,
-    val lopenrFagomraade: Int,
-    val feilRegFagomraade: String,
+    val feilRegFagomraade: String, // "J" eller "N"
     val tidsPktRegFagomraade: LocalDateTimeJson,
 )

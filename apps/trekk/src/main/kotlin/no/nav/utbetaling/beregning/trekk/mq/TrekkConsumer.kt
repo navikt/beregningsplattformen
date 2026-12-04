@@ -50,18 +50,19 @@ class TrekkConsumer(
                     throw exception
                 }
         val meldingsId = checkNotNull(message.jmsMessageID) { "JMS-meldingen mangler meldings-ID" }
-        try {
-            secureLog.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
-            trekkService.lagreTrekkvedtakBevis(jmsMessage, meldingsId)
-        } catch (exception: Exception) {
-            Log.error("Kunne ikke lagre bevis for trekkmeldingen $meldingsId", exception)
-            secureLog.error("Lagring av bevis for mottatt trekkmelding fra OppdragZ feilet: $jmsMessage")
-            throw exception
-        }
+        val trekkBevisId =
+            try {
+                secureLog.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
+                trekkService.lagreTrekkvedtakBevis(jmsMessage, meldingsId)
+            } catch (exception: Exception) {
+                Log.error("Kunne ikke lagre bevis for trekkmeldingen $meldingsId", exception)
+                secureLog.error("Lagring av bevis for mottatt trekkmelding fra OppdragZ feilet: $jmsMessage")
+                throw exception
+            }
         try {
             val trekkWrapper = Json.decodeFromString<TrekkDTO>(jmsMessage)
             val trekk = trekkWrapper.trekk ?: throw IllegalArgumentException("Trekkdata mangler i meldingen")
-            trekkService.lagEllerOppdaterTrekkvedtak(trekk)
+            trekkService.lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId)
             Metrics.trekkOkCounter.inc()
         } catch (exception: Exception) {
             val ugyldigMelding =

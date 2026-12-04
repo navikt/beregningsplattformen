@@ -13,16 +13,17 @@ class TrekkvedtakEndringsplanlegger {
         eksisterendeTrekk: Trekkvedtak? = null,
     ): TrekkvedtakEndringsplan {
         val eksisterendePerioder = eksisterendeTrekk?.trekkperioder.orEmpty()
-        val mottattePerioder = mottatteTrekk.perioder.periode.filter { it.lopenrPeriode == 9999 }
-        val mottatteFagomraader = mottatteTrekk.fagomraader.fagomraade.filter { it.lopenrFagomraade == 9999 }
-        val eksisterendePeriodenoekler = eksisterendePerioder.map { it.datoFom to it.datoTom }.toSet()
+        val mottattePerioder = mottatteTrekk.perioder.periode
+        val mottatteFagomraader = mottatteTrekk.fagomraader.fagomraade
+        val eksisterendePeriodenoekler = eksisterendePerioder.map { it.datoFom }.toSet()
         val mottattePeriodenoekler =
             mottattePerioder
-                .map { it.periodeFomDato to it.periodeTomDato }
+                .filter { it.feilRegPeriode != "J" }
+                .map { it.periodeFomDato }
                 .toSet()
         val (oppdatertePerioder, nyePerioder) =
             mottattePerioder
-                .partition { (it.periodeFomDato to it.periodeTomDato) in eksisterendePeriodenoekler }
+                .partition { it.periodeFomDato in eksisterendePeriodenoekler }
 
         val eksisterendeFagomraader = eksisterendeTrekk?.fagomraader.orEmpty()
         val eksisterendeFagomraadekoder = eksisterendeFagomraader.map { it.fagomraadeKode }.toSet()
@@ -33,11 +34,10 @@ class TrekkvedtakEndringsplanlegger {
         val (oppdaterteFagomraader, nyeFagomraader) =
             mottatteFagomraader
                 .partition { it.kodeFagomraade in eksisterendeFagomraadekoder }
-
         return TrekkvedtakEndringsplan(
-            nyePerioder = nyePerioder,
-            oppdatertePerioder = oppdatertePerioder,
-            fjernedePerioder = eksisterendePerioder.filter { (it.datoFom to it.datoTom) !in mottattePeriodenoekler },
+            nyePerioder = nyePerioder.filter { it.feilRegPeriode != "J" },
+            oppdatertePerioder = oppdatertePerioder.filter { it.feilRegPeriode != "J" },
+            fjernedePerioder = eksisterendePerioder.filter { it.datoFom !in mottattePeriodenoekler },
             nyeFagomraader = nyeFagomraader,
             oppdaterteFagomraader = oppdaterteFagomraader,
             fjernedeFagomraader = eksisterendeFagomraader.filter { it.fagomraadeKode !in mottatteFagomraadekoder },

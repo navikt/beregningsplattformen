@@ -4,7 +4,9 @@ import java.math.BigDecimal
 
 import no.nav.utbetaling.beregning.trekk.domain.SatsType
 import no.nav.utbetaling.beregning.trekk.domain.Trekkstatus
+import no.nav.utbetaling.beregning.trekk.dto.Fagomraade
 import no.nav.utbetaling.beregning.trekk.dto.Fagomraader
+import no.nav.utbetaling.beregning.trekk.dto.Periode
 import no.nav.utbetaling.beregning.trekk.dto.Perioder
 import no.nav.utbetaling.beregning.trekk.dto.Trekk
 
@@ -17,30 +19,17 @@ internal fun Trekk.valider(): ValidertTrekk {
     requireNotNull(trekkvedtakId) { "Ekstern trekk-ID mangler" }
     require(kodeTrekktype.isNotBlank() && debitorId.isNotBlank() && brukerId.isNotBlank()) { "Obligatoriske vedtaksfelt er tomme" }
     require(kodeTrekkAlternativ.length == 4) { "Trekkalternativ må ha fire tegn" }
+    require(kodeTrekkAlternativ.take(3).isNotBlank()) { "Prefikset i trekkalternativet mangler" }
     val satstype = SatsType.entries.singleOrNull { it.name == kodeTrekkAlternativ.takeLast(1).uppercase() }
     requireNotNull(satstype) { "Ugyldig satstype i trekkalternativet" }
     val status =
         trekkstatus?.uppercase()?.let { verdi ->
             Trekkstatus.entries.singleOrNull { it.name == verdi } ?: throw IllegalArgumentException("Ugyldig trekkstatus")
         } ?: Trekkstatus.LOPE
-    val perioder = perioder.periode.filter { it.lopenrPeriode == 9999 }
-    val fagomraader = fagomraader.fagomraade.filter { it.lopenrFagomraade == 9999 }
-    val normalisertePerioder =
-        perioder.map { periode ->
-            require(periode.periodeTomDato == null || periode.periodeTomDato >= periode.periodeFomDato) { "Sluttdato er før startdato" }
-            require(periode.feilRegPeriode.uppercase() in setOf("N", "J")) { "Ugyldig feilregistreringskode for periode" }
-            require(periode.brukerIdPeriode.isNotBlank()) { "Periodebruker mangler" }
-            periode.copy(
-                sats = requireNotNull(periode.sats) { "Sats mangler" }.medToDesimaler(),
-                feilRegPeriode = periode.feilRegPeriode.uppercase(),
-            )
-        }
-    val normaliserteFagomraader =
-        fagomraader.map { fagomraade ->
-            require(fagomraade.kodeFagomraade.isNotBlank()) { "Fagområdekode mangler" }
-            require(fagomraade.feilRegFagomraade.uppercase() in setOf("N", "J")) { "Ugyldig feilregistreringskode for fagområde" }
-            fagomraade.copy(feilRegFagomraade = fagomraade.feilRegFagomraade.uppercase())
-        }
+    require(perioder.periode.distinctBy { it.periodeFomDato }.size == perioder.periode.size) { "Flere trekkperioder har samme startdato" }
+    require(fagomraader.fagomraade.distinctBy { it.kodeFagomraade }.size == fagomraader.fagomraade.size) { "Flere fagområder har samme kode" }
+    val normalisertePerioder = perioder.periode.map { it.valider() }
+    val normaliserteFagomraader = fagomraader.fagomraade.map { it.valider() }
     return ValidertTrekk(
         copy(
             belopSaldo = belopSaldo?.medToDesimaler(),
@@ -51,6 +40,24 @@ internal fun Trekk.valider(): ValidertTrekk {
         ),
         satstype,
     )
+}
+
+private fun Periode.valider(): Periode {
+    val feilregistrert = feilRegPeriode.uppercase()
+    require(periodeTomDato == null || periodeTomDato >= periodeFomDato) { "Sluttdato er før startdato" }
+    require(feilregistrert == "N" || feilregistrert == "J") { "Ugyldig feilregistreringskode for periode" }
+    require(brukerIdPeriode.isNotBlank()) { "Periodebruker mangler" }
+    return copy(
+        sats = requireNotNull(sats) { "Sats mangler" }.medToDesimaler(),
+        feilRegPeriode = feilregistrert,
+    )
+}
+
+private fun Fagomraade.valider(): Fagomraade {
+    val feilregistrert = feilRegFagomraade.uppercase()
+    require(kodeFagomraade.isNotBlank()) { "Fagområdekode mangler" }
+    require(feilregistrert == "N" || feilregistrert == "J") { "Ugyldig feilregistreringskode for fagområde" }
+    return copy(feilRegFagomraade = feilregistrert)
 }
 
 private fun BigDecimal.medToDesimaler(): BigDecimal {

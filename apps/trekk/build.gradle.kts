@@ -35,5 +35,5 @@ dependencies {
 }
 
 application {
-    mainClass.set("no.nav.utbetaling.beregning.trekk.TrekkKt")
+    mainClass.set("no.nav.utbetaling.beregning.trekk.ApplicationKt")
 }

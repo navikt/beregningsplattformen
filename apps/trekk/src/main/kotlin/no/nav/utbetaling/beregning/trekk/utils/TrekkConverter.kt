@@ -36,7 +36,7 @@ object TrekkConverter {
         TrekkFagomraade(
             trekkvedtakId = trekkvedtakId,
             fagomraadeKode = kodeFagomraade,
-            aktiv = "N".equals(feilRegFagomraade, ignoreCase = true) && lopenrFagomraade == 9999,
+            aktiv = "N".equals(feilRegFagomraade, ignoreCase = true),
             tidspktReg = tidsPktRegFagomraade,
         )
 
@@ -50,7 +50,7 @@ object TrekkConverter {
             datoTom = periodeTomDato,
             sats = requireNotNull(sats) { "Sats mangler i trekkperioden" },
             satstype = satstype,
-            feilReg = !("N".equals(feilRegPeriode, ignoreCase = true) && lopenrPeriode == 9999),
+            feilReg = ("J".equals(feilRegPeriode, ignoreCase = true)),
             bruker = brukerIdPeriode,
             tidspktReg = tidsPktRegPeriode,
         )
@@ -81,7 +81,6 @@ object TrekkConverter {
                             .map {
                                 Fagomraade(
                                     kodeFagomraade = it.fagomraadeKode,
-                                    lopenrFagomraade = 9999,
                                     feilRegFagomraade = if (it.aktiv) "N" else "J",
                                     tidsPktRegFagomraade = it.tidspktReg,
                                 )
@@ -96,7 +95,6 @@ object TrekkConverter {
                                     periodeFomDato = it.datoFom,
                                     periodeTomDato = it.datoTom,
                                     sats = it.sats,
-                                    lopenrPeriode = 9999,
                                     feilRegPeriode = if (it.feilReg) "J" else "N",
                                     brukerIdPeriode = it.bruker,
                                     tidsPktRegPeriode = it.tidspktReg,
