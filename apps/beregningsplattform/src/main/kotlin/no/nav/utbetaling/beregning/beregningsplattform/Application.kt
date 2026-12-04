@@ -1,6 +1,8 @@
 package no.nav.utbetaling.beregning.beregningsplattform
 
 import java.time.ZoneId
+
+import beregningssammenlikner.Sammenlikningsflyt
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
 import domene.stormaskinberegning.Beregningsdata
@@ -19,6 +21,7 @@ import libs.log.authLog
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.OppdragId
+
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
@@ -85,6 +88,7 @@ private fun Application.beregningsplattform() {
                                     .map { OppdragId(Fagområde(it.kodeFagomraade), FagsystemId(it.fagsystemId)) }
                                     .toSet()
                             val tidslinje = oppdragsmottak.hentOppdragstidslinje(oppdrag, beregning.tidsPktReg.atZone(ZoneId.of("Europe/Oslo")).toInstant())
+                            Sammenlikningsflyt.sammenlikne(oppdrag, beregning, tidslinje)
                         }
                     },
                 ),

@@ -1,10 +1,5 @@
 package no.nav.utbetaling.beregning.beregningsmottak
 
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.LocalDateTime
-
-import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -12,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonTransformingSerializer
+
 import domene.stormaskinberegning.Beregningsdata
 import domene.stormaskinberegning.Korrigeringsdata
 
