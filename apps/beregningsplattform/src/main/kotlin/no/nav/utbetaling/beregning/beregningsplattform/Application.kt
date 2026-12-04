@@ -9,8 +9,9 @@ import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import libs.auth.AzureTokenProvider
+import libs.database.Database
+import libs.database.TransactionProvider
 import libs.http.HttpClientFactory
-import libs.jdbc.Jdbc
 import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.authLog
@@ -40,6 +41,7 @@ private fun Application.beregningsplattform() {
     applicationLifecycleConfig(applicationState)
 
     val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
+    val transactionProvider = TransactionProvider(dataSource)
 
     val authHttpKlient = HttpClientFactory.new(KotlinxJson, authLog)
     val azureTokenProvider =
@@ -52,6 +54,7 @@ private fun Application.beregningsplattform() {
     val skattekort =
         Skattekort(
             dataSource = dataSource,
+            transactionProvider = transactionProvider,
             config = PropertiesConfig.configFor("skattekort"),
             azureTokenProvider = azureTokenProvider,
         )
@@ -67,6 +70,7 @@ private fun Application.beregningsplattform() {
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
             dataSource = dataSource,
+            transactionProvider = transactionProvider,
         )
 
     val beregningsmottak =
@@ -98,8 +102,8 @@ private fun Application.beregningsplattform() {
 
 internal fun Application.initializeDatabase(postgresProperties: PropertiesConfig.PostgresProperties): HikariDataSource {
     val dataSource =
-        Jdbc.initialize(
-            config = postgresProperties.toJdbcConfig(),
+        Database.initialize(
+            config = postgresProperties.toDatabaseConfig(),
         ) {
             poolName = postgresProperties.name
             metricsTrackerFactory = MicrometerMetricsTrackerFactory(Metrics.prometheusMeterRegistry)

@@ -7,7 +7,7 @@ import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.HoconApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.config.withFallback
-import libs.jdbc.JdbcConfig
+import libs.database.DatabaseConfig
 
 private const val APPLICATION_CONF = "application"
 private const val AZUREAD_CONF = "azureAd"
@@ -77,8 +77,8 @@ object PropertiesConfig {
         val username: String,
         val password: String,
     ) {
-        internal fun toJdbcConfig(): JdbcConfig =
-            JdbcConfig(
+        internal fun toDatabaseConfig(): DatabaseConfig =
+            DatabaseConfig(
                 jdbcUrl = jdbcUrl ?: "jdbc:postgresql://$host:$port/$name",
                 username = username,
                 password = password,

@@ -4,8 +4,9 @@ import javax.sql.DataSource
 
 import io.ktor.client.plugins.logging.LogLevel
 import libs.auth.AzureTokenProvider
+import libs.database.TransactionProvider
+import libs.database.migrate
 import libs.http.HttpClientFactory
-import libs.jdbc.migrate
 import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.httpLog
@@ -16,6 +17,7 @@ import no.nav.utbetaling.beregning.skattekort.intern.configFor
 
 class Skattekort(
     dataSource: DataSource,
+    transactionProvider: TransactionProvider,
     config: Map<String, String> = System.getenv(),
     azureTokenProvider: AzureTokenProvider,
 ) : AutoCloseable {
@@ -34,7 +36,7 @@ class Skattekort(
 
     internal val service =
         SkattekortService(
-            dataSource = dataSource,
+            transactionProvider = transactionProvider,
             skattekortKlient =
                 SkattekortKlient(
                     skattekortUrl = skattekortUrl,

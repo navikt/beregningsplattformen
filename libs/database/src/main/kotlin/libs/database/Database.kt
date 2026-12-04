@@ -1,4 +1,4 @@
-package libs.jdbc
+package libs.database
 
 import java.sql.SQLException
 import javax.sql.DataSource
@@ -10,17 +10,17 @@ import org.flywaydb.core.api.configuration.FluentConfiguration
 import org.flywaydb.core.api.output.MigrateResult
 import org.slf4j.LoggerFactory
 
-private val logger = LoggerFactory.getLogger(Jdbc::class.java)
+private val logger = LoggerFactory.getLogger(Database::class.java)
 
-class JdbcConfig(
+class DatabaseConfig(
     val jdbcUrl: String,
     val username: String,
     val password: String,
 )
 
-object Jdbc {
+object Database {
     fun initialize(
-        config: JdbcConfig,
+        config: DatabaseConfig,
         hikariConfig: HikariConfig.() -> Unit = {},
     ): HikariDataSource =
         HikariConfig()

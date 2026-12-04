@@ -1,27 +1,27 @@
-# JDBC-libben og migreringer
+# Database-libben
 
-`libs/jdbc` samler oppsett av tilkoblingspool med HikariCP, databasesjekk og
-migreringer med Flyway. Appen oppretter poolen, kjører migreringene ved oppstart og
-lukker poolen når appen stopper. Kotliquery, spørringer og transaksjoner ligger
-utenfor libben.
+`libs/database` samler tilkoblingspool med HikariCP, databasesjekk, migreringer med
+Flyway og transaksjoner med Jdbi. Appen oppretter poolen og én delt
+`TransactionProvider`, kjører migreringene ved oppstart og lukker poolen når appen
+stopper. Spørringer og repositories ligger i modulene som bruker databasen.
 
 ## Ta libben i bruk
 
 Legg til avhengigheten i appens `build.gradle.kts`:
 
 ```kotlin
-implementation(project(":libs:jdbc"))
+implementation(project(":libs:database"))
 ```
 
-Libben gir tilgang til HikariCP og Flyway. PostgreSQL-driveren og Flyways
-PostgreSQL-støtte følger med ved kjøring. Appen legger selv til Kotliquery og
-eventuell metrikk.
+Libben gir tilgang til HikariCP, Flyway og Jdbis kjerne-API. PostgreSQL-driveren og
+Flyways PostgreSQL-støtte følger med ved kjøring. Appen legger selv til eventuell
+metrikk eller andre spørringsbiblioteker.
 
 Hovedappen og Trekk oppretter poolen i `Application.initializeDatabase()`:
 
 ```kotlin
-val dataSource = Jdbc.initialize(
-    config = postgresProperties.toJdbcConfig(),
+val dataSource = Database.initialize(
+    config = postgresProperties.toDatabaseConfig(),
 ) {
     poolName = postgresProperties.name
     metricsTrackerFactory = MicrometerMetricsTrackerFactory(Metrics.prometheusMeterRegistry)
@@ -32,13 +32,80 @@ monitor.subscribe(ApplicationStopped) {
 }
 ```
 
-`toJdbcConfig()` ligger i appens `PostgresProperties`, ikke i libben. Metoden bruker
+`toDatabaseConfig()` ligger i appens `PostgresProperties`, ikke i libben. Metoden bruker
 eksplisitt JDBC-URL hvis den finnes, ellers bygger den URL fra host, port og
 databasenavn. Brukernavn og passord kommer fra appens konfigurasjon.
 
 Send samme `DataSource` videre til tjenestene som trenger den. Ikke opprett en
 egen pool per modul. Databasesjekken `dataSource.isHealthy()` låner en forbindelse,
 validerer den og leverer den tilbake til poolen.
+
+## Delt transaksjon på tvers av komponenter
+
+Hovedappen oppretter én `TransactionProvider` fra den delte datakilden og sender
+samme instans til komponentenes konstruktører. Nye komponenter som trenger
+transaksjoner skal få denne instansen, ikke opprette sin egen. Det er ingen global
+oppslagstjeneste.
+
+```kotlin
+val transactionProvider = TransactionProvider(dataSource)
+val oppdragsmottak = Oppdragsmottak(
+    meterRegistry = Metrics.prometheusMeterRegistry,
+    config = PropertiesConfig.configFor("oppdragsmottak"),
+    dataSource = dataSource,
+    transactionProvider = transactionProvider,
+)
+val skattekort = Skattekort(
+    dataSource = dataSource,
+    transactionProvider = transactionProvider,
+    config = PropertiesConfig.configFor("skattekort"),
+    azureTokenProvider = azureTokenProvider,
+)
+```
+
+`TransactionProvider.transaction` tar en synkron blokk med Jdbis `Handle` som
+mottaker. Nestede kall på samme tråd bruker samme handle og transaksjon. For at
+flere komponentkall skal være atomiske, må de ligge i én ytre transaksjon:
+
+```kotlin
+transactionProvider.transaction {
+    førsteKomponent.lagre()
+    andreKomponent.lagre()
+}
+```
+
+Komponentene i eksemplet får samme provider og bruker `transaction` internt.
+Bare det ytterste kallet committer. Et unntak som forlater den ytre blokken,
+ruller tilbake begge komponentenes endringer og sendes videre til kalleren.
+Separate kall uten en ytre transaksjon deler ikke transaksjon.
+
+Blokken må ikke suspendere, starte parallelt arbeid eller returnere handle,
+uferdige spørringer eller strømmer som trenger en åpen forbindelse. I Ktor leses
+forespørselen før transaksjonen, og svaret sendes etterpå:
+
+```kotlin
+val request = call.receive<Request>()
+val result = withContext(Dispatchers.IO) {
+    transactionProvider.transaction {
+        repository.lagre(this, request)
+    }
+}
+call.respond(result)
+```
+
+Jdbi-instansen og oppsettet av `KotlinPlugin` er private i provideren. Ingen
+komponent skal opprette egen Jdbi eller dele én global handle. Ulike tråder får
+hver sin handle, selv om de bruker samme provider.
+
+## Offentlig API
+
+Libben eksponerer `DatabaseConfig`, `Database.initialize`, `DataSource.isHealthy`,
+`DataSource.migrate` og `TransactionProvider.transaction`. HikariCP og Flyway er
+API-avhengigheter fordi konfigurasjon, returverdier, metrikk og poolens livssyklus
+brukes av appene. Jdbis kjerne er en API-avhengighet fordi transaksjonsblokken
+eksponerer `Handle`; Kotlin-pluginen er en intern implementasjonsavhengighet.
+Moduler som eksponerer `TransactionProvider` i offentlige konstruktører, bruker
+`api(project(":libs:database"))`.
 
 ## Standardverdier
 
@@ -56,7 +123,7 @@ validerer den og leverer den tilbake til poolen.
 | Manglende migreringsmappe | Gir feil |
 | Ugyldige migreringsfilnavn | Gir feil |
 
-Poolinnstillinger kan overstyres i blokken til `Jdbc.initialize`. Migreringsvalg
+Poolinnstillinger kan overstyres i blokken til `Database.initialize`. Migreringsvalg
 kan overstyres i blokken til `migrate`. Libben bruker ellers Flyways
 standardverdier, blant annet at eldre versjoner ikke kjøres etter nyere versjoner
 (`outOfOrder = false`).
@@ -174,7 +241,8 @@ transaksjon.
 
 ## Kode
 
-- [JDBC-libben](../libs/jdbc/src/main/kotlin/no/nav/utbetaling/beregning/jdbc/Jdbc.kt)
+- [Databaseoppsett](../libs/database/src/main/kotlin/libs/database/Database.kt)
+- [Transaksjoner](../libs/database/src/main/kotlin/libs/database/TransactionProvider.kt)
 - [Oppstart i hovedappen](../apps/beregningsplattform/src/main/kotlin/no/nav/utbetaling/beregning/beregningsplattform/Application.kt)
 - [Oppstart i Trekk](../apps/trekk/src/main/kotlin/no/nav/utbetaling/beregning/trekk/Application.kt)
 - [Skattekort-migreringen](../apps/beregningsplattform/skattekort/src/main/resources/db/migration/skattekort/V1__init.sql)

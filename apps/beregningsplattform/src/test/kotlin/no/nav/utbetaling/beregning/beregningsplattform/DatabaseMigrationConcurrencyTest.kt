@@ -15,9 +15,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import libs.jdbc.Jdbc
-import libs.jdbc.JdbcConfig
-import libs.jdbc.migrate
+import libs.database.Database
+import libs.database.DatabaseConfig
+import libs.database.migrate
 import org.flywaydb.core.api.callback.Callback
 import org.flywaydb.core.api.callback.Context
 import org.flywaydb.core.api.callback.Event
@@ -42,16 +42,16 @@ class DatabaseMigrationConcurrencyTest :
 
         test("to migreringsinstanser oppgraderer samme skjema uten å kjøre V2 dobbelt") {
             val jdbcConfig =
-                JdbcConfig(
+                DatabaseConfig(
                     jdbcUrl = PostgresListener.container.jdbcUrl,
                     username = PostgresListener.container.username,
                     password = PostgresListener.container.password,
                 )
-            Jdbc
+            Database
                 .initialize(jdbcConfig) {
                     addDataSourceProperty("socketTimeout", 10)
                 }.use { firstDataSource ->
-                    Jdbc
+                    Database
                         .initialize(jdbcConfig) {
                             addDataSourceProperty("socketTimeout", 10)
                         }.use { secondDataSource ->

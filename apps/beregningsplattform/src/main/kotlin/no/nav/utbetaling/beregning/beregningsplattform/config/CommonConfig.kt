@@ -28,7 +28,7 @@ import io.micrometer.core.instrument.binder.system.UptimeMetrics
 import libs.auth.AzureConfig
 import libs.auth.TokenProvider
 import libs.auth.jwt
-import libs.jdbc.isHealthy
+import libs.database.isHealthy
 import libs.kotlinx.KotlinxJson
 import libs.log.authLog
 

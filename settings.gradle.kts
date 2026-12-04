@@ -16,7 +16,7 @@ include(
 include(
     "libs:auth",
     "libs:http",
-    "libs:jdbc",
+    "libs:database",
     "libs:kotlinx",
     "libs:log",
     "libs:mq",

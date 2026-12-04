@@ -1,7 +1,5 @@
 package no.nav.utbetaling.beregning.skattekort.intern
 
-import javax.sql.DataSource
-
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.mockk.Runs
@@ -10,6 +8,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
+import libs.database.TransactionProvider
 import libs.kotlinx.KotlinxJson
 
 import no.nav.utbetaling.beregning.skattekort.TestUtil.readFromResource
@@ -17,18 +16,18 @@ import no.nav.utbetaling.beregning.skattekort.TestUtil.readFromResource
 // TODO: Aktiver importene sammen med databaseoppsettet når lagring er på plass.
 // import com.zaxxer.hikari.HikariDataSource
 // import io.kotest.matchers.shouldBe
-// import libs.jdbc.Jdbc
-// import libs.jdbc.JdbcConfig
-// import libs.jdbc.migrate
+// import libs.database.Database
+// import libs.database.DatabaseConfig
+// import libs.database.migrate
 // import org.testcontainers.containers.PostgreSQLContainer
 
 internal class SkattekortServiceTest :
     FunSpec({
-        val dataSource = mockk<DataSource>()
+        val transactionProvider = mockk<TransactionProvider>()
         val skattekortKlient = mockk<SkattekortKlient>()
-        val skattekortService = SkattekortService(dataSource, skattekortKlient)
+        val skattekortService = SkattekortService(transactionProvider, skattekortKlient)
 
-        // TODO: Når servicen lagrer, erstatt dataSource og service over med dette oppsettet.
+        // TODO: Når servicen lagrer, erstatt transactionProvider og service over med dette oppsettet.
         // val postgres = PostgreSQLContainer<Nothing>("postgres:17-alpine")
         // var dataSource: HikariDataSource? = null
         // lateinit var transactionProvider: TransactionProvider
@@ -37,15 +36,15 @@ internal class SkattekortServiceTest :
         // beforeSpec {
         //     postgres.start()
         //     val database =
-        //         Jdbc.initialize(
-        //             JdbcConfig(postgres.jdbcUrl, postgres.username, postgres.password),
+        //         Database.initialize(
+        //             DatabaseConfig(postgres.jdbcUrl, postgres.username, postgres.password),
         //         )
         //     dataSource = database
         //     database.migrate(schema = "skattekort") {
         //         locations("classpath:db/migration/skattekort")
         //     }
         //     transactionProvider = TransactionProvider(database)
-        //     skattekortService = SkattekortService(database, skattekortKlient)
+        //     skattekortService = SkattekortService(transactionProvider, skattekortKlient)
         // }
         //
         // afterSpec {

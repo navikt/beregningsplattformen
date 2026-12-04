@@ -13,9 +13,9 @@ import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
-import libs.jdbc.Jdbc
-import libs.jdbc.isHealthy
-import libs.jdbc.migrate
+import libs.database.Database
+import libs.database.isHealthy
+import libs.database.migrate
 import libs.log.Log
 import libs.mq.DefaultMQ
 import libs.mq.MQConfig
@@ -87,8 +87,8 @@ private fun Application.trekk() {
 
 internal fun Application.initializeDatabase(postgresProperties: PropertiesConfig.PostgresProperties): HikariDataSource {
     val dataSource =
-        Jdbc.initialize(
-            config = postgresProperties.toJdbcConfig(),
+        Database.initialize(
+            config = postgresProperties.toDatabaseConfig(),
         ) {
             poolName = postgresProperties.name
             metricsTrackerFactory = MicrometerMetricsTrackerFactory(prometheusMeterRegistry)

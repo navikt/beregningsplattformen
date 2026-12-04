@@ -4,7 +4,8 @@ import java.time.Instant
 import javax.sql.DataSource
 
 import io.micrometer.core.instrument.MeterRegistry
-import libs.jdbc.migrate
+import libs.database.TransactionProvider
+import libs.database.migrate
 import libs.log.Log
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
@@ -16,7 +17,6 @@ import no.nav.utbetaling.beregning.oppdragsmottak.intern.LoggeLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragXmlConsumer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragsmottakRepository
-import no.nav.utbetaling.beregning.oppdragsmottak.intern.TransactionProvider
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.configFor
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.somIntern
 
@@ -25,6 +25,7 @@ class Oppdragsmottak(
     config: Map<String, String> = System.getenv(),
     oppdragslyttere: List<Oppdragslytter> = emptyList(),
     dataSource: DataSource,
+    private val transactionProvider: TransactionProvider,
 ) {
     private val brukDatabase = config.configFor("OPPDRAGSMOTTAK_DB_ENABLED").toBoolean()
 
@@ -37,8 +38,6 @@ class Oppdragsmottak(
             Log.info("Migreringer for oppdragsmottak er fullført")
         }
     }
-
-    private val transactionProvider = TransactionProvider(dataSource)
 
     private val interneOppdragslyttere =
         listOfNotNull(

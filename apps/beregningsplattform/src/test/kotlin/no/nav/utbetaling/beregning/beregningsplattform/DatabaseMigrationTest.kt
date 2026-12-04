@@ -8,7 +8,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
-import libs.jdbc.migrate
+import libs.database.migrate
 import org.flywaydb.core.api.FlywayException
 
 import no.nav.utbetaling.beregning.beregningsplattform.listener.PostgresListener

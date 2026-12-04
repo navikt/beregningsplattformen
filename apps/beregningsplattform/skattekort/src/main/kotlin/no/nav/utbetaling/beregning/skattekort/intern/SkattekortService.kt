@@ -1,11 +1,10 @@
 package no.nav.utbetaling.beregning.skattekort.intern
 
-import javax.sql.DataSource
-
+import libs.database.TransactionProvider
 import libs.log.secureLog
 
 internal class SkattekortService(
-    private val dataSource: DataSource,
+    private val transactionProvider: TransactionProvider,
     private val skattekortKlient: SkattekortKlient,
 ) {
     suspend fun bestillSkattekort(request: SkattekortBestillingRequest) {

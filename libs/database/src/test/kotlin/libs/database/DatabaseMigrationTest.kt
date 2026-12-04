@@ -1,21 +1,35 @@
-package libs.jdbc
+package libs.database
 
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Comparator
-import java.util.UUID
 import javax.sql.DataSource
 
-import com.zaxxer.hikari.HikariDataSource
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.flywaydb.core.api.CoreErrorCode
 import org.flywaydb.core.api.FlywayException
 import org.flywaydb.core.api.exception.FlywayValidateException
+import org.testcontainers.containers.PostgreSQLContainer
 
-class JdbcMigrationTest :
+class DatabaseMigrationTest :
     FunSpec({
+        val postgres = PostgreSQLContainer<Nothing>("postgres:17-alpine")
+
+        beforeSpec {
+            postgres.start()
+        }
+        afterSpec {
+            postgres.stop()
+        }
+
+        fun migrationDataSource() =
+            Database.initialize(postgres.newDatabaseConfig()) {
+                maximumPoolSize = 3
+                minimumIdle = 1
+            }
+
         test("bruker public og standardmappen når schema ikke oppgis") {
             migrationDataSource().use { dataSource ->
                 val firstResult = dataSource.migrate()
@@ -318,19 +332,6 @@ private fun migrationVersions(
                     }
                 }
         }
-    }
-
-private fun migrationDataSource(): HikariDataSource =
-    Jdbc.initialize(
-        config =
-            JdbcConfig(
-                jdbcUrl = "jdbc:h2:mem:${UUID.randomUUID()};DB_CLOSE_DELAY=-1",
-                username = "sa",
-                password = "",
-            ),
-    ) {
-        maximumPoolSize = 3
-        minimumIdle = 1
     }
 
 private fun withMigrations(

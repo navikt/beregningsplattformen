@@ -1,20 +1,24 @@
-package libs.jdbc
+package libs.database
 
 import java.sql.DriverManager
-import java.util.UUID
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import org.testcontainers.containers.PostgreSQLContainer
 
-class JdbcTest :
+class DatabaseTest :
     FunSpec({
-        test("initialisering bruker tilkoblingsinnstillingene fra JdbcConfig") {
-            val config =
-                JdbcConfig(
-                    jdbcUrl = "jdbc:h2:mem:${UUID.randomUUID()}",
-                    username = "test_user",
-                    password = "test_password",
-                )
+        val postgres = PostgreSQLContainer<Nothing>("postgres:17-alpine")
+
+        beforeSpec {
+            postgres.start()
+        }
+        afterSpec {
+            postgres.stop()
+        }
+
+        test("initialisering bruker tilkoblingsinnstillingene fra DatabaseConfig") {
+            val config = postgres.newDatabaseConfig()
 
             DriverManager.getConnection(config.jdbcUrl, config.username, config.password).use { connection ->
                 connection.createStatement().use { statement ->
@@ -22,8 +26,9 @@ class JdbcTest :
                     statement.executeUpdate("INSERT INTO configuration_marker VALUES (1)")
                 }
 
-                Jdbc.initialize(config).use { dataSource ->
+                Database.initialize(config).use { dataSource ->
                     dataSource.connection.use { pooledConnection ->
+                        pooledConnection.metaData.databaseProductName shouldBe "PostgreSQL"
                         pooledConnection.createStatement().use { statement ->
                             statement.executeQuery("SELECT id FROM configuration_marker").use { result ->
                                 result.next() shouldBe true
@@ -36,14 +41,9 @@ class JdbcTest :
         }
 
         test("frisk pool er sunn og returnerer forbindelsen etter lån") {
-            Jdbc
+            Database
                 .initialize(
-                    config =
-                        JdbcConfig(
-                            jdbcUrl = "jdbc:h2:mem:${UUID.randomUUID()}",
-                            username = "sa",
-                            password = "",
-                        ),
+                    config = postgres.newDatabaseConfig(),
                 ) {
                     maximumPoolSize = 1
                     minimumIdle = 1
@@ -59,14 +59,9 @@ class JdbcTest :
         }
 
         test("lukket pool er ikke sunn") {
-            Jdbc
+            Database
                 .initialize(
-                    config =
-                        JdbcConfig(
-                            jdbcUrl = "jdbc:h2:mem:${UUID.randomUUID()}",
-                            username = "sa",
-                            password = "",
-                        ),
+                    config = postgres.newDatabaseConfig(),
                 ).use { dataSource ->
                     dataSource.close()
 

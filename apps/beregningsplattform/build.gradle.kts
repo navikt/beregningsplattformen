@@ -17,7 +17,7 @@ dependencies {
     implementation(project(":libs:oppdrag"))
     implementation(project(":libs:log"))
     implementation(project(":libs:http"))
-    implementation(project(":libs:jdbc"))
+    implementation(project(":libs:database"))
     implementation(project(":libs:kotlinx"))
     implementation(libs.ktor.server.content.negotiation)
 
