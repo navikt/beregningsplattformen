@@ -10,7 +10,6 @@ import libs.oppdrag.Oppdragstidslinje
 import org.jdbi.v3.core.Handle
 
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.DatabaseLytter
-import no.nav.utbetaling.beregning.oppdragsmottak.intern.LoggeLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragXmlConsumer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragsmottakRepository
@@ -34,7 +33,6 @@ class Oppdragsmottak(
     private val interneOppdragslyttere =
         listOfNotNull(
             MetricsLytter(meterRegistry),
-            LoggeLytter,
             transaction?.let(::DatabaseLytter),
         ) + oppdragslyttere.map(Oppdragslytter::somIntern)
 
