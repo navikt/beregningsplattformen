@@ -1,19 +1,22 @@
 package no.nav.utbetaling.beregning.beregningsplattform
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import com.zaxxer.hikari.HikariDataSource
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ServerReady
-import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import libs.jdbc.isHealthy
 import org.testcontainers.DockerClientFactory
 
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
 import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.applicationLifecycleConfig
-import no.nav.utbetaling.beregning.beregningsplattform.config.internalNaisRoutes
+import no.nav.utbetaling.beregning.beregningsplattform.config.installNaisRoutes
 import no.nav.utbetaling.beregning.beregningsplattform.listener.PostgresListener
 
 class DatabaseReadinessTest :
@@ -35,9 +38,9 @@ class DatabaseReadinessTest :
                 application {
                     dataSource = initializeDatabase(postgresProperties)
                     applicationLifecycleConfig(applicationState)
-                    routing {
-                        internalNaisRoutes(applicationState, dataSource)
-                    }
+                    installNaisRoutes(applicationState, readynessCheck = {
+                        withContext(Dispatchers.IO) { dataSource.isHealthy() }
+                    })
                 }
                 startApplication()
 

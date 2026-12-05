@@ -14,22 +14,19 @@ import no.nav.utbetaling.beregning.oppdragsmottak.intern.LoggeLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragXmlConsumer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragsmottakRepository
-import no.nav.utbetaling.beregning.oppdragsmottak.intern.configFor
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.somIntern
 
 class Oppdragsmottak(
     meterRegistry: MeterRegistry,
     config: Map<String, String> = System.getenv(),
     oppdragslyttere: List<Oppdragslytter> = emptyList(),
-    private val transaction: (Handle.() -> Unit) -> Unit,
-    migrate: (schema: String, location: String) -> Unit,
+    private val transaction: ((Handle.() -> Unit) -> Unit)?,
+    migrate: ((schema: String, location: String) -> Unit)?,
 ) {
-    private val brukDatabase = config.configFor("OPPDRAGSMOTTAK_DB_ENABLED").toBoolean()
-
     init {
-        if (brukDatabase) {
+        migrate?.let {
             Log.info("Kjører migreringer for oppdragsmottak")
-            migrate("oppdragsmottak", "classpath:db/migration/oppdragmottak")
+            it("oppdragsmottak", "classpath:db/migration/oppdragmottak")
             Log.info("Migreringer for oppdragsmottak er fullført")
         }
     }
@@ -38,7 +35,7 @@ class Oppdragsmottak(
         listOfNotNull(
             MetricsLytter(meterRegistry),
             LoggeLytter,
-            DatabaseLytter(transaction).takeIf { brukDatabase },
+            transaction?.let(::DatabaseLytter),
         ) + oppdragslyttere.map(Oppdragslytter::somIntern)
 
     private val oppdragXmlConsumer =
@@ -51,6 +48,7 @@ class Oppdragsmottak(
         oppdragId: Set<OppdragId>,
         beregningstidspunkt: Instant,
     ): Oppdragstidslinje {
+        val transaction = transaction ?: return Oppdragstidslinje()
         val payloads = mutableListOf<String>()
         transaction {
             payloads.addAll(OppdragsmottakRepository.finnOppdrag(this, oppdragId, beregningstidspunkt))
