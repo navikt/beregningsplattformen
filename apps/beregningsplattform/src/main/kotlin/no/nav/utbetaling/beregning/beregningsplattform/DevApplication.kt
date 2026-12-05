@@ -20,6 +20,7 @@ import libs.auth.TokenProvider
 import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
 import libs.jdbc.isHealthy
+import libs.jdbc.migrate
 import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.authLog
@@ -42,6 +43,17 @@ import no.nav.utbetaling.beregning.skattekort.skattekortApi
 internal fun Application.devApplication(applicationState: ApplicationState) {
     // Database
     val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
+
+    fun migrate(
+        schema: String,
+        location: String,
+    ) {
+        dataSource.migrate(schema = schema) {
+            locations(location)
+        }
+    }
+    val transactionProvider = TransactionProvider(dataSource)
+
     installNaisRoutes(applicationState, readynessCheck = {
         withContext(Dispatchers.IO) { dataSource.isHealthy() }
     })
@@ -61,16 +73,18 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     // Modules
     val skattekort =
         Skattekort(
-            dataSource = dataSource,
+            transaction = transactionProvider::transaction,
             config = PropertiesConfig.configFor("skattekort"),
             azureTokenProvider = azureTokenProvider,
+            migrate = ::migrate,
         )
 
     val oppdragsmottak =
         Oppdragsmottak(
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
-            dataSource = dataSource,
+            transaction = transactionProvider::transaction,
+            migrate = ::migrate,
         )
 
     val beregningsmottak =

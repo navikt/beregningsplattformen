@@ -19,7 +19,8 @@ internal fun Application.prodApplication(applicationState: ApplicationState) {
         Oppdragsmottak(
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
-            dataSource = null,
+            transaction = null,
+            migrate = null,
         )
 
     monitor.subscribe(ApplicationStarted) {

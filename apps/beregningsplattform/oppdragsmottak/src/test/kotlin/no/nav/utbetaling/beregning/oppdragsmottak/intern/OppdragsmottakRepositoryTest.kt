@@ -7,13 +7,11 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import libs.jdbc.Jdbc
-import libs.jdbc.JdbcConfig
-import libs.jdbc.migrate
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
+import org.flywaydb.core.Flyway
 import org.jdbi.v3.core.Jdbi
 import org.testcontainers.containers.PostgreSQLContainer
 
@@ -26,13 +24,19 @@ class OppdragsmottakRepositoryTest :
         beforeSpec {
             postgres.start()
             val database =
-                Jdbc.initialize(
-                    JdbcConfig(postgres.jdbcUrl, postgres.username, postgres.password),
-                )
+                HikariDataSource().apply {
+                    jdbcUrl = postgres.jdbcUrl
+                    username = postgres.username
+                    password = postgres.password
+                }
             dataSource = database
-            database.migrate(schema = "oppdragsmottak") {
-                locations("classpath:db/migration/oppdragmottak")
-            }
+            Flyway
+                .configure()
+                .dataSource(database)
+                .schemas("oppdragsmottak")
+                .locations("classpath:db/migration/oppdragmottak")
+                .load()
+                .migrate()
             jdbi = Jdbi.create(database)
         }
 

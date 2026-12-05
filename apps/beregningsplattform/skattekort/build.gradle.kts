@@ -9,13 +9,12 @@ group = "no.nav.utbetaling.beregning"
 
 dependencies {
     api(libs.ktor.server.core)
-    implementation(libs.jdbi.core)
+    api(libs.jdbi.core)
 
     // Libs
     implementation(project(":libs:domene"))
     implementation(project(":libs:auth"))
     implementation(project(":libs:http"))
-    implementation(project(":libs:jdbc"))
     implementation(project(":libs:kotlinx"))
     implementation(project(":libs:log"))
 
