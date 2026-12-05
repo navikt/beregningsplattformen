@@ -13,4 +13,5 @@ dependencies {
     runtimeOnly(libs.flyway.postgresql)
 
     testImplementation(libs.h2)
+    testImplementation(libs.testcontainers.postgresql)
 }
