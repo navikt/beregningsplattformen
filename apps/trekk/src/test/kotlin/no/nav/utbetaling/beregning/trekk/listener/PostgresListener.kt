@@ -22,7 +22,7 @@ import no.nav.utbetaling.beregning.trekk.config.PropertiesConfig
 object PostgresListener : BeforeSpecListener, AfterEachListener {
     private val testConfig = PropertiesConfig.config
     val container: PostgreSQLContainer<Nothing> =
-        PostgreSQLContainer<Nothing>("postgres:latest").apply {
+        PostgreSQLContainer<Nothing>("postgres:18-alpine").apply {
             withReuse(false)
             withUsername(testConfig.property("postgres.username").getString())
             withPassword(testConfig.property("postgres.password").getString())

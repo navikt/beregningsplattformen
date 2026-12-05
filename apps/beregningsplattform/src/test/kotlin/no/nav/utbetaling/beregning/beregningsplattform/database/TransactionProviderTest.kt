@@ -1,4 +1,4 @@
-package no.nav.utbetaling.beregning.beregningsplattform
+package no.nav.utbetaling.beregning.beregningsplattform.database
 
 import javax.sql.DataSource
 
@@ -11,9 +11,11 @@ import libs.jdbc.JdbcConfig
 import org.jdbi.v3.core.Handle
 import org.testcontainers.containers.PostgreSQLContainer
 
+import no.nav.utbetaling.beregning.beregningsplattform.TransactionProvider
+
 class TransactionProviderTest :
     FunSpec({
-        val postgres = PostgreSQLContainer<Nothing>("postgres:17-alpine")
+        val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
         lateinit var dataSource: HikariDataSource
         lateinit var moduleTransaction: (Handle.() -> Unit) -> Unit
         lateinit var provider: TransactionProvider

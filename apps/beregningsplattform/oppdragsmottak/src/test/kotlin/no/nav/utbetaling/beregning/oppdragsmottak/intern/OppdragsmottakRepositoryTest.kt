@@ -17,7 +17,7 @@ import org.testcontainers.containers.PostgreSQLContainer
 
 class OppdragsmottakRepositoryTest :
     FunSpec({
-        val postgres = PostgreSQLContainer<Nothing>("postgres:17-alpine")
+        val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
         var dataSource: HikariDataSource? = null
         lateinit var jdbi: Jdbi
 
