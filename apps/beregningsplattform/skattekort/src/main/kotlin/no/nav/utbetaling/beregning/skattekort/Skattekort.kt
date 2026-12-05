@@ -1,11 +1,11 @@
 package no.nav.utbetaling.beregning.skattekort
 
 import io.ktor.client.plugins.logging.LogLevel
-import libs.auth.AzureTokenProvider
 import libs.http.HttpClientFactory
 import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.httpLog
+import libs.tokenclient.AzureTokenClient
 import org.jdbi.v3.core.Handle
 
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortKlient
@@ -15,7 +15,7 @@ import no.nav.utbetaling.beregning.skattekort.intern.configFor
 class Skattekort(
     transaction: (Handle.() -> Unit) -> Unit,
     config: Map<String, String> = System.getenv(),
-    azureTokenProvider: AzureTokenProvider,
+    azureTokenClient: AzureTokenClient,
     migrate: (schema: String, location: String) -> Unit,
 ) : AutoCloseable {
     private val skattekortUrl = config.configFor("SKATTEKORT_API_URL")
@@ -36,7 +36,7 @@ class Skattekort(
                 SkattekortKlient(
                     skattekortUrl = skattekortUrl,
                     skattekortScope = skattekortScope,
-                    azureTokenProvider = azureTokenProvider,
+                    azureTokenClient = azureTokenClient,
                     httpKlient = httpKlient,
                 ),
         )

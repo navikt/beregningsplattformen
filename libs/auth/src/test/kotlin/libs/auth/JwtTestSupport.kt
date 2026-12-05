@@ -20,7 +20,6 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
-import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import org.slf4j.LoggerFactory
 
@@ -31,8 +30,8 @@ internal val kotlinxJsonConfig =
     }
 
 fun Application.module(
-    config: TokenConfig,
-    providerName: String = TokenProvider.AZURE,
+    config: TokenValidationConfig,
+    providerName: String = AuthenticationProviderNames.AZURE,
     customValidation: (JWTCredential) -> Boolean = { true },
 ) {
     install(ContentNegotiation) {
@@ -56,11 +55,11 @@ fun Application.module(
     }
 }
 
-class AzureFake(
+class JwtTestServer(
     jwks: String = TEST_JWKS,
 ) : AutoCloseable {
     companion object {
-        fun azure(
+        fun jwksEndpoint(
             app: Application,
             jwks: String = TEST_JWKS,
         ) {
@@ -71,28 +70,23 @@ class AzureFake(
                 get("/jwks") {
                     call.respondText(jwks)
                 }
-                post("/token") {
-                    call.respond(AzureToken(3600, "token"))
-                }
             }
         }
     }
 
-    private val server = embeddedServer(Netty, host = "127.0.0.1", port = 0) { azure(this, jwks) }.apply { start() }
+    private val server = embeddedServer(Netty, host = "127.0.0.1", port = 0) { jwksEndpoint(this, jwks) }.apply { start() }
 
     val config by lazy {
-        AzureConfig(
-            tokenEndpoint = URI("http://127.0.0.1:${server.engine.port}/token").toURL(),
-            jwks = URI("http://127.0.0.1:${server.engine.port}/jwks").toURL(),
+        TokenValidationConfig(
+            jwksUrl = URI("http://127.0.0.1:${server.engine.port}/jwks").toURL(),
             issuer = "test",
-            clientId = "test-client",
-            clientSecret = "unused-test-secret",
+            audience = "test-client",
         )
     }
 
-    private val jwksGenerator = JwkGenerator(config.issuer, config.clientId)
+    private val jwtGenerator = TestJwtGenerator(config.issuer, config.audience)
 
-    fun generateToken() = jwksGenerator.generate()
+    fun generateToken() = jwtGenerator.generate()
 
     override fun close() = server.stop(0, 0)
 }

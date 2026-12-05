@@ -1,4 +1,4 @@
-package libs.cache
+package libs.tokenclient.cache
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,11 +18,11 @@ interface Cache<T> {
 
     suspend fun get(key: CacheKey): T?
 
-    suspend fun rm(key: CacheKey)
+    suspend fun remove(key: CacheKey)
 }
 
 /** Kontrakten [TokenCache] bruker for å avgjøre om et lagret token har utløpt. */
-interface Token {
+interface ExpiringToken {
     fun isExpired(): Boolean
 }
 
@@ -32,7 +32,7 @@ interface Token {
  * [Mutex] beskytter tilgangen til lagrede tokens. Cachen deles bare av kallere som bruker
  * samme cacheinstans, og lagrer ingenting utenfor prosessen.
  */
-class TokenCache<T : Token> : Cache<T> {
+class TokenCache<T : ExpiringToken> : Cache<T> {
     private val tokens: HashMap<CacheKey, T> = hashMapOf()
     private val mutex = Mutex()
 
@@ -51,7 +51,7 @@ class TokenCache<T : Token> : Cache<T> {
                 tokens[key]
             }?.let {
                 if (it.isExpired()) {
-                    rm(key)
+                    remove(key)
                 }
             }
 
@@ -60,7 +60,7 @@ class TokenCache<T : Token> : Cache<T> {
         }
     }
 
-    override suspend fun rm(key: CacheKey) {
+    override suspend fun remove(key: CacheKey) {
         mutex.withLock {
             tokens.remove(key)
         }

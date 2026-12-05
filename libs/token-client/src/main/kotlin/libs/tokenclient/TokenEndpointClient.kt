@@ -1,4 +1,4 @@
-package libs.auth
+package libs.tokenclient
 
 import java.net.URL
 
@@ -15,23 +15,18 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.contentType
-import libs.cache.Cache
-import libs.cache.CacheKey
-import libs.cache.TokenCache
+import libs.tokenclient.cache.Cache
+import libs.tokenclient.cache.CacheKey
+import libs.tokenclient.cache.TokenCache
 import org.slf4j.Logger
-
-/** Samler leverandørnavn som brukes i tokenklienten og Ktors autentiseringsoppsett. */
-object TokenProvider {
-    const val AZURE = "AzureAD"
-}
 
 /**
  * Sender tokenforespørsler som skjemadata over HTTP og gjenbruker tokens fra en [Cache].
  *
- * [AzureTokenProvider] bestemmer skjemaet og cachenøkkelen. Klienten returnerer [TokenResponse]
+ * [AzureTokenClient] bestemmer skjemaet og cachenøkkelen. Klienten returnerer [TokenResult]
  * og cacher bare vellykkede [AzureToken]-responser. Den verifiserer ikke JWT-signaturer.
  */
-class TokenClient(
+internal class TokenEndpointClient(
     private val http: HttpClient,
     private val name: String,
     private val logger: Logger,
@@ -41,7 +36,7 @@ class TokenClient(
         tokenUrl: URL,
         key: CacheKey,
         body: Parameters,
-    ): TokenResponse =
+    ): TokenResult =
         when (val token = cache.get(key)) {
             null -> update(tokenUrl, key, body)
             else -> token
@@ -51,7 +46,7 @@ class TokenClient(
         tokenUrl: URL,
         key: CacheKey,
         body: Parameters,
-    ): TokenResponse =
+    ): TokenResult =
         try {
             val res =
                 http.post(tokenUrl) {
@@ -67,17 +62,17 @@ class TokenClient(
             throw cause
         } catch (cause: Exception) {
             logger.warn("Failed to get token from provider: $name (${cause::class.simpleName})")
-            ProviderUnavailable()
+            TokenProviderUnavailable()
         }
 
-    private suspend fun HttpResponse.into(): TokenResponse =
+    private suspend fun HttpResponse.into(): TokenResult =
         when (status.value) {
             in 200..299 -> body<AzureToken>()
-            HttpStatusCode.TooManyRequests.value -> ProviderUnavailable(status.value)
-            in 400..499 -> ProviderRejected(status.value)
+            HttpStatusCode.TooManyRequests.value -> TokenProviderUnavailable(status.value)
+            in 400..499 -> TokenRequestRejected(status.value)
             else -> {
                 logger.warn("Failed to get token from provider: $name, HTTP ${status.value}")
-                ProviderUnavailable(status.value)
+                TokenProviderUnavailable(status.value)
             }
         }
 }

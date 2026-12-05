@@ -11,11 +11,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.TestApplication
 
-internal class TokenValidatorTest :
+internal class JwtAuthenticationTest :
     FunSpec({
 
-        val azure = AzureFake()
-        val ktor = TestApplication { application { module(azure.config) } }.apply { runBlocking { start() } }
+        val jwtTestServer = JwtTestServer()
+        val ktor = TestApplication { application { module(jwtTestServer.config) } }.apply { runBlocking { start() } }
 
         val client =
             ktor.createClient {
@@ -41,7 +41,7 @@ internal class TokenValidatorTest :
         test("tillater kall til beskyttet rute med gyldig token") {
             val res =
                 client.get("/secure") {
-                    bearerAuth(azure.generateToken())
+                    bearerAuth(jwtTestServer.generateToken())
                 }
 
             res.status shouldBe HttpStatusCode.OK

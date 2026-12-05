@@ -1,55 +1,51 @@
-package libs.auth
+package libs.tokenclient
 
 import java.net.URL
 
 import io.ktor.client.HttpClient
 import io.ktor.http.Parameters
 import io.ktor.http.ParametersBuilder
-import libs.cache.TokenCache
-import libs.utils.sha256
+import libs.tokenclient.cache.TokenCache
 import org.slf4j.Logger
 
 /**
- * Konfigurasjon for å hente tokens fra Entra ID og validere innkommende tokens.
+ * Konfigurasjon for å hente tokens fra Entra ID.
  *
- * Arver forventet audience, issuer og JWKS-adresse fra [TokenConfig].
  * [tokenEndpoint] brukes til tokenforespørsler, og [clientSecret] autentiserer applikasjonen.
  * Konfigurasjonen inneholder en hemmelighet og må ikke logges.
  */
-data class AzureConfig(
+data class AzureTokenClientConfig(
     val tokenEndpoint: URL,
-    override val jwks: URL,
-    override val issuer: String,
-    override val clientId: String,
+    val clientId: String,
     val clientSecret: String,
-) : TokenConfig(clientId, jwks, issuer)
+)
 
 /**
- * Henter utgående tokens fra Entra ID gjennom [TokenClient].
+ * Henter utgående tokens fra Entra ID gjennom [TokenEndpointClient].
  *
  * Client credentials brukes når applikasjonen kaller som seg selv.
  * On-behalf-of (OBO) brukes når den kaller på vegne av brukeren i et innkommende token.
  * M2M-tokens caches per scope, mens OBO-tokens caches per scope og hash av brukertokenet.
  */
-class AzureTokenProvider(
-    private val config: AzureConfig,
+class AzureTokenClient(
+    private val config: AzureTokenClientConfig,
     httpClient: HttpClient,
     logger: Logger,
 ) {
     private val client =
-        TokenClient(
+        TokenEndpointClient(
             http = httpClient,
-            name = TokenProvider.AZURE,
+            name = "AzureAD",
             logger = logger,
             cache = TokenCache(),
         )
 
-    suspend fun getClientCredentialsToken(scope: String): TokenResponse = client.getAccessToken(config.tokenEndpoint, scope, tokenBody(scope, "client_credentials"))
+    suspend fun getClientCredentialsToken(scope: String): TokenResult = client.getAccessToken(config.tokenEndpoint, scope, tokenBody(scope, "client_credentials"))
 
     suspend fun getOnBehalfOfToken(
         access_token: String,
         scope: String,
-    ): TokenResponse =
+    ): TokenResult =
         client.getAccessToken(
             config.tokenEndpoint,
             "$scope:${access_token.sha256()}",

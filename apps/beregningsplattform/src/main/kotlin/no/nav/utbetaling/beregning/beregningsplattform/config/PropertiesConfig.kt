@@ -9,8 +9,9 @@ import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.HoconApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.config.withFallback
-import libs.auth.AzureConfig
+import libs.auth.TokenValidationConfig
 import libs.jdbc.JdbcConfig
+import libs.tokenclient.AzureTokenClientConfig
 
 private const val APPLICATION_CONF = "application"
 private const val AZUREAD_CONF = "azureAd"
@@ -61,13 +62,18 @@ object PropertiesConfig {
         val issuer: String,
         val jwksUri: String,
     ) {
-        internal fun toAzureConfig(): AzureConfig =
-            AzureConfig(
+        internal fun toTokenValidationConfig(): TokenValidationConfig =
+            TokenValidationConfig(
+                audience = clientId,
+                issuer = issuer,
+                jwksUrl = URI(jwksUri).toURL(),
+            )
+
+        internal fun toAzureTokenClientConfig(): AzureTokenClientConfig =
+            AzureTokenClientConfig(
                 tokenEndpoint = URI(tokenEndpoint).toURL(),
                 clientId = clientId,
                 clientSecret = clientSecret,
-                issuer = issuer,
-                jwks = URI(jwksUri).toURL(),
             )
     }
 

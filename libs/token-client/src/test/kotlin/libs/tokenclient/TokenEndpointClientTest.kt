@@ -1,10 +1,11 @@
-package libs.auth
+package libs.tokenclient
 
 import java.net.URI
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -24,7 +25,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import org.slf4j.LoggerFactory
 
-internal class TokenClientTest :
+internal class TokenEndpointClientTest :
     FunSpec({
         val tokenStatus = AtomicReference(500)
         val tokenRequests = AtomicInteger()
@@ -33,7 +34,7 @@ internal class TokenClientTest :
         val httpClient =
             HttpClient(CIO) {
                 install(ContentNegotiation) {
-                    json(kotlinxJsonConfig)
+                    json(Json { ignoreUnknownKeys = true })
                 }
             }
 
@@ -51,35 +52,33 @@ internal class TokenClientTest :
         }
 
         test("returnerer avvist eller utilgjengelig ved feil fra tokenleverandøren") {
-            val client = tokenClient(httpClient)
+            val client = tokenEndpointClient(httpClient)
 
             tokenStatus.set(400)
-            client.getAccessToken(tokenUrl, "rejected", Parameters.Empty) shouldBe ProviderRejected(400)
+            client.getAccessToken(tokenUrl, "rejected", Parameters.Empty) shouldBe TokenRequestRejected(400)
 
             tokenStatus.set(429)
-            client.getAccessToken(tokenUrl, "rate-limited", Parameters.Empty) shouldBe ProviderUnavailable(429)
+            client.getAccessToken(tokenUrl, "rate-limited", Parameters.Empty) shouldBe TokenProviderUnavailable(429)
 
             tokenStatus.set(500)
-            client.getAccessToken(tokenUrl, "unavailable", Parameters.Empty) shouldBe ProviderUnavailable(500)
+            client.getAccessToken(tokenUrl, "unavailable", Parameters.Empty) shouldBe TokenProviderUnavailable(500)
         }
 
         test("returnerer utilgjengelig når tokenleverandøren ikke kan nås") {
-            val client = tokenClient(httpClient)
+            val client = tokenEndpointClient(httpClient)
             val unavailableUrl = URI("http://localhost:1/token").toURL()
 
-            client.getAccessToken(unavailableUrl, "unavailable", Parameters.Empty) shouldBe ProviderUnavailable()
+            client.getAccessToken(unavailableUrl, "unavailable", Parameters.Empty) shouldBe TokenProviderUnavailable()
         }
 
         test("cacher OBO-tokens separat for hvert brukertoken") {
 
             tokenStatus.set(200)
             val azure =
-                AzureTokenProvider(
+                AzureTokenClient(
                     config =
-                        AzureConfig(
+                        AzureTokenClientConfig(
                             tokenEndpoint = tokenUrl,
-                            jwks = tokenUrl,
-                            issuer = "test",
                             clientId = "client",
                             clientSecret = "secret",
                         ),
@@ -97,12 +96,10 @@ internal class TokenClientTest :
         test("cacher M2M-tokens separat for hvert scope") {
             tokenStatus.set(200)
             val azure =
-                AzureTokenProvider(
+                AzureTokenClient(
                     config =
-                        AzureConfig(
+                        AzureTokenClientConfig(
                             tokenEndpoint = tokenUrl,
-                            jwks = tokenUrl,
-                            issuer = "test",
                             clientId = "client",
                             clientSecret = "secret",
                         ),
@@ -118,8 +115,8 @@ internal class TokenClientTest :
         }
     })
 
-private fun tokenClient(httpClient: HttpClient): TokenClient =
-    TokenClient(
+private fun tokenEndpointClient(httpClient: HttpClient): TokenEndpointClient =
+    TokenEndpointClient(
         http = httpClient,
         name = "test",
         logger = LoggerFactory.getLogger("auth-test"),

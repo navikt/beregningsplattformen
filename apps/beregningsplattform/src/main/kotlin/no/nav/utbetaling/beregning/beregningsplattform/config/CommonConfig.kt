@@ -20,8 +20,8 @@ import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics
 import io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics
 import io.micrometer.core.instrument.binder.system.ProcessorMetrics
 import io.micrometer.core.instrument.binder.system.UptimeMetrics
-import libs.auth.AzureConfig
-import libs.auth.TokenProvider
+import libs.auth.AuthenticationProviderNames
+import libs.auth.TokenValidationConfig
 import libs.auth.jwt
 import libs.kotlinx.KotlinxJson
 import libs.log.authLog
@@ -48,9 +48,9 @@ internal fun Application.installContentNegotiation() {
     }
 }
 
-internal fun Application.installAzureAuthentication(azureConfig: AzureConfig) {
+internal fun Application.installAzureAuthentication(tokenValidationConfig: TokenValidationConfig) {
     install(Authentication) {
-        jwt(TokenProvider.AZURE, azureConfig, authLog)
+        jwt(AuthenticationProviderNames.AZURE, tokenValidationConfig, authLog)
     }
 }
 

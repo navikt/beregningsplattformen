@@ -17,22 +17,22 @@ import io.ktor.serialization.kotlinx.json.json
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.mockk
-import libs.auth.AzureToken
-import libs.auth.AzureTokenProvider
-import libs.auth.ProviderRejected
-import libs.auth.ProviderUnavailable
 import libs.kotlinx.KotlinxJson
+import libs.tokenclient.AzureToken
+import libs.tokenclient.AzureTokenClient
+import libs.tokenclient.TokenProviderUnavailable
+import libs.tokenclient.TokenRequestRejected
 
 import no.nav.utbetaling.beregning.skattekort.TestUtil.readFromResource
 import no.nav.utbetaling.beregning.skattekort.TestUtil.skattekortMockEngine
 
 internal class SkattekortKlientTest :
     FunSpec({
-        val azureTokenProvider = mockk<AzureTokenProvider>()
+        val azureTokenClient = mockk<AzureTokenClient>()
 
         beforeEach {
-            clearMocks(azureTokenProvider)
-            coEvery { azureTokenProvider.getClientCredentialsToken(any()) } returns AzureToken(3600, "syntetisk-token")
+            clearMocks(azureTokenClient)
+            coEvery { azureTokenClient.getClientCredentialsToken(any()) } returns AzureToken(3600, "syntetisk-token")
         }
 
         test("bestilling sendes som JSON med POST til skattekorttjenesten") {
@@ -44,7 +44,7 @@ internal class SkattekortKlientTest :
                         json(KotlinxJson)
                     }
                 }.use { httpKlient ->
-                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenProvider, httpKlient)
+                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenClient, httpKlient)
 
                     skattekortKlient.bestillSkattekort(bestilling)
 
@@ -62,7 +62,7 @@ internal class SkattekortKlientTest :
 
         test("bestilling stoppes uten HTTP-kall når Entra ID avviser tokenforespørselen") {
             val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
-            coEvery { azureTokenProvider.getClientCredentialsToken(any()) } returns ProviderRejected(401)
+            coEvery { azureTokenClient.getClientCredentialsToken(any()) } returns TokenRequestRejected(401)
 
             skattekortMockEngine(body = "motta-skattekort-bestilling.json".readFromResource()).use { engine ->
                 HttpClient(engine) {
@@ -70,7 +70,7 @@ internal class SkattekortKlientTest :
                         json(KotlinxJson)
                     }
                 }.use { httpKlient ->
-                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenProvider, httpKlient)
+                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenClient, httpKlient)
 
                     val feil =
                         shouldThrow<IllegalStateException> {
@@ -85,7 +85,7 @@ internal class SkattekortKlientTest :
 
         test("bestilling stoppes uten HTTP-kall når Entra ID er utilgjengelig") {
             val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
-            coEvery { azureTokenProvider.getClientCredentialsToken(any()) } returns ProviderUnavailable()
+            coEvery { azureTokenClient.getClientCredentialsToken(any()) } returns TokenProviderUnavailable()
 
             skattekortMockEngine(body = "motta-skattekort-bestilling.json".readFromResource()).use { engine ->
                 HttpClient(engine) {
@@ -93,7 +93,7 @@ internal class SkattekortKlientTest :
                         json(KotlinxJson)
                     }
                 }.use { httpKlient ->
-                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenProvider, httpKlient)
+                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenClient, httpKlient)
 
                     val feil =
                         shouldThrow<IllegalStateException> {
@@ -118,7 +118,7 @@ internal class SkattekortKlientTest :
                         json(KotlinxJson)
                     }
                 }.use { httpKlient ->
-                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenProvider, httpKlient)
+                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenClient, httpKlient)
 
                     val feil =
                         shouldThrow<IllegalStateException> {
@@ -140,7 +140,7 @@ internal class SkattekortKlientTest :
                         json(KotlinxJson)
                     }
                 }.use { httpKlient ->
-                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenProvider, httpKlient)
+                    val skattekortKlient = SkattekortKlient("https://skattekort.test", "api://skattekort/.default", azureTokenClient, httpKlient)
 
                     val feil =
                         shouldThrow<SkattekortUtilgjengeligException> {
