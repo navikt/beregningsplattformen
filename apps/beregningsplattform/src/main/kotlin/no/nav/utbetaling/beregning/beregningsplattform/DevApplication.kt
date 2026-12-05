@@ -15,8 +15,7 @@ import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
-import libs.auth.AzureTokenProvider
-import libs.auth.TokenProvider
+import libs.auth.AuthenticationProviderNames
 import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
 import libs.jdbc.isHealthy
@@ -27,6 +26,7 @@ import libs.log.authLog
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.OppdragId
+import libs.tokenclient.AzureTokenClient
 
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningslytter
 import no.nav.utbetaling.beregning.beregningsmottak.Beregningsmottak
@@ -59,13 +59,13 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     })
 
     // Auth
-    val azureConfig = PropertiesConfig.azureAdProperties.toAzureConfig()
+    val azureConfig = PropertiesConfig.azureAdProperties.toTokenValidationConfig()
     installAzureAuthentication(azureConfig)
 
     val authHttpKlient = HttpClientFactory.new(KotlinxJson, authLog)
-    val azureTokenProvider =
-        AzureTokenProvider(
-            config = azureConfig,
+    val azureTokenClient =
+        AzureTokenClient(
+            config = PropertiesConfig.azureAdProperties.toAzureTokenClientConfig(),
             httpClient = authHttpKlient,
             logger = authLog,
         )
@@ -75,7 +75,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
         Skattekort(
             transaction = transactionProvider::transaction,
             config = PropertiesConfig.configFor("skattekort"),
-            azureTokenProvider = azureTokenProvider,
+            azureTokenClient = azureTokenClient,
             migrate = ::migrate,
         )
 
@@ -110,7 +110,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     // Rest API's
     installContentNegotiation()
     routing {
-        authenticate(TokenProvider.AZURE) {
+        authenticate(AuthenticationProviderNames.AZURE) {
             skattekortApi(skattekort)
         }
     }

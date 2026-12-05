@@ -9,25 +9,25 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import libs.auth.AzureToken
-import libs.auth.AzureTokenProvider
-import libs.auth.ProviderRejected
-import libs.auth.ProviderUnavailable
 import libs.log.appLog
 import libs.log.secureLog
+import libs.tokenclient.AzureToken
+import libs.tokenclient.AzureTokenClient
+import libs.tokenclient.TokenProviderUnavailable
+import libs.tokenclient.TokenRequestRejected
 
 internal class SkattekortKlient(
     private val skattekortUrl: String,
     private val skattekortScope: String,
-    private val azureTokenProvider: AzureTokenProvider,
+    private val azureTokenClient: AzureTokenClient,
     private val httpKlient: HttpClient,
 ) {
     suspend fun bestillSkattekort(request: SkattekortBestillingRequest) {
         val accessToken =
-            when (val token = azureTokenProvider.getClientCredentialsToken(skattekortScope)) {
+            when (val token = azureTokenClient.getClientCredentialsToken(skattekortScope)) {
                 is AzureToken -> token.access_token
-                is ProviderRejected -> throw IllegalStateException("Entra ID avviste tokenforespørselen: HTTP ${token.status}")
-                is ProviderUnavailable -> throw IllegalStateException("Entra ID er utilgjengelig")
+                is TokenRequestRejected -> throw IllegalStateException("Entra ID avviste tokenforespørselen: HTTP ${token.status}")
+                is TokenProviderUnavailable -> throw IllegalStateException("Entra ID er utilgjengelig")
             }
 
         val respons =

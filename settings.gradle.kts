@@ -16,6 +16,7 @@ include(
 
 include(
     "libs:auth",
+    "libs:token-client",
     "libs:http",
     "libs:jdbc",
     "libs:kotlinx",

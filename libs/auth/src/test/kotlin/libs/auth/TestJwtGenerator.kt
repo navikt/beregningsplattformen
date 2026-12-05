@@ -17,9 +17,9 @@ import com.nimbusds.jwt.SignedJWT
  * Setter issuer, audience og utløpstid, og kan legge til tekstclaims gjennom [Claim].
  * Nøkkelen er delt testdata og skal aldri brukes til tokens i produksjon.
  */
-class JwkGenerator(
+class TestJwtGenerator(
     private val issuer: String,
-    private val clientId: String,
+    private val audience: String,
 ) {
     private val rsaKey: RSAKey
         get() = JWKSet.parse(TEST_JWKS).getKeyByKeyId("localhost-signer") as RSAKey
@@ -46,7 +46,7 @@ class JwkGenerator(
             JWTClaimsSet
                 .Builder()
                 .issuer(issuer)
-                .audience(clientId)
+                .audience(audience)
                 .expirationTime(Date(Date().time + 60 * 60 * 3600))
 
         claims.forEach { (k, v) ->
@@ -57,7 +57,7 @@ class JwkGenerator(
     }
 }
 
-/** Et claimnavn og en tekstverdi som [JwkGenerator] legger til i et testtoken. */
+/** Et claimnavn og en tekstverdi som [TestJwtGenerator] legger til i et testtoken. */
 data class Claim(
     val key: String,
     val value: String,

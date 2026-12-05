@@ -16,8 +16,8 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.mockk.mockk
-import libs.auth.AzureConfig
-import libs.auth.TokenProvider
+import libs.auth.AuthenticationProviderNames
+import libs.auth.TokenValidationConfig
 
 import no.nav.security.mock.oauth2.withMockOAuth2Server
 import no.nav.utbetaling.beregning.beregningsplattform.config.installAzureAuthentication
@@ -30,7 +30,7 @@ internal class AutentiseringIntegrasjonTest :
         val skattekort = mockk<Skattekort>(relaxed = true)
 
         fun setupTestApplication(
-            config: AzureConfig,
+            config: TokenValidationConfig,
             testblock: suspend ApplicationTestBuilder.() -> Unit,
         ) = testApplication {
             application {
@@ -38,7 +38,7 @@ internal class AutentiseringIntegrasjonTest :
                 installAzureAuthentication(config)
             }
             routing {
-                authenticate(TokenProvider.AZURE) {
+                authenticate(AuthenticationProviderNames.AZURE) {
                     skattekortApi(skattekort)
                 }
             }
@@ -48,14 +48,12 @@ internal class AutentiseringIntegrasjonTest :
         test("gyldig token slipper gjennom autentisering på begge skattekortendepunktene") {
             withMockOAuth2Server {
                 val config =
-                    AzureConfig(
-                        tokenEndpoint = URI(tokenEndpointUrl("default").toString()).toURL(),
-                        jwks = URI(jwksUrl("default").toString()).toURL(),
+                    TokenValidationConfig(
+                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
                         issuer = issuerUrl("default").toString(),
-                        clientId = "skattekort-test",
-                        clientSecret = "ubrukt-testverdi",
+                        audience = "skattekort-test",
                     )
-                val token = issueToken(issuerId = "default", audience = config.clientId).serialize()
+                val token = issueToken(issuerId = "default", audience = config.audience).serialize()
 
                 setupTestApplication(config) {
                     val bestilling =
@@ -82,12 +80,10 @@ internal class AutentiseringIntegrasjonTest :
         test("ugyldig token gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
                 val config =
-                    AzureConfig(
-                        tokenEndpoint = URI(tokenEndpointUrl("default").toString()).toURL(),
-                        jwks = URI(jwksUrl("default").toString()).toURL(),
+                    TokenValidationConfig(
+                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
                         issuer = issuerUrl("default").toString(),
-                        clientId = "skattekort-test",
-                        clientSecret = "ubrukt-testverdi",
+                        audience = "skattekort-test",
                     )
                 val tokenMedFeilAudience = issueToken(issuerId = "default", audience = "annen-tjeneste").serialize()
 
@@ -114,18 +110,16 @@ internal class AutentiseringIntegrasjonTest :
         test("utløpt token gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
                 val config =
-                    AzureConfig(
-                        tokenEndpoint = URI(tokenEndpointUrl("default").toString()).toURL(),
-                        jwks = URI(jwksUrl("default").toString()).toURL(),
+                    TokenValidationConfig(
+                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
                         issuer = issuerUrl("default").toString(),
-                        clientId = "skattekort-test",
-                        clientSecret = "",
+                        audience = "skattekort-test",
                     )
                 val utstedtTidspunkt = Instant.now().minusSeconds(7200).epochSecond
                 val token =
                     issueToken(
                         issuerId = "default",
-                        audience = config.clientId,
+                        audience = config.audience,
                         claims = mapOf("iat" to utstedtTidspunkt, "nbf" to utstedtTidspunkt),
                         expiry = -3600,
                     ).serialize()
@@ -151,17 +145,15 @@ internal class AutentiseringIntegrasjonTest :
         test("token med feil issuer gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
                 val config =
-                    AzureConfig(
-                        tokenEndpoint = URI(tokenEndpointUrl("default").toString()).toURL(),
-                        jwks = URI(jwksUrl("default").toString()).toURL(),
+                    TokenValidationConfig(
+                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
                         issuer = issuerUrl("default").toString(),
-                        clientId = "skattekort-test",
-                        clientSecret = "",
+                        audience = "skattekort-test",
                     )
                 val token =
                     issueToken(
                         issuerId = "default",
-                        audience = config.clientId,
+                        audience = config.audience,
                         claims = mapOf("iss" to issuerUrl("annen-utsteder").toString()),
                     ).serialize()
 
@@ -186,14 +178,12 @@ internal class AutentiseringIntegrasjonTest :
         test("token med ugyldig signatur gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
                 val config =
-                    AzureConfig(
-                        tokenEndpoint = URI(tokenEndpointUrl("default").toString()).toURL(),
-                        jwks = URI(jwksUrl("default").toString()).toURL(),
+                    TokenValidationConfig(
+                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
                         issuer = issuerUrl("default").toString(),
-                        clientId = "skattekort-test",
-                        clientSecret = "",
+                        audience = "skattekort-test",
                     )
-                val deler = issueToken(issuerId = "default", audience = config.clientId).serialize().split('.')
+                val deler = issueToken(issuerId = "default", audience = config.audience).serialize().split('.')
                 val signatur = Base64.getUrlDecoder().decode(deler[2])
                 signatur[0] = (signatur[0].toInt() xor 1).toByte()
                 val ugyldigSignatur = Base64.getUrlEncoder().withoutPadding().encodeToString(signatur)
@@ -220,12 +210,10 @@ internal class AutentiseringIntegrasjonTest :
         test("manglende token gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
                 val config =
-                    AzureConfig(
-                        tokenEndpoint = URI(tokenEndpointUrl("default").toString()).toURL(),
-                        jwks = URI(jwksUrl("default").toString()).toURL(),
+                    TokenValidationConfig(
+                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
                         issuer = issuerUrl("default").toString(),
-                        clientId = "skattekort-test",
-                        clientSecret = "ubrukt-testverdi",
+                        audience = "skattekort-test",
                     )
 
                 setupTestApplication(config) {

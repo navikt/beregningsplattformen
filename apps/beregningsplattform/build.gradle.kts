@@ -15,6 +15,7 @@ dependencies {
 
     // Libs
     implementation(project(":libs:auth"))
+    implementation(project(":libs:token-client"))
     implementation(project(":libs:oppdrag"))
     implementation(project(":libs:log"))
     implementation(project(":libs:http"))

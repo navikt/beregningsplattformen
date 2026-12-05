@@ -24,12 +24,12 @@ import io.ktor.server.auth.jwt.jwt as ktorJwt
  */
 fun AuthenticationConfig.jwt(
     name: String,
-    config: TokenConfig,
+    config: TokenValidationConfig,
     logger: Logger,
     customValidation: (JWTCredential) -> Boolean = { true },
 ) {
     val cachedProvider =
-        JwkProviderBuilder(config.jwks)
+        JwkProviderBuilder(config.jwksUrl)
             .cached(10, 24, TimeUnit.HOURS)
             .rateLimited(10, 1, TimeUnit.MINUTES)
             .build()
@@ -45,7 +45,7 @@ fun AuthenticationConfig.jwt(
     ktorJwt(name) {
         realm = name
         verifier(jwkProvider, config.issuer) {
-            withAudience(config.clientId)
+            withAudience(config.audience)
             withClaimPresence("exp")
             acceptLeeway(30)
             ignoreIssuedAt()
