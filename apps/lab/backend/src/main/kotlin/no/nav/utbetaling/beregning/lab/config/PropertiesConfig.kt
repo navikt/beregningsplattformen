@@ -1,5 +1,7 @@
 package no.nav.utbetaling.beregning.lab.config
 
+import java.net.URI
+
 import kotlinx.serialization.Serializable
 
 import com.typesafe.config.ConfigFactory
@@ -7,6 +9,7 @@ import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.HoconApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.config.withFallback
+import libs.auth.TokenValidationConfig
 
 private const val APPLICATION_CONF = "application"
 private const val AZUREAD_CONF = "azureAd"
@@ -32,18 +35,21 @@ object PropertiesConfig {
     @Serializable
     data class ApplicationProperties(
         val profile: Profile,
-        val appName: String,
-        val namespace: String,
-    ) {
-        val isLocal = profile == Profile.LOCAL
-        val isTest = profile == Profile.TEST
-    }
+    )
 
     @Serializable
     data class AzureAdProperties(
         val clientId: String,
-        val wellKnownUrl: String,
-    )
+        val issuer: String,
+        val jwksUri: String,
+    ) {
+        internal fun toTokenValidationConfig(): TokenValidationConfig =
+            TokenValidationConfig(
+                audience = clientId,
+                issuer = issuer,
+                jwksUrl = URI(jwksUri).toURL(),
+            )
+    }
 }
 
 fun ApplicationConfig.loadEnv(): ApplicationConfig {
