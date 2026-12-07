@@ -30,6 +30,7 @@ dependencies {
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotest.extensions.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.wiremock)
     testImplementation(libs.mockk)
     testImplementation(libs.mock.oauth2.server)
     // Ktor
