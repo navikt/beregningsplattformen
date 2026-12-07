@@ -88,6 +88,45 @@ internal class TrekkServiceTest :
             dataSource.antallRader() shouldBe listOf(1, 3, 3)
         }
 
+        test("oppretter bare perioder og fagområder som ikke er feilregistrert") {
+            val trekk =
+                grunnlag.copy(
+                    perioder =
+                        Perioder(
+                            listOf(
+                                periode,
+                                periode.copy(periodeFomDato = LocalDate.of(2027, 1, 1), periodeTomDato = null, feilRegPeriode = "j"),
+                            ),
+                        ),
+                    fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(kodeFagomraade = "PEN", feilRegFagomraade = "j"))),
+                )
+            val bevisId = service.lagreTrekkvedtakBevis("bevis")
+
+            service.lagEllerOppdaterTrekkvedtak(trekk, bevisId)
+
+            val lagret = dataSource.hentVedtak(trekk)
+            lagret.toTrekk() shouldBe grunnlag.copy(id = lagret.id.shouldNotBeNull().id)
+            dataSource.antallRader() shouldBe listOf(1, 1, 1)
+            dataSource.hentBeviskobling(bevisId) shouldBe lagret.id.id
+        }
+
+        test("oppretter vedtak uten perioder og fagområder når alle er feilregistrert") {
+            val trekk =
+                grunnlag.copy(
+                    perioder = Perioder(listOf(periode.copy(feilRegPeriode = "J"))),
+                    fagomraader = Fagomraader(listOf(fagomraade.copy(feilRegFagomraade = "J"))),
+                )
+            val bevisId = service.lagreTrekkvedtakBevis("bevis")
+
+            service.lagEllerOppdaterTrekkvedtak(trekk, bevisId)
+
+            val lagret = dataSource.hentVedtak(trekk)
+            lagret.trekkperioder shouldBe emptyList()
+            lagret.fagomraader shouldBe emptyList()
+            dataSource.antallRader() shouldBe listOf(1, 0, 0)
+            dataSource.hentBeviskobling(bevisId) shouldBe lagret.id.shouldNotBeNull().id
+        }
+
         SatsType.entries.forEach { satstype ->
             test("normaliserer og lagrer satstype $satstype") {
                 val trekk =
@@ -95,8 +134,8 @@ internal class TrekkServiceTest :
                         kodeTrekkAlternativ = "LOP${satstype.name.lowercase()}",
                         belopSaldo = BigDecimal("100"),
                         trekkstatus = null,
-                        perioder = Perioder(listOf(periode.copy(sats = BigDecimal("100.000"), feilRegPeriode = "j"))),
-                        fagomraader = Fagomraader(listOf(fagomraade.copy(feilRegFagomraade = "j"))),
+                        perioder = Perioder(listOf(periode.copy(sats = BigDecimal("100.000"), feilRegPeriode = "n"))),
+                        fagomraader = Fagomraader(listOf(fagomraade.copy(feilRegFagomraade = "n"))),
                     )
 
                 service.lagEllerOppdaterTrekkvedtak(trekk, service.lagreTrekkvedtakBevis("bevis"))
@@ -107,8 +146,8 @@ internal class TrekkServiceTest :
                 lagret.trekkstatus.name shouldBe "LOPE"
                 lagret.trekkperioder.single().satstype shouldBe satstype
                 lagret.trekkperioder.single().sats shouldBe BigDecimal("100.00")
-                lagret.trekkperioder.single().feilReg shouldBe true
-                lagret.fagomraader.single().aktiv shouldBe false
+                lagret.trekkperioder.single().feilReg shouldBe false
+                lagret.fagomraader.single().aktiv shouldBe true
             }
         }
 

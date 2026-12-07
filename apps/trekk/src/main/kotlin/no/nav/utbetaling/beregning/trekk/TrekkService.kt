@@ -65,13 +65,13 @@ class TrekkService(
                 "Kunne ikke opprette trekkvedtak for OS-trekkId: ${nyttTrekkvedtak.trekkvedtakId}"
             }
 
-        nyttTrekkvedtak.perioder.periode.forEach { periode ->
+        nyttTrekkvedtak.perioder.periode.filter { it.feilRegPeriode == "N" }.forEach { periode ->
             trekkperiodeRepository.insertTrekkperiode(
                 trekkperiode = periode.toTrekkperiode(trekkId, validertTrekk.satstype),
                 session = tx,
             )
         }
-        nyttTrekkvedtak.fagomraader.fagomraade.forEach { fagomraade ->
+        nyttTrekkvedtak.fagomraader.fagomraade.filter { it.feilRegFagomraade == "N" }.forEach { fagomraade ->
             trekkFagomraadeRepository.insertTrekkFagomraade(
                 trekkFagomraade = fagomraade.toTrekkFagomraade(trekkId),
                 session = tx,
