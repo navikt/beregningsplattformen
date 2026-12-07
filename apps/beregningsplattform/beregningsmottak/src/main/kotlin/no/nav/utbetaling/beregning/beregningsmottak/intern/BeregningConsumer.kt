@@ -68,16 +68,18 @@ internal class BeregningConsumer(
                     )
 
                 stormaskinberegningMelding.unlockId != null ->
-                    lockProducer.sendLockStatus(
-                        message.jmsReplyTo ?: error("Mangler reply-kø."),
-                        message.jmsMessageID,
-                        KotlinxJson.encodeToString(
-                            LockResponse(
-                                lockId = stormaskinberegningMelding.unlockId,
-                                status = LockStatusCode.OK,
+                    if (message.jmsReplyTo != null) {
+                        lockProducer.sendLockStatus(
+                            message.jmsReplyTo,
+                            message.jmsMessageID,
+                            KotlinxJson.encodeToString(
+                                LockResponse(
+                                    lockId = stormaskinberegningMelding.unlockId,
+                                    status = LockStatusCode.OK,
+                                ),
                             ),
-                        ),
-                    )
+                        )
+                    }
             }
             stormaskinberegningMelding
         }.onFailure {
