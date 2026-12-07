@@ -27,10 +27,10 @@ import jakarta.jms.JMSRuntimeException
 import jakarta.jms.MessageListener
 import jakarta.jms.TextMessage
 import kotliquery.queryOf
+import libs.mq.DefaultMQ
+import libs.mq.MQ
+import libs.mq.MQConfig
 
-import no.nav.utbetaling.beregning.mq.DefaultMQ
-import no.nav.utbetaling.beregning.mq.MQ
-import no.nav.utbetaling.beregning.mq.MQConfig
 import no.nav.utbetaling.beregning.trekk.Metrics
 import no.nav.utbetaling.beregning.trekk.TrekkService
 import no.nav.utbetaling.beregning.trekk.dto.Fagomraade
