@@ -72,7 +72,7 @@
                       "verdi": "10000",
                       "skjult": false
                     },
-                    "dager": {
+                    "skattedager": {
                       "verdi": "10",
                       "skjult": false
                     },
@@ -231,7 +231,7 @@
                       "verdi": "10000",
                       "skjult": false
                     },
-                    "dager": {
+                    "skattedager": {
                       "verdi": "10",
                       "skjult": false
                     },
