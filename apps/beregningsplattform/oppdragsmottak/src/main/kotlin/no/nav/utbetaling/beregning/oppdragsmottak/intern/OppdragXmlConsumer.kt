@@ -65,9 +65,10 @@ internal class OppdragXmlConsumer(
             Log.error("Oppdragsmottak feilet. Sender meldingen til BOQ")
             errorProducer.produce(xml)
             secureLog.error(
-                "Oppdrag sendt til BOQ. Meldings-ID: {}, feiltype: {}, XML: {}",
+                "Oppdrag sendt til BOQ. Meldings-ID: {}, feiltype: {}, feilmelding: {}, XML: {}",
                 message.jmsMessageID,
                 it.javaClass.name,
+                it.message,
                 xml,
             )
         }

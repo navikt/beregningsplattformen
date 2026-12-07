@@ -165,7 +165,7 @@ internal object FraXmlFormat {
         utgangspunt: Oppdragstidslinje = Oppdragstidslinje(),
     ) = oppdrag110.foldIndexed(utgangspunt) { index, sammenslått, etOppdrag110 ->
         runCatching { sammenslått + FraXmlFormat.opprett(etOppdrag110) }.getOrElse { feil ->
-            throw IllegalArgumentException("Feil på oppdrag nummer ${index + 1}", feil)
+            throw IllegalArgumentException("Feil på oppdrag nummer ${index + 1}: ${feil.message}", feil)
         }
     }
 
