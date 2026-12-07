@@ -4,7 +4,7 @@
     "kodeEndring": "ENDR",
     "kodeFagomraade": "AAP",
     "fagsystemId": "RESKONTO-SVALBARD",
-    "oppdragGjelderId": "12345678901",
+    "oppdragGjelderId": "27819697588",
     "datoOppdragGjelderFom": "2026-03-02",
     "saksbehId": "test",
     "oppdragsLinje150": [
@@ -17,7 +17,10 @@
         "sats": 1000,
         "fradragTillegg": "T",
         "typeSats": "DAG",
-        "saksbehId": "test"
+        "saksbehId": "test",
+        "vedtakssats157": {
+          "vedtakssats": 1000
+        }
       }
     ]
   }

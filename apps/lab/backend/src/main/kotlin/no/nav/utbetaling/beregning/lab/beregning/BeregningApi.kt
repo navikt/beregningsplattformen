@@ -4,23 +4,22 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+import domene.skattekort.Forskuddstrekk
+import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.Skattekort
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import libs.beregning.fordeler.SkatteKontekst
+import libs.beregningsflyt.Beregningsflyt
+import libs.beregningsflyt.Beregningsgrunnlag
+import libs.oppdrag.Oppdragstidslinje
+import libs.oppdrag.Personidentifikator
+import libs.tid.Periode
 
-import no.nav.sokos.dare.poc.aktoer.AktoerId
-import no.nav.sokos.dare.poc.beregning.fordeler.SkatteKontekst
-import no.nav.sokos.dare.poc.skattekort.domain.Forskuddstrekk
-import no.nav.sokos.dare.poc.skattekort.domain.ForskuddstrekkType
-import no.nav.sokos.dare.poc.skattekort.domain.Skattekort
 import no.nav.utbetaling.beregning.lab.beregning.Feilmelding.feilResponse
-import no.nav.utbetaling.beregning.oppdrag.Oppdragstidslinje
-import no.nav.utbetaling.beregning.oppdrag.Personidentifikator
-import no.nav.utbetaling.beregning.tid.Periode
-import no.nav.utbetaling.beregningsflyt.Beregningsflyt
-import no.nav.utbetaling.beregningsflyt.Beregningsgrunnlag
 
 internal const val API_V1 = "/api/v1"
 
@@ -53,7 +52,13 @@ internal fun Route.beregningApi() {
                     beregningsperiode = Periode.LukketPeriode(beregningFom, beregningTom),
                     oppdragstidslinje = oppdragstidslinje,
                     beregningstidspunkt = beregningsRequest.beregningsTidspunkt?.atTime(12, 0) ?: LocalDateTime.now(),
-                    skatteKontekst = skattekort?.skatteKontekst() ?: SkatteKontekst(null, emptyMap()),
+                    skatteKontekst =
+                        skattekort?.skatteKontekst(
+                            personident =
+                                requireNotNull(oppdragstidslinje.skattekortGjelder()) {
+                                    "Oppdragstidslinjen maa ha en entydig personidentifikator for skattekort"
+                                }.identifikator,
+                        ) ?: SkatteKontekst(null, emptyMap()),
                     trekkVedtak = trekkvedtak,
                     overføres = LocalDate.now(),
                     relaterteBeregninger = emptyList(),
@@ -72,11 +77,11 @@ internal fun Route.beregningApi() {
     }
 }
 
-private fun SkattekortDTO.skatteKontekst(): SkatteKontekst =
+internal fun SkattekortDTO.skatteKontekst(personident: String): SkatteKontekst =
     SkatteKontekst(
         skattekort =
             Skattekort(
-                aktoerId = AktoerId(0L),
+                personident = personident,
                 inntektsaar = inntektsaar,
                 kilde = "SYNTETISK",
                 identifikator = null,

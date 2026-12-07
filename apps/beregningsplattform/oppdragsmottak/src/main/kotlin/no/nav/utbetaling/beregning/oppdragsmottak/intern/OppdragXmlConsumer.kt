@@ -1,21 +1,23 @@
-package no.nav.utbetaling.beregning.oppdragsmottak
+package no.nav.utbetaling.beregning.oppdragsmottak.intern
+
+import java.time.Instant
 
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
-
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.log.secureLog
-import no.nav.utbetaling.beregning.mq.DefaultMQ
-import no.nav.utbetaling.beregning.mq.DefaultMQConsumer
-import no.nav.utbetaling.beregning.mq.MQConfig
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
+import libs.log.Log
+import libs.log.secureLog
+import libs.mq.DefaultMQ
+import libs.mq.DefaultMQConsumer
+import libs.mq.DefaultMQProducer
+import libs.mq.MQ
+import libs.mq.MQConfig
+import libs.oppdrag.Oppdrag
 
 internal class OppdragXmlConsumer(
-    config: Map<String, String> = System.getenv(),
-    private val oppdragslyttere: List<Oppdragslytter> = emptyList(),
+    config: Map<String, String>,
+    private val oppdragslyttere: List<InternOppdragslytter> = emptyList(),
+    mqFactory: (MQConfig) -> MQ = ::DefaultMQ,
 ) : AutoCloseable {
-    private fun Map<String, String>.configFor(key: String): String = requireNotNull(this[key]) { "Mangler config for $key" }
-
     private val mqConfig =
         MQConfig(
             host = config.configFor("OPPDRAGSMOTTAK_MQ_HOST"),
@@ -26,8 +28,10 @@ internal class OppdragXmlConsumer(
             password = config.configFor("OPPDRAGSMOTTAK_MQ_PASSWORD"),
         )
 
+    private val mq = mqFactory(mqConfig)
     private val queueName = config.configFor("OPPDRAGSMOTTAK_MQ_QUEUE")
-    private val consumer = DefaultMQConsumer(DefaultMQ(mqConfig), MQQueue(queueName), ::onMessage)
+    private val consumer = DefaultMQConsumer(mq, MQQueue(queueName), ::onMessage)
+    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queueName}_BOQ"))
 
     fun start() {
         consumer.start()
@@ -40,9 +44,33 @@ internal class OppdragXmlConsumer(
     }
 
     private fun onMessage(message: TextMessage) {
-        val oppdrag = Oppdrag.fraXml(message.text)
-        oppdragslyttere.forEach { it.nyttOppdrag(oppdrag) }
-        // TODO: Lagre i database
-        secureLog.info("Received MQ message: {}", oppdrag.toString())
+        val xml = message.text
+
+        runCatching {
+            val innsending =
+                Innsending(
+                    xml = xml,
+                    id = message.jmsMessageID,
+                    tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
+                )
+            val oppdrag = Oppdrag.fraXml(innsending.xml)
+            oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
+            when (oppdrag) {
+                is Oppdrag.UgyldigOppdrag -> throw oppdrag.feil
+                is Oppdrag.UgyldigKombinasjon -> throw oppdrag.feil
+                is Oppdrag.Simulering -> error("Kan ikke motta simulering via MQ")
+                is Oppdrag.Utbetaling -> Unit
+            }
+        }.onFailure {
+            Log.error("Oppdragsmottak feilet. Sender meldingen til BOQ")
+            errorProducer.produce(xml)
+            secureLog.error(
+                "Oppdrag sendt til BOQ. Meldings-ID: {}, feiltype: {}, feilmelding: {}, XML: {}",
+                message.jmsMessageID,
+                it.javaClass.name,
+                it.message,
+                xml,
+            )
+        }
     }
 }

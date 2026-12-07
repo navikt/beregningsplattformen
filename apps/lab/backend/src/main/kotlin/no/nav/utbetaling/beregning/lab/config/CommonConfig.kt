@@ -4,6 +4,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
+import io.ktor.server.auth.Authentication
 import io.ktor.server.metrics.micrometer.MicrometerMetrics
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -18,13 +19,22 @@ import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics
 import io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics
 import io.micrometer.core.instrument.binder.system.ProcessorMetrics
 import io.micrometer.core.instrument.binder.system.UptimeMetrics
+import libs.auth.AuthenticationProviderNames
+import libs.auth.TokenValidationConfig
+import libs.auth.jwt
+import libs.kotlinx.KotlinxJson
+import libs.log.appLog
+import libs.log.authLog
 import org.slf4j.event.Level
 
-import no.nav.utbetaling.beregning.kotlinx.KotlinxJson
 import no.nav.utbetaling.beregning.lab.metrics.Metrics
-import no.nav.utbetaling.beregning.log.appLog
 
-fun Application.commonConfig() {
+fun Application.commonConfig(azureConfig: TokenValidationConfig? = null) {
+    if (azureConfig != null) {
+        install(Authentication) {
+            jwt(AuthenticationProviderNames.AZURE, azureConfig, authLog)
+        }
+    }
     install(CallLogging) {
         logger = appLog
         level = Level.INFO

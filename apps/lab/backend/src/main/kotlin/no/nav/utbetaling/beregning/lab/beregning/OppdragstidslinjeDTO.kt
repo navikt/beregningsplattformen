@@ -8,13 +8,13 @@ import java.util.UUID
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
-import no.nav.utbetaling.beregning.oppdrag.Avventingsårsak
-import no.nav.utbetaling.beregning.oppdrag.Oppdragstidslinje
-import no.nav.utbetaling.beregning.oppdrag.Opplysning
-import no.nav.utbetaling.beregning.oppdrag.Organisasjonsnummer
-import no.nav.utbetaling.beregning.oppdrag.Personidentifikator
-import no.nav.utbetaling.beregning.oppdrag.SamhandlerId
-import no.nav.utbetaling.beregning.tid.Periode
+import libs.oppdrag.Avventingsårsak
+import libs.oppdrag.Oppdragstidslinje
+import libs.oppdrag.Opplysning
+import libs.oppdrag.Organisasjonsnummer
+import libs.oppdrag.Personidentifikator
+import libs.oppdrag.SamhandlerId
+import libs.tid.Periode
 
 @Serializable
 data class OppdragstidslinjeDTO(
@@ -78,7 +78,6 @@ data class KjedePerioderDTO(
     val henvisning: OpplysningDTO?,
     val stønadId: OpplysningDTO?,
     val utbetalingsfrekvens: OpplysningDTO?,
-    val bilagstype: OpplysningDTO?,
     val kidnummer: OpplysningDTO?,
     val bostedsenhet: OpplysningDTO?,
     val behandlendeEnhet: OpplysningDTO?,
@@ -165,11 +164,10 @@ fun Oppdragstidslinje.toDTO(innsending: Int): OppdragstidslinjeDTO {
                                                 }
                                             },
                                         delytelseId = opplysning.delytelseId.id,
-                                        sats = opplysning.sats.toDto { it.verdi.toPlainString() },
+                                        sats = opplysning.sats.toDto { "${it.verdi.toPlainString()} (${it.satstype.name}" },
                                         henvisning = opplysning.henvisning?.toDto { it.henvisning },
                                         stønadId = opplysning.stønadId?.toDto { it.id },
                                         utbetalingsfrekvens = opplysning.utbetalingsfrekvens?.toDto { it.name },
-                                        bilagstype = opplysning.bilagstype?.toDto { it.type },
                                         kidnummer = opplysning.kidnummer?.toDto { it.nummer },
                                         bostedsenhet = opplysning.bostedsenhet?.toDto { it.enhet },
                                         behandlendeEnhet = opplysning.behandlendeEnhet?.toDto { it.enhet },
@@ -177,7 +175,7 @@ fun Oppdragstidslinje.toDTO(innsending: Int): OppdragstidslinjeDTO {
                                         brukKjøreplan = opplysning.brukKjøreplan.toDto { it.name },
                                         ompostering = opplysning.ompostering?.toDto { "Registrert ${TIDSPUNKT_FORMAT.format(it.registrert)}" },
                                         ytelseKlassekode = opplysning.ytelseKlassekode.toDto { it.kode },
-                                        vedtakssats = opplysning.vedtakssats?.toDto { it.verdi.toPlainString() },
+                                        vedtakssats = opplysning.sats.toDto { "${it.verdi.toPlainString()} (${it.satstype.name}" },
                                     )
                                 },
                         ),

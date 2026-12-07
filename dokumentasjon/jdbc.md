@@ -40,6 +40,44 @@ Send samme `DataSource` videre til tjenestene som trenger den. Ikke opprett en
 egen pool per modul. Databasesjekken `dataSource.isHealthy()` låner en forbindelse,
 validerer den og leverer den tilbake til poolen.
 
+## Transaksjoner i beregningsplattform
+
+`TransactionProvider` ligger i hovedappen, ikke i `libs/jdbc`. Hovedappen oppretter
+én instans fra den delte datakilden og injiserer transaksjonsfunksjoner i modulene:
+
+```kotlin
+fun migrate(schema: String, location: String) {
+    dataSource.migrate(schema = schema) {
+        locations(location)
+    }
+}
+
+val transactionProvider = TransactionProvider(dataSource)
+val oppdragsmottak = Oppdragsmottak(
+    meterRegistry = Metrics.prometheusMeterRegistry,
+    config = PropertiesConfig.configFor("oppdragsmottak"),
+    transaction = transactionProvider::transaction,
+    migrate = ::migrate,
+)
+```
+
+Modulene kjenner Jdbis `Handle`, men ikke `TransactionProvider` eller `libs/jdbc`.
+De bruker `(Handle.() -> Unit) -> Unit` for både lesing og skriving.
+Oppdragsmottak samler XML-payloadene i transaksjonen og bygger tidslinjen etterpå.
+Modulene eksponerer
+`api(libs.jdbi.core)` i stedet for en avhengighet til `libs/jdbc`.
+
+Nestede kall på samme tråd deler handle og transaksjon. Flere modulkall må ligge
+i én ytre transaksjon for å committe eller rulle tilbake samlet. Et unntak som
+forlater den ytre blokken, ruller tilbake endringene og sendes videre til kalleren.
+Blokkene må ikke suspendere, bytte tråd eller la handle slippe ut.
+
+Modulene kjører migreringene i sine `init`-blokker via den injiserte funksjonen
+`migrate: (schema: String, location: String) -> Unit`. De bestemmer selv skjema og
+mappe. Hovedappen kobler funksjonen til datakilden og Flyway. SQL-filene ligger
+fortsatt i modulene. Oppdragsmottak migrerer bare når
+`OPPDRAGSMOTTAK_DB_ENABLED` er aktivert.
+
 ## Standardverdier
 
 | Innstilling | Standard i libben |
@@ -88,12 +126,10 @@ apps/beregningsplattform/skattekort/
 ```
 
 Hovedappen har avhengighet til modulen og finner ressursene i modulens jar-fil.
-`Application` i hovedappen kjører migreringen før MQ-konsumenten starter:
+Skattekort-modulen kaller den injiserte migreringsfunksjonen ved opprettelse:
 
 ```kotlin
-dataSource.migrate(schema = "skattekort") {
-    locations("classpath:db/migration/skattekort")
-}
+migrate("skattekort", "classpath:db/migration/skattekort")
 ```
 
 Flyway oppretter skjemaet hvis det mangler og databasebrukeren har nødvendige

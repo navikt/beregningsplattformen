@@ -36,9 +36,6 @@
         "utbetalesTilId": "12345678901",
         "henvisning": "pensjonRef",
         "refFagsystemId": "testUtenforKandidatgruppe",
-        "vedtakssats157": {
-          "vedtakssats": 600
-        },
         "attestant180": [
           {
             "attestantId": "Test"

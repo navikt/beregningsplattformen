@@ -90,7 +90,6 @@ private fun kjedeVersjon(status: String) =
                     henvisning = null,
                     stønadId = null,
                     utbetalingsfrekvens = null,
-                    bilagstype = null,
                     kidnummer = null,
                     bostedsenhet = null,
                     behandlendeEnhet = null,

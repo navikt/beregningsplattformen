@@ -1,9 +1,8 @@
 package no.nav.utbetaling.beregning.lab.beregning
 
 import io.ktor.http.HttpStatusCode
-
-import no.nav.utbetaling.beregning.oppdrag.Oppdrag
-import no.nav.utbetaling.beregning.oppdrag.Oppdragstidslinje
+import libs.oppdrag.Oppdrag
+import libs.oppdrag.Oppdragstidslinje
 
 sealed interface Oppdragstidslinjeresultat {
     data class Gyldig(

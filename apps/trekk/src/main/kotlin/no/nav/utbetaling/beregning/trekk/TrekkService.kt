@@ -3,8 +3,8 @@ package no.nav.utbetaling.beregning.trekk
 import javax.sql.DataSource
 
 import kotliquery.TransactionalSession
+import libs.log.Log
 
-import no.nav.utbetaling.beregning.log.Log
 import no.nav.utbetaling.beregning.trekk.domain.SatsType
 import no.nav.utbetaling.beregning.trekk.domain.Trekkvedtak
 import no.nav.utbetaling.beregning.trekk.domain.TrekkvedtakId

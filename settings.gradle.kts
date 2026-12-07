@@ -8,12 +8,15 @@ include(
     "apps:beregningsplattform",
     "apps:beregningsplattform:oppdragsmottak",
     "apps:beregningsplattform:beregningsmottak",
+    "apps:beregningsplattform:beregningssammenlikner",
     "apps:beregningsplattform:skattekort",
     "apps:trekk",
     "apps:lab:backend",
 )
 
 include(
+    "libs:auth",
+    "libs:token-client",
     "libs:http",
     "libs:jdbc",
     "libs:kotlinx",
@@ -21,6 +24,7 @@ include(
     "libs:mq",
     "libs:oppdrag",
     "libs:beregning",
+    "libs:domene",
     "libs:beregningsflyt",
     "libs:tid",
 )

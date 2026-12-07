@@ -23,6 +23,11 @@ libs/
 
 ## Code Style
 
+### Test Names
+
+Write Norwegian test names using æ, ø and å rather than transliterations such as ae, oe and aa.
+This also applies to descriptions used to generate test names.
+
 ### Minimal Editing
 
 When fixing a bug or implementing a feature, change only what is necessary.

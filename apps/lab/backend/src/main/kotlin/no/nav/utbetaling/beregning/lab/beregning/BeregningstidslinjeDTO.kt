@@ -6,10 +6,10 @@ import java.time.LocalDateTime
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
-import no.nav.sokos.dare.poc.beregning.Beregning
-import no.nav.sokos.dare.poc.beregning.DelberegningType
-import no.nav.sokos.dare.poc.beregning.EkstraInfo
-import no.nav.sokos.dare.poc.beregning.dataklasser.Satstype
+import libs.beregning.Beregning
+import libs.beregning.DelberegningType
+import libs.beregning.EkstraInfo
+import libs.beregning.dataklasser.Satstype
 
 @Serializable
 data class BeregningDTO(

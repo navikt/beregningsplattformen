@@ -11,12 +11,12 @@ import jakarta.jms.JMSContext
 import jakarta.jms.Message
 import jakarta.jms.Queue
 import jakarta.jms.TextMessage
+import libs.log.Log
+import libs.log.secureLog
+import libs.mq.DefaultMQConsumer
+import libs.mq.DefaultMQProducer
+import libs.mq.MQ
 
-import no.nav.utbetaling.beregning.log.Log
-import no.nav.utbetaling.beregning.log.secureLog
-import no.nav.utbetaling.beregning.mq.DefaultMQConsumer
-import no.nav.utbetaling.beregning.mq.DefaultMQProducer
-import no.nav.utbetaling.beregning.mq.MQ
 import no.nav.utbetaling.beregning.trekk.Metrics
 import no.nav.utbetaling.beregning.trekk.TrekkService
 import no.nav.utbetaling.beregning.trekk.dto.TrekkDTO
