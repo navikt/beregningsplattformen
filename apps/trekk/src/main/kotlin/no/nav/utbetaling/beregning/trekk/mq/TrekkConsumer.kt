@@ -1,8 +1,15 @@
 package no.nav.utbetaling.beregning.trekk.mq
 
+import java.sql.SQLException
+
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 import com.ibm.mq.jakarta.jms.MQQueue
+import jakarta.jms.Destination
+import jakarta.jms.JMSContext
+import jakarta.jms.Message
+import jakarta.jms.Queue
 import jakarta.jms.TextMessage
 import libs.log.Log
 import libs.log.secureLog
@@ -31,21 +38,50 @@ class TrekkConsumer(
         consumer.close()
     }
 
-    private fun onMessage(message: TextMessage) {
-        val jmsMessage = message.getBody(String::class.java)
-        runCatching {
-            secureLog.error("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
+    private fun onMessage(
+        message: TextMessage,
+        context: JMSContext,
+    ) {
+        val jmsMessage =
+            runCatching { message.getBody(String::class.java) }
+                .getOrElse { exception ->
+                    Log.error("Kunne ikke lese beregningsdata. ${message.logContext()}. Feil:", exception)
+                    secureLog.error("Parsing av trekkvedtaksmelding fra OppdragZ feilet: $message")
+                    throw exception
+                }
+        val meldingsId = checkNotNull(message.jmsMessageID) { "JMS-meldingen mangler meldings-ID" }
+        val trekkBevisId =
+            try {
+                secureLog.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
+                trekkService.lagreTrekkvedtakBevis(jmsMessage, meldingsId)
+            } catch (exception: Exception) {
+                Log.error("Kunne ikke lagre bevis for trekkmeldingen $meldingsId", exception)
+                secureLog.error("Lagring av bevis for mottatt trekkmelding fra OppdragZ feilet: $jmsMessage")
+                throw exception
+            }
+        try {
             val trekkWrapper = Json.decodeFromString<TrekkDTO>(jmsMessage)
             val trekk = trekkWrapper.trekk ?: throw IllegalArgumentException("Trekkdata mangler i meldingen")
-            trekkService.createOrUpdateTrekkvedtakFromOs(jmsMessage, trekk)
+            trekkService.lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId)
             Metrics.trekkOkCounter.inc()
-            message.acknowledge()
-        }.onFailure { exception ->
-            Log.error("Prosessering av trekkvedtak ${message.jmsMessageID} feilet: ${exception.message} ")
+        } catch (exception: Exception) {
+            val ugyldigMelding =
+                exception is SerializationException ||
+                    exception is IllegalArgumentException ||
+                    (exception is SQLException && exception.sqlState?.startsWith("22") == true)
+            Log.error("Prosessering av trekkmeldingen $meldingsId feilet", exception)
             secureLog.error("Mottatt trekkvedtak fra OppdragZ feilet: $jmsMessage")
-            errorProducer.produce(jmsMessage)
+            if (!ugyldigMelding) throw exception
+            errorProducer.produce(jmsMessage, context)
             Metrics.trekkFeiletCounter.inc()
-            message.acknowledge()
         }
     }
+
+    private fun Message.logContext(): String = "messageId=${jmsMessageID ?: "ukjent"}, replyTo=${jmsReplyTo?.destinationName() ?: "mangler"}"
+
+    private fun Destination.destinationName(): String =
+        when (this) {
+            is Queue -> queueName
+            else -> toString()
+        }
 }

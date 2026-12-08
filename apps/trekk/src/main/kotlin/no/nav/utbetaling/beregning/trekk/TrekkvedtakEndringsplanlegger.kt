@@ -13,33 +13,34 @@ class TrekkvedtakEndringsplanlegger {
         eksisterendeTrekk: Trekkvedtak? = null,
     ): TrekkvedtakEndringsplan {
         val eksisterendePerioder = eksisterendeTrekk?.trekkperioder.orEmpty()
-        val eksisterendePeriodenoekler = eksisterendePerioder.map { it.datoFom to it.datoTom }.toSet()
+        val mottattePerioder = mottatteTrekk.perioder.periode
+        val mottatteFagomraader = mottatteTrekk.fagomraader.fagomraade
+        val eksisterendePeriodenoekler = eksisterendePerioder.map { it.datoFom }.toSet()
         val mottattePeriodenoekler =
-            mottatteTrekk.perioder.periode
-                .map { it.periodeFomDato to it.periodeTomDato }
+            mottattePerioder
+                .filter { it.feilRegPeriode != "J" }
+                .map { it.periodeFomDato }
                 .toSet()
         val (oppdatertePerioder, nyePerioder) =
-            mottatteTrekk.perioder.periode
-                .filter { it.lopenrPeriode == 9999 }
-                .partition { (it.periodeFomDato to it.periodeTomDato) in eksisterendePeriodenoekler }
+            mottattePerioder
+                .partition { it.periodeFomDato in eksisterendePeriodenoekler }
 
         val eksisterendeFagomraader = eksisterendeTrekk?.fagomraader.orEmpty()
         val eksisterendeFagomraadekoder = eksisterendeFagomraader.map { it.fagomraadeKode }.toSet()
         val mottatteFagomraadekoder =
-            mottatteTrekk.fagomraader.fagomraade
+            mottatteFagomraader
+                .filter { it.feilRegFagomraade != "J" }
                 .map { it.kodeFagomraade }
                 .toSet()
         val (oppdaterteFagomraader, nyeFagomraader) =
-            mottatteTrekk.fagomraader.fagomraade
-                .filter { it.lopenrFagomraade == 9999 }
+            mottatteFagomraader
                 .partition { it.kodeFagomraade in eksisterendeFagomraadekoder }
-
         return TrekkvedtakEndringsplan(
-            nyePerioder = nyePerioder,
-            oppdatertePerioder = oppdatertePerioder,
-            fjernedePerioder = eksisterendePerioder.filter { (it.datoFom to it.datoTom) !in mottattePeriodenoekler },
-            nyeFagomraader = nyeFagomraader,
-            oppdaterteFagomraader = oppdaterteFagomraader,
+            nyePerioder = nyePerioder.filter { it.feilRegPeriode != "J" },
+            oppdatertePerioder = oppdatertePerioder.filter { it.feilRegPeriode != "J" },
+            fjernedePerioder = eksisterendePerioder.filter { it.datoFom !in mottattePeriodenoekler },
+            nyeFagomraader = nyeFagomraader.filter { it.feilRegFagomraade != "J" },
+            oppdaterteFagomraader = oppdaterteFagomraader.filter { it.feilRegFagomraade != "J" },
             fjernedeFagomraader = eksisterendeFagomraader.filter { it.fagomraadeKode !in mottatteFagomraadekoder },
         )
     }

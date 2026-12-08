@@ -9,7 +9,7 @@ group = "no.nav.utbetaling.beregning"
 
 dependencies {
     // Libs
-    implementation(project(":libs:oppdrag"))
+    implementation(project(":libs:tid"))
     implementation(project(":libs:log"))
     implementation(project(":libs:http"))
     implementation(project(":libs:kotlinx"))
@@ -35,5 +35,5 @@ dependencies {
 }
 
 application {
-    mainClass.set("no.nav.utbetaling.beregning.trekk.TrekkKt")
+    mainClass.set("no.nav.utbetaling.beregning.trekk.ApplicationKt")
 }

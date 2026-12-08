@@ -12,7 +12,8 @@ import no.nav.utbetaling.beregning.trekk.domain.TrekkperiodeId
 import no.nav.utbetaling.beregning.trekk.domain.Trekkstatus
 import no.nav.utbetaling.beregning.trekk.domain.Trekkvedtak
 import no.nav.utbetaling.beregning.trekk.domain.TrekkvedtakId
-import no.nav.utbetaling.beregning.trekk.utils.SqlUtils.asMap
+import no.nav.utbetaling.beregning.trekk.utils.oppdragTidspunkt
+import no.nav.utbetaling.beregning.trekk.utils.oppdragTidssone
 
 class TrekkvedtakRepository {
     fun existsByOsId(
@@ -33,23 +34,27 @@ class TrekkvedtakRepository {
     fun findByEksternTrekkId(
         eksternTrekkId: Long,
         session: TransactionalSession,
-    ): Trekkvedtak? =
-        session.single(
-            queryOf(
-                """
-                SELECT *
-                FROM trekkvedtak
-                WHERE ekstern_trekk_id = :eksternTrekkId
-                """.trimIndent(),
-                mapOf("eksternTrekkId" to eksternTrekkId),
-            ),
-        ) { row ->
-            row.tilTrekkvedtak().apply {
-                val trekkvedtakId = requireNotNull(id)
-                fagomraader = findFagomraadeByTrekkvedtakId(trekkvedtakId, session)
-                trekkperioder = findTrekkperioderByTrekkvedtakId(trekkvedtakId, session)
-            }
-        }
+    ): Trekkvedtak? {
+        val vedtak =
+            session.single(
+                queryOf(
+                    """
+                    SELECT id, ekstern_trekk_id, trekktype, trekkalternativ, kreditor_tss_id,
+                           kreditor_trekk_id, kreditor_ref, belop_saldo, kreditor_kid,
+                           gyldig_tom, ansv_enhet, debitor_id, dato_pri_fom, kilde,
+                           trekkstatus, bruker, tidspkt_reg, mottatt, tidspkt_reberegn_kvalifisert
+                    FROM trekkvedtak
+                    WHERE ekstern_trekk_id = :eksternTrekkId
+                    """.trimIndent(),
+                    mapOf("eksternTrekkId" to eksternTrekkId),
+                ),
+            ) { row -> row.tilTrekkvedtak() } ?: return null
+        val trekkvedtakId = checkNotNull(vedtak.id)
+        return vedtak.copy(
+            fagomraader = findFagomraadeByTrekkvedtakId(trekkvedtakId, session),
+            trekkperioder = findTrekkperioderByTrekkvedtakId(trekkvedtakId, session),
+        )
+    }
 
     private fun findFagomraadeByTrekkvedtakId(
         trekkId: TrekkvedtakId,
@@ -58,7 +63,7 @@ class TrekkvedtakRepository {
         session.list(
             queryOf(
                 """
-                SELECT *
+                SELECT id, trekkvedtak_id, fagomraade_kode, tidspkt_reg
                 FROM trekk_i_fagomraade
                 WHERE trekkvedtak_id = :trekkvedtakId
                 """.trimIndent(),
@@ -73,7 +78,7 @@ class TrekkvedtakRepository {
         session.list(
             queryOf(
                 """
-                SELECT *
+                SELECT id, trekkvedtak_id, dato_fom, dato_tom, sats, satstype, bruker, tidspkt_reg
                 FROM trekkperiode
                 WHERE trekkvedtak_id = :trekkvedtakId
                 """.trimIndent(),
@@ -85,7 +90,7 @@ class TrekkvedtakRepository {
         trekkvedtak: Trekkvedtak,
         session: TransactionalSession,
     ): Long? {
-        val params = trekkvedtak.asMap() + ("trekkstatus" to trekkvedtak.trekkstatus.name)
+        val params = trekkvedtak.parametre()
         val id =
             session.updateAndReturnGeneratedKey(
                 queryOf(
@@ -93,6 +98,7 @@ class TrekkvedtakRepository {
                     INSERT INTO trekkvedtak (
                     ekstern_trekk_id,
                     trekktype,
+                    trekkalternativ,
                     kreditor_tss_id,
                     kreditor_trekk_id,
                     kreditor_ref,
@@ -106,14 +112,90 @@ class TrekkvedtakRepository {
                     trekkstatus,
                     bruker,
                     tidspkt_reg,
-                    mottatt) 
-                    VALUES (:eksternTrekkId, :trekktypeKode, :kreditorIdTss, :kreditorTrekkId, :kreditorRef, :belopSaldo, :kreditorKid, :gyldigTom, :ansvarligEnhet, :debitorId, :datoPriFom, :kilde, :trekkstatus, :bruker, :tidspktReg, CURRENT_TIMESTAMP)
+                    mottatt,
+                    tidspkt_reberegn_kvalifisert)
+                    VALUES (:eksternTrekkId, :trekktypeKode, :trekkalternativ, :kreditorIdTss, :kreditorTrekkId, :kreditorRef, :belopSaldo, :kreditorKid, :gyldigTom, :ansvarligEnhet, :debitorId, :datoPriFom, :kilde, :trekkstatus, :bruker, :tidspktReg, clock_timestamp(), clock_timestamp())
                     """.trimIndent(),
                     params,
                 ),
             )
         return id
     }
+
+    fun updateTrekkvedtak(
+        trekkvedtakId: TrekkvedtakId,
+        endretTrekkvedtak: Trekkvedtak,
+        session: TransactionalSession,
+    ) {
+        val params =
+            endretTrekkvedtak.parametre() + ("trekkvedtakId" to trekkvedtakId.id)
+        val antall =
+            session.update(
+                queryOf(
+                    """
+                    UPDATE trekkvedtak
+                    SET ekstern_trekk_id = :eksternTrekkId,
+                        trekktype = :trekktypeKode,
+                        trekkalternativ = :trekkalternativ,
+                        kreditor_tss_id = :kreditorIdTss,
+                        kreditor_trekk_id = :kreditorTrekkId,
+                        kreditor_ref = :kreditorRef,
+                        belop_saldo = :belopSaldo,
+                        kreditor_kid = :kreditorKid,
+                        gyldig_tom = :gyldigTom,
+                        ansv_enhet = :ansvarligEnhet,
+                        debitor_id = :debitorId,
+                        dato_pri_fom = :datoPriFom,
+                        kilde = :kilde,
+                        trekkstatus = :trekkstatus,
+                        bruker = :bruker,
+                        tidspkt_reg = :tidspktReg,
+                        mottatt = clock_timestamp()
+                    WHERE id = :trekkvedtakId
+                    """.trimIndent(),
+                    params,
+                ),
+            )
+        check(antall == 1) { "Forventet å oppdatere ett trekkvedtak, oppdaterte $antall" }
+    }
+
+    fun updateTrekkvedtakReberegningstidspkt(
+        trekkvedtakId: TrekkvedtakId,
+        session: TransactionalSession,
+    ) {
+        val antall =
+            session.update(
+                queryOf(
+                    """
+                    UPDATE trekkvedtak
+                    SET tidspkt_reberegn_kvalifisert = clock_timestamp()
+                    WHERE id = :trekkvedtakId
+                    """.trimIndent(),
+                    mapOf("trekkvedtakId" to trekkvedtakId.id),
+                ),
+            )
+        check(antall == 1) { "Forventet å oppdatere ett reberegningstidspunkt, oppdaterte $antall" }
+    }
+
+    private fun Trekkvedtak.parametre(): Map<String, Any?> =
+        mapOf(
+            "eksternTrekkId" to eksternTrekkId,
+            "trekktypeKode" to trekktypeKode,
+            "trekkalternativ" to kodeTrekkAlternativ,
+            "kreditorIdTss" to kreditorIdTss,
+            "kreditorTrekkId" to kreditorTrekkId,
+            "kreditorRef" to kreditorRef,
+            "belopSaldo" to belopSaldo,
+            "kreditorKid" to kreditorKid,
+            "gyldigTom" to gyldigTom,
+            "ansvarligEnhet" to ansvarligEnhet,
+            "debitorId" to debitorId,
+            "datoPriFom" to datoPriFom,
+            "kilde" to kilde,
+            "trekkstatus" to trekkstatus.name,
+            "bruker" to bruker,
+            "tidspktReg" to tidspktReg.atZone(oppdragTidssone).toOffsetDateTime(),
+        )
 
     private fun Row.tilTrekkperiode(): Trekkperiode =
         Trekkperiode(
@@ -123,9 +205,8 @@ class TrekkvedtakRepository {
             datoTom = localDateOrNull("dato_tom"),
             sats = bigDecimal("sats"),
             satstype = SatsType.valueOf(string("satstype")),
-            feilReg = boolean("feil_reg"),
             bruker = string("bruker"),
-            tidspktReg = localDateTime("tidspkt_reg"),
+            tidspktReg = oppdragTidspunkt("tidspkt_reg"),
         )
 
     private fun Row.tilTrekkFagomraade(): TrekkFagomraade =
@@ -133,15 +214,15 @@ class TrekkvedtakRepository {
             id = TrekkFagomraadeId(long("id")),
             trekkvedtakId = long("trekkvedtak_id"),
             fagomraadeKode = string("fagomraade_kode"),
-            aktiv = boolean("aktiv"),
-            tidspktReg = localDateTime("tidspkt_reg"),
+            tidspktReg = oppdragTidspunkt("tidspkt_reg"),
         )
 
     private fun Row.tilTrekkvedtak(): Trekkvedtak =
         Trekkvedtak(
             id = TrekkvedtakId(long("id")),
-            eksternTrekkId = longOrNull("ekstern_trekk_id"),
+            eksternTrekkId = long("ekstern_trekk_id"),
             trekktypeKode = string("trekktype"),
+            kodeTrekkAlternativ = string("trekkalternativ"),
             kreditorIdTss = stringOrNull("kreditor_tss_id"),
             kreditorTrekkId = stringOrNull("kreditor_trekk_id"),
             kreditorRef = stringOrNull("kreditor_ref"),
@@ -154,7 +235,8 @@ class TrekkvedtakRepository {
             kilde = stringOrNull("kilde"),
             trekkstatus = Trekkstatus.fromString(string("trekkstatus")),
             bruker = string("bruker"),
-            tidspktReg = localDateTime("tidspkt_reg"),
-            mottatt = localDateTime("mottatt"),
+            tidspktReg = oppdragTidspunkt("tidspkt_reg"),
+            mottatt = instant("mottatt"),
+            tidspktReberegnKvalifisert = instant("tidspkt_reberegn_kvalifisert"),
         )
 }

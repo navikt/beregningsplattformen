@@ -41,26 +41,32 @@ class DefaultMQProducer(
         Log.info("Producing message on $queue")
         return mq.transaction { ctx ->
             ctx.clientID = UUID.randomUUID().toString()
-            val producer = ctx.createProducer().apply(config)
-            val textMessage = ctx.createTextMessage(message)
-
-            Tracing.startSpan(
-                "mq.produce",
-                { builder ->
-                    builder
-                        .setSpanKind(SpanKind.PRODUCER)
-                        .setAttribute("messaging.system", "ibmmq")
-                        .setAttribute("messaging.destination", queue.baseQueueName)
-                        .setAttribute("messaging.operation", "send")
-                },
-            ) { span ->
-                Tracing.inject(textMessage)
-                producer.send(queue, textMessage)
-                span.setAttribute("messaging.message_id", textMessage.jmsMessageID)
-            }
-
-            textMessage.jmsMessageID
+            produce(message, ctx, config)
         }
+    }
+
+    fun produce(
+        message: String,
+        context: JMSContext,
+        config: JMSProducer.() -> Unit = {},
+    ): String {
+        val producer = context.createProducer().apply(config)
+        val textMessage = context.createTextMessage(message)
+        Tracing.startSpan(
+            "mq.produce",
+            { builder ->
+                builder
+                    .setSpanKind(SpanKind.PRODUCER)
+                    .setAttribute("messaging.system", "ibmmq")
+                    .setAttribute("messaging.destination", queue.baseQueueName)
+                    .setAttribute("messaging.operation", "send")
+            },
+        ) { span ->
+            Tracing.inject(textMessage)
+            producer.send(queue, textMessage)
+            span.setAttribute("messaging.message_id", textMessage.jmsMessageID)
+        }
+        return textMessage.jmsMessageID
     }
 }
 
@@ -73,8 +79,14 @@ interface MQConsumer :
 open class DefaultMQConsumer(
     private val mq: MQ,
     private val queue: MQQueue,
-    private val onMessage: (TextMessage) -> Unit,
+    private val onMessage: (TextMessage, JMSContext) -> Unit,
 ) : MQConsumer {
+    constructor(
+        mq: MQ,
+        queue: MQQueue,
+        onMessage: (TextMessage) -> Unit,
+    ) : this(mq, queue, { message, _ -> onMessage(message) })
+
     private var context = createContext()
     private var consumer = createConsumer()
 
@@ -91,7 +103,8 @@ open class DefaultMQConsumer(
 
     private fun consume(message: Message) {
         Log.info("Consuming message on ${queue.baseQueueName}")
-        mq.transacted(context) {
+        val receivingContext = context
+        mq.transacted(receivingContext) {
             require(message is TextMessage) {
                 "Expected TextMessage on ${queue.baseQueueName}, received ${message.javaClass.name}"
             }
@@ -101,7 +114,7 @@ open class DefaultMQConsumer(
             ) { span ->
                 try {
                     span.addEvent("message received")
-                    onMessage(message)
+                    onMessage(message, receivingContext)
                     span.addEvent("message processed")
                 } catch (e: Exception) {
                     span.recordException(e)

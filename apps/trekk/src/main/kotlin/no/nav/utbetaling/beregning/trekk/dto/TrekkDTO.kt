@@ -13,7 +13,7 @@ data class TrekkDTO(
 
 @Serializable
 data class Trekk(
-    var id: Long? = null,
+    val id: Long? = null,
     val trekkvedtakId: Long? = null,
     val kodeTrekktype: String,
     val kreditorIdTss: String? = null,
@@ -37,7 +37,7 @@ data class Trekk(
 
 @Serializable
 data class Perioder(
-    val periode: MutableList<Periode> = mutableListOf(),
+    val periode: List<Periode> = emptyList(),
 )
 
 @Serializable
@@ -45,21 +45,19 @@ data class Periode(
     val periodeFomDato: LocalDateJson,
     val periodeTomDato: LocalDateJson? = null,
     val sats: BigDecimalJson? = BigDecimalJson(0.00),
-    val lopenrPeriode: Int,
-    val feilRegPeriode: String,
+    val feilRegPeriode: String, // "J" eller "N"
     val brukerIdPeriode: String,
     val tidsPktRegPeriode: LocalDateTimeJson,
 )
 
 @Serializable
 data class Fagomraader(
-    val fagomraade: MutableList<Fagomraade> = mutableListOf(),
+    val fagomraade: List<Fagomraade> = emptyList(),
 )
 
 @Serializable
 data class Fagomraade(
     val kodeFagomraade: String,
-    val lopenrFagomraade: Int,
-    val feilRegFagomraade: String,
+    val feilRegFagomraade: String, // "J" eller "N"
     val tidsPktRegFagomraade: LocalDateTimeJson,
 )
