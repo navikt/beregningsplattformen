@@ -35,7 +35,7 @@ class TrekkService(
     private val endringsplanlegger = TrekkvedtakEndringsplanlegger()
 
     fun hentTrekkForBruker(fodselsnummer: String): List<TrekkVedtakResponse> =
-        dataSource.transaction(readOnly = true) { session ->
+        dataSource.transaction { session ->
             trekkvedtakRepository
                 .findGjeldendeForDebitor(fodselsnummer, LocalDate.now(clock), session)
                 .map { vedtak ->

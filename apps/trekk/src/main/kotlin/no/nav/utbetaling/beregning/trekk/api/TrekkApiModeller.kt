@@ -2,6 +2,7 @@ package no.nav.utbetaling.beregning.trekk.api
 
 import java.math.BigDecimal
 import java.time.LocalDate
+
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
