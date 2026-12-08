@@ -29,6 +29,7 @@ class TrekkvedtakEndringsplanlegger {
         val eksisterendeFagomraadekoder = eksisterendeFagomraader.map { it.fagomraadeKode }.toSet()
         val mottatteFagomraadekoder =
             mottatteFagomraader
+                .filter { it.feilRegFagomraade != "J" }
                 .map { it.kodeFagomraade }
                 .toSet()
         val (oppdaterteFagomraader, nyeFagomraader) =
@@ -38,8 +39,8 @@ class TrekkvedtakEndringsplanlegger {
             nyePerioder = nyePerioder.filter { it.feilRegPeriode != "J" },
             oppdatertePerioder = oppdatertePerioder.filter { it.feilRegPeriode != "J" },
             fjernedePerioder = eksisterendePerioder.filter { it.datoFom !in mottattePeriodenoekler },
-            nyeFagomraader = nyeFagomraader,
-            oppdaterteFagomraader = oppdaterteFagomraader,
+            nyeFagomraader = nyeFagomraader.filter { it.feilRegFagomraade != "J" },
+            oppdaterteFagomraader = oppdaterteFagomraader.filter { it.feilRegFagomraade != "J" },
             fjernedeFagomraader = eksisterendeFagomraader.filter { it.fagomraadeKode !in mottatteFagomraadekoder },
         )
     }

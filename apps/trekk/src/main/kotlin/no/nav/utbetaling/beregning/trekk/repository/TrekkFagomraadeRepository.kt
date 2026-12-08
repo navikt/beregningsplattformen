@@ -19,14 +19,12 @@ class TrekkFagomraadeRepository {
                     INSERT INTO trekk_i_fagomraade (
                     trekkvedtak_id,
                     fagomraade_kode,
-                    aktiv,
                     tidspkt_reg)
-                    VALUES (:trekkvedtakId, :fagomraadeKode, :aktiv, :tidspktReg)
+                    VALUES (:trekkvedtakId, :fagomraadeKode, :tidspktReg)
                     """.trimIndent(),
                     mapOf(
                         "trekkvedtakId" to trekkFagomraade.trekkvedtakId,
                         "fagomraadeKode" to trekkFagomraade.fagomraadeKode,
-                        "aktiv" to trekkFagomraade.aktiv,
                         "tidspktReg" to trekkFagomraade.tidspktReg.atZone(oppdragTidssone).toOffsetDateTime(),
                     ),
                 ),
@@ -44,7 +42,6 @@ class TrekkFagomraadeRepository {
                     """
                     UPDATE trekk_i_fagomraade
                     SET
-                        aktiv = :aktiv,
                         tidspkt_reg = :tidspktReg
                     WHERE trekkvedtak_id = :trekkvedtakId
                     AND fagomraade_kode = :fagomraadeKode
@@ -52,7 +49,6 @@ class TrekkFagomraadeRepository {
                     mapOf(
                         "trekkvedtakId" to trekkvedtakId.id,
                         "fagomraadeKode" to trekkFagomraade.fagomraadeKode,
-                        "aktiv" to trekkFagomraade.aktiv,
                         "tidspktReg" to trekkFagomraade.tidspktReg.atZone(oppdragTidssone).toOffsetDateTime(),
                     ),
                 ),

@@ -36,17 +36,22 @@ til feilkøen. Andre feil kastes videre slik at MQ-behandlingen kan forsøkes ig
 
 ## Opprettelse og oppdatering
 
+Begge bruker `TrekkvedtakEndringsplanlegger` og de samme metodene for å lagre
+perioder og fagområder. Ved opprettelse inneholder planen bare nye rader,
+uten J-markerte rader.
+
 ```mermaid
 flowchart TD
     A["Validert Trekk"] --> B{"Finnes trekkvedtaket?"}
-    B -->|Nei| C["Lagre nytt trekkvedtak med mottatte perioder og fagområder"]
+    B -->|Nei| C["Lagre nytt trekkvedtak"]
+    C --> J["Lag endringsplan og lagre perioder og fagområder"]
     B -->|Ja| D["Lag endringsplan"]
     D --> E["Oppdater trekkvedtak og synkroniser perioder og fagområder"]
     E --> F{"Kvalifisert for reberegning?"}
     F -->|Ja| G["Oppdater tidspkt_reberegn_kvalifisert"]
     F -->|Nei| H["Knytt bevis til trekkvedtak"]
     G --> H
-    C --> H
+    J --> H
     H --> I["Commit"]
 ```
 
@@ -58,16 +63,21 @@ Oppdrag Z vil kun sende informasjon fra tabellrader med `lopenr = 9999`, men rad
 
 Ved oppdatering identifiserer endringsplanen perioder med startdato og fagområder med kode. 
 Manglende rader fjernes. Perioder med `feilRegPeriode == "J"` fjernes også fra lagret tilstand og hverken opprettes eller oppdateres. 
+Det samme gjelder fagområder med `feilRegFagomraade == "J"`.
 Ved opprettelse av et nytt trekkvedtak lagres bare perioder med `feilRegPeriode == "N"`
 og fagområder med `feilRegFagomraade == "N"`.
 
 `ReberegnEvaluator` reagerer på endringer i saldo, gyldighetsdato, trekkvedtaksstatus, periodedatoer, sats, satstype, feilregistrering og fagområder. 
+Evaluatoren sammenligner lagret tilstand med mottatt tilstand uten J-markerte perioder og fagområder.
+Fjerning av lagrede rader kvalifiserer for reberegning, men gjentatt mottak av samme tilstand gjør ikke det.
 Andre metadata utløser ikke kvalifisering for reberegning av trekkvedtaket. Nye trekkvedtak får kvalifiseringstidspunkt ved opprettelse.
 Tjenesten markerer et mulig behov for reberegning, men utfører ikke selve beregningen.
 
 ## Databasemodell
 
-Modellen viser trekk-tabellene etter Flyway-migrasjonene V1–V3.
+Modellen viser trekk-tabellene etter Flyway-migrasjonene V1–V4.
+Radens tilstedeværelse angir gyldig tilstand. J/N-flagg lagres bare i råmeldingshistorikken,
+ikke som egne kolonner i perioder og fagområdetilordninger.
 Et bevis i `trekkvedtak_historikk` kan eksistere uten kobling til et trekkvedtak.
 
 ```mermaid
@@ -105,7 +115,6 @@ erDiagram
         DATE dato_tom
         NUMERIC sats
         TEXT satstype
-        BOOLEAN feil_reg
         TEXT bruker
         TIMESTAMPTZ tidspkt_reg
     }
@@ -114,7 +123,6 @@ erDiagram
         BIGINT id PK
         BIGINT trekkvedtak_id FK
         TEXT fagomraade_kode
-        BOOLEAN aktiv
         TIMESTAMPTZ tidspkt_reg
     }
 

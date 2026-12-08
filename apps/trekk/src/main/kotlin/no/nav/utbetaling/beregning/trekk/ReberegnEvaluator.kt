@@ -42,14 +42,14 @@ object ReberegnEvaluator {
         val eksisterendePerioder = eksisterende.trekkperioder.associateBy { it.datoFom to it.datoTom }
         val mottattePerioder =
             endret.trekk.perioder.periode
+                .filter { it.feilRegPeriode != "J" }
                 .associateBy { it.periodeFomDato to it.periodeTomDato }
         if (eksisterendePerioder.keys != mottattePerioder.keys) return true
 
         return mottattePerioder.any { (noekkel, periode) ->
             val lagret = eksisterendePerioder.getValue(noekkel)
             lagret.sats.compareTo(requireNotNull(periode.sats)) != 0 ||
-                lagret.satstype != endret.satstype ||
-                lagret.feilReg != (periode.feilRegPeriode == "J")
+                lagret.satstype != endret.satstype
         }
     }
 
@@ -57,12 +57,12 @@ object ReberegnEvaluator {
         eksisterende: Trekkvedtak,
         endret: Trekk,
     ): Boolean {
-        val eksisterendeFagomraader = eksisterende.fagomraader.associateBy { it.fagomraadeKode }
-        val mottatteFagomraader = endret.fagomraader.fagomraade.associateBy { it.kodeFagomraade }
-        if (eksisterendeFagomraader.keys != mottatteFagomraader.keys) return true
-
-        return mottatteFagomraader.any { (kode, fagomraade) ->
-            eksisterendeFagomraader.getValue(kode).aktiv == (fagomraade.feilRegFagomraade == "J")
-        }
+        val eksisterendeFagomraader = eksisterende.fagomraader.map { it.fagomraadeKode }.toSet()
+        val mottatteFagomraader =
+            endret.fagomraader.fagomraade
+                .filter { it.feilRegFagomraade != "J" }
+                .map { it.kodeFagomraade }
+                .toSet()
+        return eksisterendeFagomraader != mottatteFagomraader
     }
 }

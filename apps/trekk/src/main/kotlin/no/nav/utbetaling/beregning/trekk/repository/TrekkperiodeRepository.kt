@@ -22,10 +22,9 @@ class TrekkperiodeRepository {
                     dato_tom,
                     sats,
                     satstype,
-                    feil_reg,
                     bruker,
                     tidspkt_reg)
-                    VALUES (:trekkvedtakId, :datoFom, :datoTom, :sats, :trekksatstype, :feilReg, :bruker, :tidspktReg)
+                    VALUES (:trekkvedtakId, :datoFom, :datoTom, :sats, :trekksatstype, :bruker, :tidspktReg)
                     """.trimIndent(),
                     trekkperiode.parametre(),
                 ),
@@ -46,7 +45,6 @@ class TrekkperiodeRepository {
                         dato_tom = :datoTom,
                         sats = :sats,
                         satstype = :trekksatstype,
-                        feil_reg = :feilReg,
                         bruker = :bruker,
                         tidspkt_reg = :tidspktReg
                     WHERE trekkvedtak_id = :trekkvedtakId
@@ -90,7 +88,6 @@ class TrekkperiodeRepository {
             "datoTom" to datoTom,
             "sats" to sats,
             "trekksatstype" to satstype.name,
-            "feilReg" to feilReg,
             "bruker" to bruker,
             "tidspktReg" to tidspktReg.atZone(oppdragTidssone).toOffsetDateTime(),
         )

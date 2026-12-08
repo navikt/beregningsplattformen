@@ -8,7 +8,6 @@ data class TrekkFagomraade(
     val id: TrekkFagomraadeId? = null,
     val trekkvedtakId: Long,
     val fagomraadeKode: String,
-    val aktiv: Boolean, // true hvis trekkvedtaket er benyttet i fagomraadet
     val tidspktReg: LocalDateTime,
 )
 

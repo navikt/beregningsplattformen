@@ -63,7 +63,7 @@ class TrekkvedtakRepository {
         session.list(
             queryOf(
                 """
-                SELECT id, trekkvedtak_id, fagomraade_kode, aktiv, tidspkt_reg
+                SELECT id, trekkvedtak_id, fagomraade_kode, tidspkt_reg
                 FROM trekk_i_fagomraade
                 WHERE trekkvedtak_id = :trekkvedtakId
                 """.trimIndent(),
@@ -78,7 +78,7 @@ class TrekkvedtakRepository {
         session.list(
             queryOf(
                 """
-                SELECT id, trekkvedtak_id, dato_fom, dato_tom, sats, satstype, feil_reg, bruker, tidspkt_reg
+                SELECT id, trekkvedtak_id, dato_fom, dato_tom, sats, satstype, bruker, tidspkt_reg
                 FROM trekkperiode
                 WHERE trekkvedtak_id = :trekkvedtakId
                 """.trimIndent(),
@@ -205,7 +205,6 @@ class TrekkvedtakRepository {
             datoTom = localDateOrNull("dato_tom"),
             sats = bigDecimal("sats"),
             satstype = SatsType.valueOf(string("satstype")),
-            feilReg = boolean("feil_reg"),
             bruker = string("bruker"),
             tidspktReg = oppdragTidspunkt("tidspkt_reg"),
         )
@@ -215,7 +214,6 @@ class TrekkvedtakRepository {
             id = TrekkFagomraadeId(long("id")),
             trekkvedtakId = long("trekkvedtak_id"),
             fagomraadeKode = string("fagomraade_kode"),
-            aktiv = boolean("aktiv"),
             tidspktReg = oppdragTidspunkt("tidspkt_reg"),
         )
 
