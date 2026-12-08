@@ -94,12 +94,23 @@
                       "skjult": false
                     },
                     "prosentSats": {
-                      "verdi": "44.0",
+                      "verdi": "44",
                       "skjult": false
                     }
                   },
                   "template": "Beregning for forrige år ({aar:heltall}), bruker fast skattesats {prosentSats:prosent}%"
-                }
+                },
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATTESATS_DEFAULT",
+                  "verdier": {
+                    "prosentSats": {
+                      "verdi": "44",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skattesats satt til {prosentSats:prosent}"
+                  }
               ],
               "capacity": {
                 "dayCapacity": [
