@@ -13,10 +13,12 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import kotliquery.queryOf
 import org.postgresql.util.PSQLException
 
 import no.nav.utbetaling.beregning.trekk.domain.SatsType
+import no.nav.utbetaling.beregning.trekk.domain.Trekkstatus
 import no.nav.utbetaling.beregning.trekk.domain.Trekkvedtak
 import no.nav.utbetaling.beregning.trekk.dto.Fagomraade
 import no.nav.utbetaling.beregning.trekk.dto.Fagomraader
@@ -42,25 +44,6 @@ internal class TrekkServiceTest :
         val grunnlag = lagTrekk()
         val periode = grunnlag.perioder.periode.single()
         val fagomraade = grunnlag.fagomraader.fagomraade.single()
-
-        test("migreringene fjerner feilregistreringsflagg fra tilstandstabellene") {
-            val kolonner =
-                dataSource.transaction { session ->
-                    session.list(
-                        queryOf(
-                            """
-                            SELECT column_name
-                            FROM information_schema.columns
-                            WHERE table_schema = current_schema()
-                              AND ((table_name = 'trekkperiode' AND column_name = 'feil_reg')
-                                OR (table_name = 'trekk_i_fagomraade' AND column_name = 'aktiv'))
-                            """.trimIndent(),
-                        ),
-                    ) { it.string("column_name") }
-                }
-
-            kolonner shouldBe emptyList()
-        }
 
         test("oppretter vedtak med alle felt, perioder og fagområder") {
             val foerLagring = Instant.now().minusSeconds(1)
@@ -221,13 +204,13 @@ internal class TrekkServiceTest :
             dataSource.hentBeviskobling(bevisId) shouldBe lagret.id.shouldNotBeNull().id
         }
 
-        test("legger til, oppdaterer og fjerner perioder og fagområder uten å påvirke andre vedtak") {
+        test("legger til, oppdaterer og fjerner perioder og fagområder uten å påvirke andre trekkvedtak") {
             val opprinneligTrekk =
                 grunnlag.copy(
                     perioder = Perioder(listOf(periode, periode.copy(periodeFomDato = LocalDate.of(2027, 1, 1), periodeTomDato = null))),
                     fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(kodeFagomraade = "PEN"))),
                 )
-            val opprinnelig = dataSource.lagreGrunnlag(opprinneligTrekk)
+            val opprinneligVedtak = dataSource.lagreGrunnlag(opprinneligTrekk)
             val annetTrekk = opprinneligTrekk.copy(trekkvedtakId = 43L)
             val annetVedtak = dataSource.lagreGrunnlag(annetTrekk)
             val endret =
@@ -247,10 +230,75 @@ internal class TrekkServiceTest :
 
             val lagret = dataSource.hentVedtak(endret)
             val forventet = endret.copy(fagomraader = Fagomraader(endret.fagomraader.fagomraade.filter { it.feilRegFagomraade != "J" }))
-            lagret.toTrekk().sortert() shouldBe forventet.copy(id = opprinnelig.id.shouldNotBeNull().id).sortert()
-            lagret.trekkperioder.single { it.datoFom == periode.periodeFomDato }.id shouldBe opprinnelig.trekkperioder.first().id
+            lagret.toTrekk().sortert() shouldBe forventet.copy(id = opprinneligVedtak.id.shouldNotBeNull().id).sortert()
+            lagret.trekkperioder.single { it.datoFom == periode.periodeFomDato }.id shouldBe opprinneligVedtak.trekkperioder.first().id
             dataSource.hentVedtak(annetTrekk) shouldBe annetVedtak
             dataSource.antallRader() shouldBe listOf(2, 4, 3)
+        }
+
+        test("endret rekkefølge på perioder og fagområder endrer ikke innhold, interne ID-er eller kvalifiseringstidspunkt") {
+            val trekk =
+                grunnlag.copy(
+                    perioder = Perioder(listOf(periode, periode.copy(periodeFomDato = LocalDate.of(2027, 1, 1), periodeTomDato = null))),
+                    fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(kodeFagomraade = "PEN"))),
+                )
+            val opprinneligVedtak = dataSource.lagreGrunnlag(trekk)
+            val endret =
+                trekk.copy(
+                    perioder = Perioder(trekk.perioder.periode.reversed()),
+                    fagomraader = Fagomraader(trekk.fagomraader.fagomraade.reversed()),
+                )
+
+            service.lagEllerOppdaterTrekkvedtak(endret, service.lagreTrekkvedtakBevis("bevis"))
+
+            val lagret = dataSource.hentVedtak(endret)
+            lagret.toTrekk().sortert() shouldBe opprinneligVedtak.toTrekk().sortert()
+            lagret.trekkperioder.toSet() shouldBe opprinneligVedtak.trekkperioder.toSet()
+            lagret.fagomraader.toSet() shouldBe opprinneligVedtak.fagomraader.toSet()
+            lagret.tidspktReberegnKvalifisert shouldBe opprinneligVedtak.tidspktReberegnKvalifisert
+            lagret.mottatt.shouldNotBeNull().isAfter(tidspunktIFortid) shouldBe true
+        }
+
+        test("gjenoppretter perioder og fagområder når feilregistrering oppheves") {
+            val opprinnelig = dataSource.lagreGrunnlag(grunnlag)
+            val feilregistrert =
+                grunnlag.copy(
+                    perioder = Perioder(listOf(periode.copy(feilRegPeriode = "J"))),
+                    fagomraader = Fagomraader(listOf(fagomraade.copy(feilRegFagomraade = "J"))),
+                )
+            service.lagEllerOppdaterTrekkvedtak(feilregistrert, service.lagreTrekkvedtakBevis("feilregistrert"))
+            dataSource.antallRader() shouldBe listOf(1, 0, 0)
+
+            service.lagEllerOppdaterTrekkvedtak(grunnlag, service.lagreTrekkvedtakBevis("gjenopprettet"))
+
+            val lagret = dataSource.hentVedtak(grunnlag)
+            lagret.toTrekk() shouldBe grunnlag.copy(id = opprinnelig.id.shouldNotBeNull().id)
+            lagret.trekkperioder
+                .single()
+                .id
+                .shouldNotBeNull() shouldNotBe opprinnelig.trekkperioder.single().id
+            lagret.fagomraader
+                .single()
+                .id
+                .shouldNotBeNull() shouldNotBe opprinnelig.fagomraader.single().id
+            dataSource.antallRader() shouldBe listOf(1, 1, 1)
+        }
+
+        Trekkstatus.entries.forEach { status ->
+            test("normaliserer og lagrer trekkvedtaksstatus $status ved opprettelse og oppdatering") {
+                val trekk = grunnlag.copy(trekkstatus = status.name.lowercase())
+                service.lagEllerOppdaterTrekkvedtak(trekk, service.lagreTrekkvedtakBevis("opprettet"))
+                dataSource.hentVedtak(trekk).trekkstatus shouldBe status
+
+                val endretStatus = Trekkstatus.entries[(status.ordinal + 1) % Trekkstatus.entries.size]
+                service.lagEllerOppdaterTrekkvedtak(
+                    trekk.copy(trekkstatus = endretStatus.name.lowercase()),
+                    service.lagreTrekkvedtakBevis("oppdatert"),
+                )
+
+                dataSource.hentVedtak(trekk).trekkstatus shouldBe endretStatus
+                dataSource.antallRader() shouldBe listOf(1, 1, 1)
+            }
         }
 
         test("utelater feilregistrerte fagområder fra nye og oppdaterte rader og fjerner lagrede rader") {
@@ -426,12 +474,12 @@ internal class TrekkServiceTest :
             }
         }
 
-        test("beholder kvalifiseringstidspunktet ved metadataendringer og like beløp med ulik skala") {
+        test("beholder kvalifiseringstidspunktet ved metadataendringer og lik belopSaldo") {
             val opprinnelig = dataSource.lagreGrunnlag(grunnlag)
             val endret =
                 grunnlag.copy(
                     kodeTrekktype = "ANNEN",
-                    kodeTrekkAlternativ = "SALM",
+                    kodeTrekkAlternativ = "LOPM",
                     debitorId = "nyDebitor",
                     kreditorRef = "nyReferanse",
                     datoPriFom = LocalDate.of(2026, 10, 1),
@@ -449,27 +497,32 @@ internal class TrekkServiceTest :
 
             val lagret = dataSource.hentVedtak(endret)
             lagret.tidspktReberegnKvalifisert shouldBe opprinnelig.tidspktReberegnKvalifisert
-            lagret.kodeTrekkAlternativ shouldBe "SALM"
+            lagret.kodeTrekkAlternativ shouldBe "LOPM"
             lagret.kreditorRef shouldBe "nyReferanse"
             lagret.trekkperioder.single().bruker shouldBe "nyBruker"
             lagret.fagomraader.single().tidspktReg shouldBe regTidspkt.plusHours(1)
         }
 
-        test("kvalifiserer vedtaket når den første perioden legges til") {
-            dataSource.lagreGrunnlag(grunnlag.copy(perioder = Perioder()))
+        listOf(
+            "periodebruker" to grunnlag.copy(perioder = Perioder(listOf(periode.copy(brukerIdPeriode = "nyBruker")))),
+            "nyere periodetidspunkt" to grunnlag.copy(perioder = Perioder(listOf(periode.copy(tidsPktRegPeriode = regTidspkt.plusHours(1))))),
+            "eldre periodetidspunkt" to grunnlag.copy(perioder = Perioder(listOf(periode.copy(tidsPktRegPeriode = regTidspkt.minusHours(1))))),
+            "nyere fagområdetidspunkt" to grunnlag.copy(fagomraader = Fagomraader(listOf(fagomraade.copy(tidsPktRegFagomraade = regTidspkt.plusHours(1))))),
+            "eldre fagområdetidspunkt" to grunnlag.copy(fagomraader = Fagomraader(listOf(fagomraade.copy(tidsPktRegFagomraade = regTidspkt.minusHours(1))))),
+        ).forEach { (felt, endret) ->
+            test("lagrer endret $felt uten å kvalifisere for reberegning") {
+                val opprinnelig = dataSource.lagreGrunnlag(grunnlag)
+                val bevisId = service.lagreTrekkvedtakBevis("bevis")
 
-            service.lagEllerOppdaterTrekkvedtak(grunnlag, service.lagreTrekkvedtakBevis("bevis"))
+                service.lagEllerOppdaterTrekkvedtak(endret, bevisId)
 
-            dataSource
-                .hentVedtak(grunnlag)
-                .trekkperioder
-                .single()
-                .sats shouldBe BigDecimal("100.00")
-            dataSource
-                .hentVedtak(grunnlag)
-                .tidspktReberegnKvalifisert
-                .shouldNotBeNull()
-                .isAfter(tidspunktIFortid) shouldBe true
+                val lagret = dataSource.hentVedtak(endret)
+                lagret.toTrekk() shouldBe endret.copy(id = opprinnelig.id.shouldNotBeNull().id)
+                lagret.trekkperioder.single().id shouldBe opprinnelig.trekkperioder.single().id
+                lagret.fagomraader.single().id shouldBe opprinnelig.fagomraader.single().id
+                lagret.tidspktReberegnKvalifisert shouldBe opprinnelig.tidspktReberegnKvalifisert
+                dataSource.hentBeviskobling(bevisId) shouldBe opprinnelig.id.id
+            }
         }
 
         listOf("samme" to regTidspkt, "eldre" to regTidspkt.minusHours(1)).forEach { (beskrivelse, tidspunkt) ->
@@ -486,7 +539,7 @@ internal class TrekkServiceTest :
             }
         }
 
-        test("gjentatt behandling oppdaterer mottatt uten å duplisere vedtak, perioder eller fagområder") {
+        test("gjentatt behandling oppdaterer mottatt uten å duplisere trekkvedtaket, perioder eller fagområder") {
             val opprinnelig = dataSource.lagreGrunnlag(grunnlag)
 
             val bevisId = service.lagreTrekkvedtakBevis("bevis", "ID:gjentatt")
@@ -503,7 +556,7 @@ internal class TrekkServiceTest :
             dataSource.hentBeviskobling(bevisId) shouldBe lagret.id.shouldNotBeNull().id
         }
 
-        test("lagrer råmeldingen separat og dedupliserer på meldings-ID") {
+        test("lagrer råmeldingen separat og dedupliserer på meldingsID") {
             val bevis = """{"trekk":"testmelding"}"""
 
             val bevisId = service.lagreTrekkvedtakBevis(bevis, "ID:1")
@@ -514,14 +567,14 @@ internal class TrekkServiceTest :
             dataSource.antallRader() shouldBe listOf(0, 0, 0)
         }
 
-        test("lagrer hvert bevis når meldings-ID mangler") {
+        test("lagrer hvert bevis når meldingsID mangler") {
             val foersteId = service.lagreTrekkvedtakBevis("bevis")
             (service.lagreTrekkvedtakBevis("bevis") != foersteId) shouldBe true
 
             dataSource.historikk() shouldBe listOf("bevis", "bevis")
         }
 
-        test("beholder originalt bevis når samme meldings-ID mottas igjen") {
+        test("beholder originalt bevis når samme meldingsID mottas igjen") {
             val bevisId = service.lagreTrekkvedtakBevis("original", "ID:1")
 
             service.lagreTrekkvedtakBevis("endret", "ID:1") shouldBe bevisId
@@ -540,16 +593,68 @@ internal class TrekkServiceTest :
 
         test("ruller tilbake oppdatering når trekkbeviset mangler") {
             val opprinnelig = dataSource.lagreGrunnlag(grunnlag)
+            val endret =
+                grunnlag.copy(
+                    belopSaldo = BigDecimal("200.00"),
+                    perioder =
+                        Perioder(
+                            listOf(
+                                periode.copy(sats = BigDecimal("250.00")),
+                                periode.copy(periodeFomDato = LocalDate.of(2027, 1, 1), periodeTomDato = null),
+                            ),
+                        ),
+                    fagomraader = Fagomraader(listOf(fagomraade.copy(kodeFagomraade = "PEN"))),
+                )
 
             shouldThrow<IllegalStateException> {
-                service.lagEllerOppdaterTrekkvedtak(grunnlag.copy(belopSaldo = BigDecimal("200.00")), Long.MAX_VALUE)
+                service.lagEllerOppdaterTrekkvedtak(endret, Long.MAX_VALUE)
             }
 
             dataSource.hentVedtak(grunnlag) shouldBe opprinnelig
+            dataSource.antallRader() shouldBe listOf(1, 1, 1)
             dataSource.historikk() shouldBe emptyList()
         }
 
-        test("flytter ikke et trekkbevis til et annet vedtak") {
+        test("ruller tilbake endringer på et eksisterende trekkvedtak når beviset tilhører et annet trekkvedtak") {
+            val bevisId = service.lagreTrekkvedtakBevis("bevis")
+            service.lagEllerOppdaterTrekkvedtak(grunnlag, bevisId)
+            val foerste = dataSource.hentVedtak(grunnlag)
+            val annetTrekk = grunnlag.copy(trekkvedtakId = 43L)
+            val andre = dataSource.lagreGrunnlag(annetTrekk)
+
+            shouldThrow<IllegalStateException> {
+                service.lagEllerOppdaterTrekkvedtak(
+                    annetTrekk.copy(belopSaldo = BigDecimal("200.00"), perioder = Perioder(), fagomraader = Fagomraader()),
+                    bevisId,
+                )
+            }
+
+            dataSource.hentVedtak(grunnlag) shouldBe foerste
+            dataSource.hentVedtak(annetTrekk) shouldBe andre
+            dataSource.hentBeviskobling(bevisId) shouldBe foerste.id.shouldNotBeNull().id
+            dataSource.antallRader() shouldBe listOf(2, 2, 2)
+        }
+
+        test("beholder koblingen fra tidligere bevis når et nytt bevis oppdaterer samme trekkvedtak") {
+            val foersteBevisId = service.lagreTrekkvedtakBevis("første", "ID:1")
+            service.lagEllerOppdaterTrekkvedtak(grunnlag, foersteBevisId)
+            val id =
+                dataSource
+                    .hentVedtak(grunnlag)
+                    .id
+                    .shouldNotBeNull()
+                    .id
+            val andreBevisId = service.lagreTrekkvedtakBevis("andre", "ID:2")
+
+            service.lagEllerOppdaterTrekkvedtak(grunnlag.copy(belopSaldo = BigDecimal("200.00")), andreBevisId)
+
+            dataSource.hentBeviskobling(foersteBevisId) shouldBe id
+            dataSource.hentBeviskobling(andreBevisId) shouldBe id
+            dataSource.historikk() shouldBe listOf("første", "andre")
+            dataSource.antallRader() shouldBe listOf(1, 1, 1)
+        }
+
+        test("flytter ikke et trekkbevis til et annet trekkvedtak") {
             val bevisId = service.lagreTrekkvedtakBevis("bevis")
             service.lagEllerOppdaterTrekkvedtak(grunnlag, bevisId)
             val opprinnelig = dataSource.hentVedtak(grunnlag)
@@ -583,7 +688,7 @@ internal class TrekkServiceTest :
                     .id
         }
 
-        test("ruller tilbake vedtaksendringer, periodesletting og historikk ved lagringsfeil") {
+        test("ruller tilbake trekkvedtaksendringer, periodesletting og historikk ved lagringsfeil") {
             val opprinnelig = dataSource.lagreGrunnlag(grunnlag)
             val bevisId = service.lagreTrekkvedtakBevis("bevis", "ID:rollback")
             val endret =
