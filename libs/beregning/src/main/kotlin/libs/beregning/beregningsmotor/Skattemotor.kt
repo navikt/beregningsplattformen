@@ -400,7 +400,7 @@ class Skattemotor {
                                     mapOf(
                                         "trekktabell" verdi tabellNummer,
                                         "trekkgrunnlag" verdi totalGrunnlag,
-                                        "dager" verdi totalDager,
+                                        "skattedager" verdi totalDager,
                                         "totalSkatt" verdi totalSkatt,
                                         "skattegrunnlag" verdi periode.skatteGrunnlag,
                                         "lokalSkatt" verdi lokalSkatt,

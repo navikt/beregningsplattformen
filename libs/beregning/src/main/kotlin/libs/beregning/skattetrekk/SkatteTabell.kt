@@ -15,10 +15,10 @@ private const val TREKKRUTINE_PACKAGE_PREFIX = "no.skatteetaten.fastsetting.form
 object SkatteTabell {
     fun beregnTabellTrekk(
         tabellNummer: String,
-        dager: Int,
+        skattedager: Int,
         trekkgrunnlag: BigDecimal,
     ): TabelltrekkBeregning {
-        val periodeForTrekktabell = periodeForTrekktabell(dager)
+        val periodeForTrekktabell = periodeForTrekktabell(skattedager)
         val periode = periodeForTrekktabell.periode
         val trekkgrunnlagLong = trekkgrunnlag.intRound().toLong()
 
@@ -39,11 +39,11 @@ object SkatteTabell {
                 PeriodeForTrekktabell.PERIODE_UKER_D -> (beregnTrekkBelop(tabellNummer, periode, trekkgrunnlagLong / 3) * 3)
                 PeriodeForTrekktabell.PERIODE_4_UKER_E -> (beregnTrekkBelop(tabellNummer, periode, trekkgrunnlagLong / 2) * 2)
                 PeriodeForTrekktabell.PERIODE_FLERE_MAANEDER_F -> {
-                    val maaneder = Math.round(dager / 30.0)
+                    val maaneder = Math.round(skattedager / 30.0)
                     (beregnTrekkBelop(tabellNummer, periode, trekkgrunnlagLong / maaneder) * maaneder)
                 }
                 PeriodeForTrekktabell.PERIODE_FLERE_UKER_G -> {
-                    val uker = Math.round(dager / 7.0)
+                    val uker = Math.round(skattedager / 7.0)
                     (beregnTrekkBelop(tabellNummer, periode, trekkgrunnlagLong / uker) * uker)
                 }
             }

@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/node-build-push-image.yaml@f76a78f10742990ced901927ed5113f6a0803961 # ratchet:navikt/beregningsplattform-gha-workflows/.github/workflows/node-build-push-image.yaml@v1.1.4
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/node-build-push-image.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # ratchet:navikt/beregningsplattform-gha-workflows/.github/workflows/node-build-push-image.yaml@v1.1.5
     with:
       project-directory: apps/lab/frontend
       docker-context: apps/lab/frontend
@@ -40,7 +40,7 @@ jobs:
       id-token: write
       pull-requests: write
       deployments: write
-    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/nais-deploy.yaml@f76a78f10742990ced901927ed5113f6a0803961 # ratchet:navikt/beregningsplattform-gha-workflows/.github/workflows/nais-deploy.yaml@v1.1.4
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/nais-deploy.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # ratchet:navikt/beregningsplattform-gha-workflows/.github/workflows/nais-deploy.yaml@v1.1.5
     with:
       cluster: dev-gcp
       resource: apps/lab/frontend/.nais/naiserator-dev.yaml

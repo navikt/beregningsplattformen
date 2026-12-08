@@ -1163,11 +1163,11 @@ class SkattemotorTest :
 
             // Verify the tabelltrekk was calculated with correct values from ekstraInfo
             val trekkgrunnlag = BigDecimal(tabellEkstraInfo.verdier["trekkgrunnlag"]!!.verdi)
-            val dager = tabellEkstraInfo.verdier["dager"]!!.verdi.toInt()
+            val skattedager = tabellEkstraInfo.verdier["skattedager"]!!.verdi.toInt()
             val totalSkatt = BigDecimal(tabellEkstraInfo.verdier["totalSkatt"]!!.verdi)
 
             // Verify the tabelltrekk was calculated with those exact values
-            val forventetBeregning = SkatteTabell.beregnTabellTrekk(tabellNummer, dager, trekkgrunnlag)
+            val forventetBeregning = SkatteTabell.beregnTabellTrekk(tabellNummer, skattedager, trekkgrunnlag)
             totalSkatt shouldBe forventetBeregning.trekkbeloep
             tabellSkattLinje.beloep shouldBe -totalSkatt
         }

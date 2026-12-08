@@ -83,7 +83,7 @@ sealed interface EkstraInfo {
                 " (oppdrag: {oppdragFaggruppe} vs {allokertFaggruppe})",
         ),
         SKATT_TABELL_HOVEDARBEIDSGIVER(
-            "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, arbeidsdager {dager:heltall}," +
+            "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}," +
                 " total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}",
         ),
         SKATT_TABELL_VERDIBEREGNET_PARTISJON(
