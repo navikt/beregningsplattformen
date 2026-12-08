@@ -113,12 +113,17 @@ internal object InnsendteFeltMetrikker {
             "oppdrag-110.kodeAksjon",
             "oppdrag-110.kodeEndring",
             "oppdrag-110.utbetFrekvens",
+            "oppdrag-110.kodeStatus",
             "oppdrag-110.avstemming-115.kodeKomponent",
             "oppdrag-110.oppdrags-linje-150.typeSats",
             "oppdrag-110.oppdrags-linje-150.brukKjoreplan",
             "oppdrag-110.oppdrags-linje-150.fradragTillegg",
             "oppdrag-110.oppdrags-linje-150.kodeEndringLinje",
             "oppdrag-110.oppdrags-linje-150.kodeKlassifik",
+            "oppdrag-110.oppdrags-linje-150.kodeStatusLinje",
+            "oppdrag-110.oppdrags-linje-150.typeSoknad",
+            "oppdrag-110.oppdrags-linje-150.kodeArbeidsgiver",
+            "oppdrag-110.oppdrags-linje-150.grad-170.typeGrad",
             "oppdrag-110.oppdrags-enhet-120.typeEnhet",
         )
 
