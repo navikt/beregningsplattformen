@@ -1,0 +1,178 @@
+{
+  "periode": {
+    "fom": "2026-12-01",
+    "tom": "2026-12-13"
+  },
+  "beregninger": [
+    {
+      "periode": {
+        "fom": "2026-12-01",
+        "tom": "2026-12-13"
+      },
+      "status": "BEREGNET",
+      "statusflagg": [],
+      "overfoeres": "2027-12-15",
+      "fagomraade": "AAP",
+      "gjelder": 1,
+      "beregnet": "2027-12-15T12:00",
+      "delberegninger": [
+        {
+          "oppdragId": 0,
+          "columns": [
+            "2026-12-01",
+            "2026-12-02",
+            "2026-12-03",
+            "2026-12-04",
+            "2026-12-05",
+            "2026-12-06",
+            "2026-12-07",
+            "2026-12-08",
+            "2026-12-09",
+            "2026-12-10",
+            "2026-12-11",
+            "2026-12-12",
+            "2026-12-13"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                2000,
+                2000,
+                2000,
+                2000,
+                0,
+                0,
+                2000,
+                2000,
+                2000,
+                2000,
+                2000,
+                0,
+                0
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  2000,
+                  2000,
+                  2000,
+                  2000,
+                  0,
+                  0,
+                  2000,
+                  2000,
+                  2000,
+                  2000,
+                  2000,
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 2000,
+              "oppdragslinjekjedeId": -1,
+              "kodeKlasse": "AAPUAA"
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000",
+              "columnValues": [],
+              "rowValue": -7920,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TREKK_PROSENT",
+                  "verdier": {
+                    "inntektsAar": {
+                      "verdi": "2026",
+                      "skjult": false
+                    },
+                    "grunnlag": {
+                      "verdi": "18000",
+                      "skjult": false
+                    },
+                    "utstedtDato": {
+                      "verdi": "2026-01-15",
+                      "skjult": false
+                    },
+                    "prosentSats": {
+                      "verdi": "30.0",
+                      "skjult": false
+                    },
+                    "skattekortIdentifikator": {
+                      "verdi": "1",
+                      "skjult": false
+                    }
+                  },
+                  "template": "type: ProsentSkatteTrekk, inntektsår: {inntektsAar:heltall}, grunnlag: {grunnlag:beloep}, utstedt-dato: {utstedtDato:dato}, prosentSats: {prosentSats:prosent}, skattekort-identifikator: {skattekortIdentifikator}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  2000,
+                  2000,
+                  2000,
+                  2000,
+                  0,
+                  0,
+                  2000,
+                  2000,
+                  2000,
+                  2000,
+                  2000,
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "PROSENT",
+              "sats": 30.0
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-12-01",
+            "tom": "2026-12-13"
+          },
+          "ekstraInfo": [],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              2000,
+              2000,
+              2000,
+              2000,
+              0,
+              0,
+              2000,
+              2000,
+              2000,
+              2000,
+              2000,
+              0,
+              0
+            ],
+            "rowValue": -7920,
+            "ekstra": []
+          },
+          "sumColumn": [
+            18000,
+            -7920
+          ]
+        }
+      ],
+      "beloepTilUtbetaling": 10080,
+      "ekstraInfo": []
+    }
+  ],
+  "saldoBoetter": [],
+  "satsBoetter": [],
+  "initielleSaldoBoetter": [],
+  "initielleSatsBoetter": []
+}
