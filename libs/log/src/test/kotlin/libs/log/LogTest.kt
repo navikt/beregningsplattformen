@@ -13,83 +13,50 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import io.kotest.matchers.string.shouldEndWith
 import libs.log.Log
-import libs.log.LogJsonEncoder
-import libs.log.LogTcpAppender
+import net.logstash.logback.appender.LogstashTcpSocketAppender
+import net.logstash.logback.encoder.LogstashEncoder
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 
 class LogTest :
     FunSpec({
-        test("skal kode loggmeldinger som JSON med forventede felt") {
-            val encoder = LogJsonEncoder()
-
-            val json = encoder.encode(event("hello")).toString(Charsets.UTF_8)
-
-            json shouldContain "\"message\":\"hello\""
-            json shouldContain "\"logger_name\":\"test.Logger\""
-            json shouldContain "\"thread_name\":\"main\""
-            json shouldContain "\"level\":\"INFO\""
-            json shouldContain "\"level_value\":20000"
-            json shouldEndWith "\n"
-        }
-
-        test("skal escape spesialtegn i meldinger") {
-            val json = LogJsonEncoder().encode(event("line1\nline2\ttab\"quote\\path\r")).toString(Charsets.UTF_8)
-
-            json shouldContain "line1\\nline2\\ttab\\\"quote\\\\path\\r"
-        }
-
-        test("skal inkludere MDC fra tidspunktet hendelsen ble opprettet") {
+        test("skal sende logghendelse over TCP med egendefinerte felt og æøå i meldingen") {
             val previousMdc = MDC.getCopyOfContextMap()
-            try {
-                MDC.put("callId", "abc-123")
-                val loggingEvent = event("x")
-                MDC.clear()
-
-                val json = LogJsonEncoder().encode(loggingEvent).toString(Charsets.UTF_8)
-
-                json shouldContain "\"callId\":\"abc-123\""
-            } finally {
-                MDC.clear()
-                previousMdc?.let(MDC::setContextMap)
-            }
-        }
-
-        test("skal inkludere egendefinerte felt") {
+            val loggerContext = LoggerFactory.getILoggerFactory() as LoggerContext
+            val loopback = InetAddress.getByName("127.0.0.1")
             val encoder =
-                LogJsonEncoder().apply {
+                LogstashEncoder().apply {
+                    context = loggerContext
                     customFields = """{"app":"lab"}"""
                 }
-
-            val json = encoder.encode(event("x")).toString(Charsets.UTF_8)
-
-            json shouldContain "\"app\":\"lab\""
-        }
-
-        test("skal skrive logghendelser til en TCP-socket") {
-            ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
-                server.soTimeout = 5_000
-                val appender =
-                    LogTcpAppender().apply {
-                        context = LoggerFactory.getILoggerFactory() as LoggerContext
-                        destination = "localhost:${server.localPort}"
-                        encoder = LogJsonEncoder().apply { start() }
-                    }
-                try {
+            val appender =
+                LogstashTcpSocketAppender().apply {
+                    context = loggerContext
+                    setEncoder(encoder)
+                }
+            try {
+                ServerSocket(0, 1, loopback).use { server ->
+                    server.soTimeout = 5_000
+                    appender.addDestination("127.0.0.1:${server.localPort}")
                     appender.start()
                     server.accept().use { client ->
                         client.soTimeout = 5_000
-                        appender.doAppend(event("tcp-test"))
+                        MDC.put("callId", "abc-123")
+                        appender.doAppend(event("tcp-test æøå"))
 
                         val received = client.getInputStream().bufferedReader().readLine()
 
-                        received shouldContain "\"message\":\"tcp-test\""
+                        received shouldContain "\"message\":\"tcp-test æøå\""
+                        received shouldContain "\"app\":\"lab\""
+                        received shouldContain "\"callId\":\"abc-123\""
+                        received shouldContain "\"@timestamp\":"
                     }
-                } finally {
-                    appender.stop()
                 }
+            } finally {
+                appender.stop()
+                MDC.clear()
+                previousMdc?.let(MDC::setContextMap)
             }
         }
 

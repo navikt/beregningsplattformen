@@ -1,20 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
     <appender name="json" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder class="libs.log.LogJsonEncoder"/>
-    </appender>
-
-    <appender name="secureLog" class="libs.log.LogTcpAppender">
-        <destination>team-logs.nais-system:5170</destination>
-        <encoder class="libs.log.LogJsonEncoder">
-            <customFields>{"google_cloud_project":"${GOOGLE_CLOUD_PROJECT}","nais_namespace_name":"beregningsplattform","nais_pod_name":"${HOSTNAME}","nais_container_name":"beregningsplattformen-lab-backend"}</customFields>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <includeContext>false</includeContext>
         </encoder>
     </appender>
 
-    <appender name="auditLog" class="libs.log.LogTcpAppender">
+    <appender name="secureLog" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
         <destination>team-logs.nais-system:5170</destination>
-        <encoder class="libs.log.LogJsonEncoder">
-            <customFields>{"google_cloud_project":"${GOOGLE_CLOUD_PROJECT}","nais_namespace_name":"beregningsplattform","nais_pod_name":"${HOSTNAME}","nais_container_name":"beregningsplattformen-lab-backend","team_audit":"beregningsplattform"}</customFields>
+        <keepAliveDuration>30 seconds</keepAliveDuration>
+        <writeTimeout>1 minute</writeTimeout>
+        <reconnectionDelay>1 second</reconnectionDelay>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <includeContext>false</includeContext>
+            <customFields>{"google_cloud_project":"${GOOGLE_CLOUD_PROJECT}","nais_namespace_name":"${NAIS_NAMESPACE}","nais_pod_name":"${NAIS_POD_NAME}","nais_container_name":"${NAIS_APP_NAME}"}</customFields>
+        </encoder>
+    </appender>
+
+    <appender name="auditLog" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <destination>team-logs.nais-system:5170</destination>
+        <keepAliveDuration>30 seconds</keepAliveDuration>
+        <writeTimeout>1 minute</writeTimeout>
+        <reconnectionDelay>1 second</reconnectionDelay>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <includeContext>false</includeContext>
+            <customFields>{"google_cloud_project":"${GOOGLE_CLOUD_PROJECT}","nais_namespace_name":"${NAIS_NAMESPACE}","nais_pod_name":"${NAIS_POD_NAME}","nais_container_name":"${NAIS_APP_NAME}","team_audit":"beregningsplattform"}</customFields>
         </encoder>
     </appender>
 
