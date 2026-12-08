@@ -1,10 +1,15 @@
 package no.nav.utbetaling.beregning.trekk
 
+import java.time.Clock
+import java.time.LocalDate
 import javax.sql.DataSource
 
 import kotliquery.TransactionalSession
 import libs.log.Log
 
+import no.nav.utbetaling.beregning.trekk.api.TrekkFagomraadeResponse
+import no.nav.utbetaling.beregning.trekk.api.TrekkVedtakResponse
+import no.nav.utbetaling.beregning.trekk.api.TrekkperiodeResponse
 import no.nav.utbetaling.beregning.trekk.domain.SatsType
 import no.nav.utbetaling.beregning.trekk.domain.Trekkvedtak
 import no.nav.utbetaling.beregning.trekk.domain.TrekkvedtakId
@@ -17,6 +22,7 @@ import no.nav.utbetaling.beregning.trekk.utils.SqlUtils.transaction
 import no.nav.utbetaling.beregning.trekk.utils.TrekkConverter.toTrekkFagomraade
 import no.nav.utbetaling.beregning.trekk.utils.TrekkConverter.toTrekkVedtak
 import no.nav.utbetaling.beregning.trekk.utils.TrekkConverter.toTrekkperiode
+import no.nav.utbetaling.beregning.trekk.utils.oppdragTidssone
 
 class TrekkService(
     private val dataSource: DataSource,
@@ -24,8 +30,35 @@ class TrekkService(
     private val trekkvedtakRepository: TrekkvedtakRepository = TrekkvedtakRepository(),
     private val trekkperiodeRepository: TrekkperiodeRepository = TrekkperiodeRepository(),
     private val trekkFagomraadeRepository: TrekkFagomraadeRepository = TrekkFagomraadeRepository(),
+    private val clock: Clock = Clock.system(oppdragTidssone),
 ) {
     private val endringsplanlegger = TrekkvedtakEndringsplanlegger()
+
+    fun hentTrekkForBruker(fodselsnummer: String): List<TrekkVedtakResponse> =
+        dataSource.transaction(readOnly = true) { session ->
+            trekkvedtakRepository
+                .findGjeldendeForDebitor(fodselsnummer, LocalDate.now(clock), session)
+                .map { vedtak ->
+                    TrekkVedtakResponse(
+                        id = checkNotNull(vedtak.id).id,
+                        eksternTrekkId = vedtak.eksternTrekkId,
+                        trekktypeKode = vedtak.trekktypeKode,
+                        belopSaldo = vedtak.belopSaldo,
+                        gyldigTom = vedtak.gyldigTom,
+                        datoPriFom = vedtak.datoPriFom,
+                        trekkperioder =
+                            vedtak.trekkperioder.map { periode ->
+                                TrekkperiodeResponse(
+                                    datoFom = periode.datoFom,
+                                    datoTom = periode.datoTom,
+                                    sats = periode.sats,
+                                    satstype = periode.satstype.name,
+                                )
+                            },
+                        fagomraader = vedtak.fagomraader.map { fagomraade -> TrekkFagomraadeResponse(fagomraade.fagomraadeKode) },
+                    )
+                }
+        }
 
     fun lagreTrekkvedtakBevis(
         trekkJson: String,

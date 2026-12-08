@@ -10,6 +10,7 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
+import io.ktor.server.auth.authenticate
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
@@ -21,6 +22,8 @@ import libs.mq.DefaultMQ
 import libs.mq.MQConfig
 
 import no.nav.utbetaling.beregning.trekk.Metrics.prometheusMeterRegistry
+import no.nav.utbetaling.beregning.trekk.api.TrekkApi
+import no.nav.utbetaling.beregning.trekk.config.AUTHENTICATION_NAME
 import no.nav.utbetaling.beregning.trekk.config.ApplicationState
 import no.nav.utbetaling.beregning.trekk.config.PropertiesConfig
 import no.nav.utbetaling.beregning.trekk.config.applicationLifecycleConfig
@@ -28,6 +31,7 @@ import no.nav.utbetaling.beregning.trekk.config.commonConfig
 import no.nav.utbetaling.beregning.trekk.config.internalNaisRoutes
 import no.nav.utbetaling.beregning.trekk.config.loadEnv
 import no.nav.utbetaling.beregning.trekk.config.securityConfig
+import no.nav.utbetaling.beregning.trekk.config.trekkApiConfig
 import no.nav.utbetaling.beregning.trekk.mq.TrekkConsumer
 
 fun main() {
@@ -38,11 +42,16 @@ private fun Application.trekk() {
     PropertiesConfig.load(environment.config.loadEnv())
     val applicationState = ApplicationState()
     val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
+    val trekkService = TrekkService(dataSource)
 
     applicationLifecycleConfig(applicationState)
     commonConfig()
     securityConfig(PropertiesConfig.azureAdProperties)
+    trekkApiConfig()
     routing {
+        authenticate(AUTHENTICATION_NAME) {
+            with(TrekkApi(trekkService)) { hentTrekkForBruker() }
+        }
         internalNaisRoutes(
             applicationState,
             readynessCheck = { applicationState.ready && withContext(Dispatchers.IO) { dataSource.isHealthy() } },
@@ -67,7 +76,7 @@ private fun Application.trekk() {
 
     val trekkConsumer =
         TrekkConsumer(
-            trekkService = TrekkService(dataSource),
+            trekkService = trekkService,
             mq = mqConfig,
             listenerQueue = MQQueue(PropertiesConfig.mqProperties.trekkQueue),
             errorQueue = MQQueue(PropertiesConfig.mqProperties.trekkfeilQueue),

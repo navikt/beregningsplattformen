@@ -1,5 +1,7 @@
 package no.nav.utbetaling.beregning.trekk.repository
 
+import java.time.LocalDate
+
 import kotliquery.Row
 import kotliquery.TransactionalSession
 import kotliquery.queryOf
@@ -16,6 +18,64 @@ import no.nav.utbetaling.beregning.trekk.utils.oppdragTidspunkt
 import no.nav.utbetaling.beregning.trekk.utils.oppdragTidssone
 
 class TrekkvedtakRepository {
+    fun findGjeldendeForDebitor(
+        debitorId: String,
+        dato: LocalDate,
+        session: TransactionalSession,
+    ): List<Trekkvedtak> {
+        val vedtak = linkedMapOf<Long, Trekkvedtak>()
+        val perioder = mutableMapOf<Long, LinkedHashMap<Long, Trekkperiode>>()
+        val fagomraader = mutableMapOf<Long, LinkedHashMap<Long, TrekkFagomraade>>()
+
+        session.list(
+            queryOf(
+                """
+                SELECT tv.*,
+                       tp.id AS oppslag_periode_id,
+                       tp.dato_fom AS oppslag_periode_dato_fom,
+                       tp.dato_tom AS oppslag_periode_dato_tom,
+                       tp.sats AS oppslag_periode_sats,
+                       tp.satstype AS oppslag_periode_satstype,
+                       tp.bruker AS oppslag_periode_bruker,
+                       tp.tidspkt_reg AS oppslag_periode_tidspkt_reg,
+                       tif.id AS oppslag_fagomraade_id,
+                       tif.fagomraade_kode AS oppslag_fagomraade_kode,
+                       tif.tidspkt_reg AS oppslag_fagomraade_tidspkt_reg
+                FROM trekkvedtak tv
+                JOIN trekkperiode tp ON tp.trekkvedtak_id = tv.id
+                LEFT JOIN trekk_i_fagomraade tif ON tif.trekkvedtak_id = tv.id
+                WHERE tv.debitor_id = :debitorId
+                  AND tv.trekkstatus = 'LOPE'
+                  AND (tv.gyldig_tom IS NULL OR tv.gyldig_tom >= :dato)
+                  AND tp.dato_fom <= :dato
+                  AND (tp.dato_tom IS NULL OR tp.dato_tom >= :dato)
+                ORDER BY tv.id, tp.id, tif.id
+                """.trimIndent(),
+                mapOf("debitorId" to debitorId, "dato" to dato),
+            ),
+        ) { row ->
+            val trekkvedtak = row.tilTrekkvedtak()
+            val trekkvedtakId = checkNotNull(trekkvedtak.id).id
+            vedtak.putIfAbsent(trekkvedtakId, trekkvedtak)
+
+            val periode = row.tilOppslagTrekkperiode(trekkvedtakId)
+            perioder.getOrPut(trekkvedtakId) { linkedMapOf() }.putIfAbsent(checkNotNull(periode.id).id, periode)
+
+            row.longOrNull("oppslag_fagomraade_id")?.let { fagomraadeId ->
+                fagomraader
+                    .getOrPut(trekkvedtakId) { linkedMapOf() }
+                    .putIfAbsent(fagomraadeId, row.tilOppslagTrekkFagomraade(trekkvedtakId, fagomraadeId))
+            }
+        }
+
+        return vedtak.map { (id, trekkvedtak) ->
+            trekkvedtak.copy(
+                trekkperioder = perioder[id]?.values?.toList().orEmpty(),
+                fagomraader = fagomraader[id]?.values?.toList().orEmpty(),
+            )
+        }
+    }
+
     fun existsByOsId(
         eksternTrekkId: Long,
         session: TransactionalSession,
@@ -207,6 +267,29 @@ class TrekkvedtakRepository {
             satstype = SatsType.valueOf(string("satstype")),
             bruker = string("bruker"),
             tidspktReg = oppdragTidspunkt("tidspkt_reg"),
+        )
+
+    private fun Row.tilOppslagTrekkperiode(trekkvedtakId: Long): Trekkperiode =
+        Trekkperiode(
+            id = TrekkperiodeId(long("oppslag_periode_id")),
+            trekkvedtakId = trekkvedtakId,
+            datoFom = localDate("oppslag_periode_dato_fom"),
+            datoTom = localDateOrNull("oppslag_periode_dato_tom"),
+            sats = bigDecimal("oppslag_periode_sats"),
+            satstype = SatsType.valueOf(string("oppslag_periode_satstype")),
+            bruker = string("oppslag_periode_bruker"),
+            tidspktReg = oppdragTidspunkt("oppslag_periode_tidspkt_reg"),
+        )
+
+    private fun Row.tilOppslagTrekkFagomraade(
+        trekkvedtakId: Long,
+        fagomraadeId: Long,
+    ): TrekkFagomraade =
+        TrekkFagomraade(
+            id = TrekkFagomraadeId(fagomraadeId),
+            trekkvedtakId = trekkvedtakId,
+            fagomraadeKode = string("oppslag_fagomraade_kode"),
+            tidspktReg = oppdragTidspunkt("oppslag_fagomraade_tidspkt_reg"),
         )
 
     private fun Row.tilTrekkFagomraade(): TrekkFagomraade =
