@@ -87,30 +87,18 @@
               "ekstra": [
                 {
                   "type": "TekstEkstraInfo",
-                  "grunn": "SKATT_TREKK_PROSENT",
+                  "grunn": "SKATTESATS_FORRIGE_AAR",
                   "verdier": {
-                    "inntektsAar": {
+                    "aar": {
                       "verdi": "2026",
                       "skjult": false
                     },
-                    "grunnlag": {
-                      "verdi": "18000",
-                      "skjult": false
-                    },
-                    "utstedtDato": {
-                      "verdi": "2026-01-15",
-                      "skjult": false
-                    },
                     "prosentSats": {
-                      "verdi": "30.0",
-                      "skjult": false
-                    },
-                    "skattekortIdentifikator": {
-                      "verdi": "1",
+                      "verdi": "44.0",
                       "skjult": false
                     }
                   },
-                  "template": "type: ProsentSkatteTrekk, inntektsår: {inntektsAar:heltall}, grunnlag: {grunnlag:beloep}, utstedt-dato: {utstedtDato:dato}, prosentSats: {prosentSats:prosent}, skattekort-identifikator: {skattekortIdentifikator}"
+                  "template": "Beregning for forrige år ({aar:heltall}), bruker fast skattesats {prosentSats:prosent}%"
                 }
               ],
               "capacity": {
@@ -132,7 +120,7 @@
                 "lumpCapacity": 0
               },
               "satstype": "PROSENT",
-              "sats": 30.0
+              "sats": 44.0
             }
           ],
           "datoIntervall": {
