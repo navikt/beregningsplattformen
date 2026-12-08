@@ -52,6 +52,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
             locations(location)
         }
     }
+
     val transactionProvider = TransactionProvider(dataSource)
 
     installNaisRoutes(applicationState, readynessCheck = {
@@ -99,8 +100,13 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
                                 beregning.beregningsdetaljer.beregningsdetalj
                                     .map { OppdragId(Fagområde(it.kodeFagomraade), FagsystemId(it.fagsystemId)) }
                                     .toSet()
-                            val tidslinje = oppdragsmottak.hentOppdragstidslinje(oppdrag, beregning.tidsPktReg.atZone(ZoneId.of("Europe/Oslo")).toInstant())
-                            Sammenlikningsflyt.sammenlikne(oppdrag, beregning, tidslinje)
+                            runCatching {
+                                oppdragsmottak.hentOppdragstidslinje(oppdrag, beregning.tidsPktReg.atZone(ZoneId.of("Europe/Oslo")).toInstant())
+                            }.onFailure {
+                                Log.error("Feil ved sammenlikning av oppdrag ${it.message}")
+                            }.onSuccess { tidslinje ->
+                                Sammenlikningsflyt.sammenlikne(oppdrag, beregning, tidslinje)
+                            }
                         }
                     },
                 ),
