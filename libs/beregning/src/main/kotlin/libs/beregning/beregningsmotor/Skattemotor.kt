@@ -3,6 +3,7 @@ package libs.beregning.beregningsmotor
 import java.math.BigDecimal
 import java.math.BigDecimal.ZERO
 import java.math.RoundingMode
+import java.time.Month
 import java.time.Month.DECEMBER
 import java.time.Month.JANUARY
 
@@ -45,11 +46,7 @@ class Skattemotor {
     ): BeregningsmotorKontekst {
         kontekst.segmenter.forEach { segment ->
             segment.delperioder.forEach { delperiode ->
-                val trekkKode =
-                    delperiode
-                        .fagomraade
-                        .faggruppe
-                        .forskuddsTrekkKode
+                val trekkKode = delperiode.fagomraade.faggruppe.forskuddsTrekkKode
                 // TODO: if-setningen under fanger at vi faar lov til aa bruke aarets skattekort i desember aaret foer, men ikke i november. Bør bli mer lesbart.
                 val delperiodeErIForegåendeÅr = delperiode.periode.fom.year < kontekst.beregnet.year
                 if (delperiodeErIForegåendeÅr && (kontekst.beregnet.month > JANUARY || delperiode.periode.fom.month < DECEMBER)) {
@@ -295,6 +292,12 @@ class Skattemotor {
         kontekst.segmenter.forEach { segment ->
             segment.delperioder.forEach { delperiode ->
                 if (delperiode.periode.fom.year < skattekort.inntektsaar) return@forEach
+                if (skattekort.inntektsaar == kontekst.beregnet.year - 1 &&
+                    skattekort.inntektsaar == delperiode.periode.fom.year &&
+                    (kontekst.beregnet.month > Month.JANUARY || delperiode.periode.fom.month < Month.DECEMBER)
+                ) {
+                    return@forEach
+                }
 
                 val forskuddstrekk = finnForskuddstrekk(skattekort, delperiode) ?: return@forEach
                 if (forskuddstrekk.typeForskuddsTrekk != ForskuddstrekkType.TABELLKORT) return@forEach
@@ -322,16 +325,9 @@ class Skattemotor {
                 }
 
                 // Biarbeidsgiver → prosent-skatt
-                val trekkKode =
-                    delperiode
-                        .fagomraade
-                        .faggruppe
-                        .forskuddsTrekkKode
+                val trekkKode = delperiode.fagomraade.faggruppe.forskuddsTrekkKode
                 val allokertFaggruppe = kontekst.skatteKontekst.allokeringer[trekkKode]
-                val oppdragFaggruppe =
-                    delperiode
-                        .fagomraade
-                        .faggruppe
+                val oppdragFaggruppe = delperiode.fagomraade.faggruppe
                 if (allokertFaggruppe != oppdragFaggruppe) {
                     val prosentsats = requireNotNull(forskuddstrekk.prosentsats) { "Tabellkort mangler prosentsats for biarbeidsgiver" }
                     beregnProsentSkattForTabellkort(
@@ -369,12 +365,9 @@ class Skattemotor {
         if (totalGrunnlag <= ZERO) return
         val (totalDager, partitionEkstraInfo) = tabellkortPerioder.beregnTabellkortDager()
 
-        tabellkortPerioder
-            .map { it.scratchpad }
-            .distinctBy { System.identityHashCode(it) }
-            .forEach { scratchpad ->
-                scratchpad.ekstraInfo.addAll(partitionEkstraInfo)
-            }
+        tabellkortPerioder.map { it.scratchpad }.distinctBy { System.identityHashCode(it) }.forEach { scratchpad ->
+            scratchpad.ekstraInfo.addAll(partitionEkstraInfo)
+        }
 
         val tabelltrekkBeregning = SkatteTabell.beregnTabellTrekk(tabellNummer, totalDager, totalGrunnlag)
         val totalSkatt = tabelltrekkBeregning.trekkbeloep
@@ -445,17 +438,16 @@ class Skattemotor {
         standardSkatteprosent: BigDecimal,
     ): ProsentsatsMedGrunn {
         val skattekort =
-            kontekst.skatteKontekst.skattekort
-                ?: return ProsentsatsMedGrunn(
-                    standardSkatteprosent,
-                    TekstEkstraInfo(
-                        grunn = EkstraInfo.Reasons.SKATTESATS_DEFAULT,
-                        verdier =
-                            mapOf(
-                                "prosentSats" verdi standardSkatteprosent,
-                            ),
-                    ),
-                )
+            kontekst.skatteKontekst.skattekort ?: return ProsentsatsMedGrunn(
+                standardSkatteprosent,
+                TekstEkstraInfo(
+                    grunn = EkstraInfo.Reasons.SKATTESATS_DEFAULT,
+                    verdier =
+                        mapOf(
+                            "prosentSats" verdi standardSkatteprosent,
+                        ),
+                ),
+            )
         val erSvalbard = skattekort.tilleggsopplysning.contains(Tilleggsopplysning.OPPHOLD_PAA_SVALBARD)
         val erTiltakssone = skattekort.tilleggsopplysning.contains(Tilleggsopplysning.OPPHOLD_I_TILTAKSSONE)
         val erKildeskattPensjonist = skattekort.tilleggsopplysning.contains(Tilleggsopplysning.KILDESKATT_PENSJONIST)
@@ -583,11 +575,7 @@ class Skattemotor {
         skattekort: Skattekort,
         delperiode: OppdragDelperiode,
     ): Forskuddstrekk? {
-        val trekkKode =
-            delperiode
-                .fagomraade
-                .faggruppe
-                .forskuddsTrekkKode
+        val trekkKode = delperiode.fagomraade.faggruppe.forskuddsTrekkKode
         return skattekort.forskuddsTrekk.find { it.trekkKode == trekkKode }
     }
 
@@ -619,9 +607,7 @@ class Skattemotor {
                 ekstra = ekstraInfo,
             )
 
-        scratchpad.beregninger
-            .getOrPut(periode) { mutableListOf() }
-            .add(frikortBrukLinje)
+        scratchpad.beregninger.getOrPut(periode) { mutableListOf() }.add(frikortBrukLinje)
     }
 
     private fun leggTilSkattLinje(
@@ -651,9 +637,7 @@ class Skattemotor {
                 reskontroKonto = skatteKonto.konto,
             )
 
-        scratchpad.beregninger
-            .getOrPut(periode) { mutableListOf() }
-            .add(-skattDelberegningslinje)
+        scratchpad.beregninger.getOrPut(periode) { mutableListOf() }.add(-skattDelberegningslinje)
         if (beloep > ZERO) {
             scratchpad.kapasitetStyring.consumeSkatt(periode, beloep)
         }
