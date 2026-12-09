@@ -1,13 +1,17 @@
 package no.nav.utbetaling.beregning.trekk.config
 
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ServerReady
 import io.ktor.server.application.install
 import io.ktor.server.application.log
+import io.ktor.server.auth.Authentication
 import io.ktor.server.metrics.micrometer.MicrometerMetrics
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.requestvalidation.RequestValidation
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.get
@@ -17,10 +21,24 @@ import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics
 import io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics
 import io.micrometer.core.instrument.binder.system.ProcessorMetrics
 import io.micrometer.core.instrument.binder.system.UptimeMetrics
+import libs.auth.AuthenticationProviderNames
+import libs.auth.TokenValidationConfig
+import libs.auth.jwt
+import libs.kotlinx.KotlinxJson
+import libs.log.authLog
 
 import no.nav.utbetaling.beregning.trekk.Metrics
 
-fun Application.commonConfig() {
+fun Application.commonConfig(azureConfig: TokenValidationConfig) {
+    install(Authentication) {
+        jwt(AuthenticationProviderNames.AZURE, azureConfig, authLog)
+    }
+    install(ContentNegotiation) {
+        json(KotlinxJson)
+    }
+    install(RequestValidation) {
+        statusPageConfig()
+    }
     install(MicrometerMetrics) {
         registry = Metrics.prometheusMeterRegistry
         meterBinders =

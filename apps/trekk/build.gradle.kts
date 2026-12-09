@@ -10,6 +10,7 @@ group = "no.nav.utbetaling.beregning"
 dependencies {
     // Libs
     implementation(project(":libs:auth"))
+    implementation(project(":libs:authorization"))
     implementation(project(":libs:tid"))
     implementation(project(":libs:log"))
     implementation(project(":libs:http"))
@@ -22,6 +23,7 @@ dependencies {
     implementation(libs.ktor.server.auth.jwt)
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.ktor.server.request.validation)
     implementation(libs.ktor.server.status.pages)
     implementation(libs.ktor.server.metrics.micrometer)
 

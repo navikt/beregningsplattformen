@@ -3,9 +3,10 @@ package no.nav.utbetaling.beregning.trekk.config
 import io.ktor.server.application.Application
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
+import libs.auth.AuthenticationProviderNames
 
 import no.nav.utbetaling.beregning.trekk.TrekkService
-import no.nav.utbetaling.beregning.trekk.api.TrekkApi
+import no.nav.utbetaling.beregning.trekk.api.trekkApi
 
 fun Application.routingConfig(
     trekkService: TrekkService,
@@ -13,8 +14,8 @@ fun Application.routingConfig(
     readynessCheck: suspend () -> Boolean,
 ) {
     routing {
-        authenticate(AUTHENTICATION_NAME) {
-            with(TrekkApi(trekkService)) { trekkroutes() }
+        authenticate(AuthenticationProviderNames.AZURE) {
+            trekkApi(trekkService)
         }
         internalNaisRoutes(
             applicationState,
