@@ -8,19 +8,11 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import javax.sql.DataSource
 
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import libs.kotlinx.KotlinxJson
 
 import no.nav.utbetaling.beregning.trekk.api.TrekkFagomraadeResponse
-import no.nav.utbetaling.beregning.trekk.api.TrekkOppslagRequest
-import no.nav.utbetaling.beregning.trekk.api.TrekkVedtakResponse
 import no.nav.utbetaling.beregning.trekk.api.TrekkperiodeResponse
 import no.nav.utbetaling.beregning.trekk.domain.SatsType
 import no.nav.utbetaling.beregning.trekk.domain.TrekkFagomraade
@@ -100,45 +92,6 @@ internal class TrekkOppslagTest :
             vedtak[1].gyldigTom shouldBe null
             vedtak[1].trekkperioder.map { it.datoFom } shouldContainExactly listOf(idag.minusDays(1), idag)
             vedtak[1].fagomraader shouldBe listOf(TrekkFagomraadeResponse("UFOR"))
-        }
-
-        test("request og respons serialiseres med bare feltene for oppslaget") {
-            val request = TrekkOppslagRequest("syntetisk-fodselsnummer")
-            val serializedRequest = KotlinxJson.encodeToString(TrekkOppslagRequest.serializer(), request)
-
-            KotlinxJson.decodeFromString(TrekkOppslagRequest.serializer(), serializedRequest) shouldBe request
-            KotlinxJson.parseToJsonElement(serializedRequest).jsonObject.keys shouldBe setOf("fodselsnummer")
-
-            val dato = LocalDate.of(2026, 12, 1)
-            val response =
-                TrekkVedtakResponse(
-                    id = 1,
-                    eksternTrekkId = 2,
-                    trekktypeKode = "TEST",
-                    belopSaldo = BigDecimal("100.00"),
-                    gyldigTom = dato,
-                    datoPriFom = dato,
-                    trekkperioder = listOf(TrekkperiodeResponse(dato, null, BigDecimal("10.00"), "M")),
-                    fagomraader = listOf(TrekkFagomraadeResponse("AAP")),
-                )
-            val serializedResponse = KotlinxJson.encodeToString(TrekkVedtakResponse.serializer(), response)
-            val responseJson =
-                kotlinx.serialization.json.Json
-                    .parseToJsonElement(serializedResponse)
-                    .jsonObject
-
-            responseJson.keys shouldBe
-                setOf("id", "eksternTrekkId", "trekktypeKode", "belopSaldo", "gyldigTom", "datoPriFom", "trekkperioder", "fagomraader")
-            responseJson
-                .getValue("trekkperioder")
-                .jsonArray
-                .single()
-                .jsonObject.keys shouldBe setOf("datoFom", "datoTom", "sats", "satstype")
-            responseJson
-                .getValue("fagomraader")
-                .jsonArray
-                .single()
-                .jsonObject.keys shouldBe setOf("kode")
         }
     })
 

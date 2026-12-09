@@ -5,6 +5,7 @@ import java.time.LocalDate
 
 import kotlin.time.Instant
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -68,13 +69,23 @@ internal class TrekkApiTest :
                 val response =
                     client.post(ENDPOINT) {
                         contentType(ContentType.Application.Json)
-                        setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
+                        setBody("""{"fodselsnummer":"$FODSELSNUMMER"}""")
                     }
 
                 response.status shouldBe HttpStatusCode.OK
                 val body = response.bodyAsText()
                 val result = KotlinxJson.decodeFromString<List<TrekkVedtakResponse>>(body)
                 result shouldBe listOf(forventetVedtak)
+
+                val vedtak = KotlinxJson.parseToJsonElement(body).jsonArray.single().jsonObject
+                vedtak.keys shouldBe
+                    setOf("id", "eksternTrekkId", "trekktypeKode", "belopSaldo", "gyldigTom", "datoPriFom", "trekkperioder", "fagomraader")
+
+                val periode = vedtak.getValue("trekkperioder").jsonArray.single().jsonObject
+                periode.keys shouldBe setOf("datoFom", "datoTom", "sats", "satstype")
+
+                val fagområde = vedtak.getValue("fagomraader").jsonArray.single().jsonObject
+                fagområde.keys shouldBe setOf("kode")
                 body.contains(FODSELSNUMMER) shouldBe false
             }
 
