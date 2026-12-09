@@ -106,6 +106,33 @@ internal class TrekkConsumerTest :
             oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
         }
 
+        test("behandler periode med løpenummer og committer mottakstransaksjonen") {
+            val meldingMedLopenrPeriode =
+                gyldigMelding.replace(
+                    "\"periodeFomDato\": \"2026-11-01\",",
+                    "\"periodeFomDato\": \"2026-11-01\",\n            \"lopenrPeriode\": 1,",
+                )
+            val melding = oppsett.melding(meldingMedLopenrPeriode)
+            val forventet = requireNotNull(Json.decodeFromString<TrekkDTO>(meldingMedLopenrPeriode).trekk)
+
+            forventet.perioder.periode
+                .single()
+                .lopenrPeriode shouldBe 1L
+            oppsett.leverMelding(melding)
+
+            verifyOrder {
+                oppsett.service.lagreTrekkvedtakBevis(meldingMedLopenrPeriode, "ID:incoming")
+                oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L)
+                oppsett.kontekst.commit()
+            }
+            verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(meldingMedLopenrPeriode, "ID:incoming") }
+            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L) }
+            verify(exactly = 0) { oppsett.kontekst.rollback() }
+            verify(exactly = 0) { oppsett.kontekst.createProducer() }
+            verify(exactly = 0) { melding.acknowledge() }
+            oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
+        }
+
         listOf(
             "ugyldig JSON" to "ugyldig json",
             "melding uten trekkfelt" to "{}",
