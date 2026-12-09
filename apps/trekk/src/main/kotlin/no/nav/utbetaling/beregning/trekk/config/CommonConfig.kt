@@ -37,8 +37,9 @@ fun Application.commonConfig(azureConfig: TokenValidationConfig) {
         json(KotlinxJson)
     }
     install(RequestValidation) {
-        statusPageConfig()
+        requestValidationTrekkConfig()
     }
+    statusPageConfig()
     install(MicrometerMetrics) {
         registry = Metrics.prometheusMeterRegistry
         meterBinders =

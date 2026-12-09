@@ -12,6 +12,7 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.CannotTransformContentToTypeException
 import io.ktor.server.plugins.UnsupportedMediaTypeException
 import io.ktor.server.plugins.requestvalidation.RequestValidationException
 import io.ktor.server.plugins.statuspages.StatusPages
@@ -36,7 +37,7 @@ fun Application.statusPageConfig() {
                         HttpStatusCode.BadRequest,
                         "Forespørselen har ugyldig format eller innhold",
                     )
-                is UnsupportedMediaTypeException ->
+                is UnsupportedMediaTypeException, is CannotTransformContentToTypeException ->
                     call.respondApiError(
                         HttpStatusCode.UnsupportedMediaType,
                         "Forespørselen må sendes som JSON",

@@ -3,6 +3,11 @@ package no.nav.utbetaling.beregning.trekk.api
 import java.math.BigDecimal
 import java.time.LocalDate
 
+import kotlin.time.Instant
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.post
@@ -52,7 +57,7 @@ internal class TrekkApiTest :
         }
 
         test("gyldig oppslag gir 200 og returnerer trekkvedtak") {
-            val forventetVedtak = testVedtak()
+            val forventetVedtak = trekkvedtakMedPeriodeOgFagområde()
             every { service.hentTrekkForBruker(FODSELSNUMMER) } returns listOf(forventetVedtak)
 
             testApplication {
@@ -94,6 +99,119 @@ internal class TrekkApiTest :
                 response.bodyAsText() shouldBe "[]"
             }
         }
+
+        test("ugyldig JSON gir 400 uten serviceoppslag") {
+            testApplication {
+                application {
+                    trekkTestModule(service)
+                }
+
+                val response =
+                    client.post(ENDPOINT) {
+                        contentType(ContentType.Application.Json)
+                        setBody("{")
+                    }
+
+                response.status shouldBe HttpStatusCode.BadRequest
+            }
+
+            verify(exactly = 0) { service.hentTrekkForBruker(any()) }
+        }
+
+        test("manglende fødselsnummer gir 400 med JSON-feilobjekt") {
+            testApplication {
+                application {
+                    trekkTestModule(service)
+                }
+
+                val response =
+                    client.post(ENDPOINT) {
+                        contentType(ContentType.Application.Json)
+                        setBody("{}")
+                    }
+
+                response.status shouldBe HttpStatusCode.BadRequest
+                response.contentType()?.withoutParameters() shouldBe ContentType.Application.Json
+
+                val feil = KotlinxJson.parseToJsonElement(response.bodyAsText()).jsonObject
+                feil.getValue("status").jsonPrimitive.int shouldBe 400
+                feil.getValue("error").jsonPrimitive.content shouldBe "Bad Request"
+                feil.getValue("message").jsonPrimitive.content shouldBe "Forespørselen har ugyldig format eller innhold"
+                feil.getValue("path").jsonPrimitive.content shouldBe ENDPOINT
+                Instant.parse(feil.getValue("timestamp").jsonPrimitive.content)
+            }
+
+            verify(exactly = 0) { service.hentTrekkForBruker(any()) }
+        }
+
+        test("fødselsnummer med feil lengde eller tegn gir 400 uten serviceoppslag") {
+            testApplication {
+                application {
+                    trekkTestModule(service)
+                }
+
+                listOf("0101901234", "010190123456", "0101901234A").forEach { nummer ->
+                    val response =
+                        client.post(ENDPOINT) {
+                            contentType(ContentType.Application.Json)
+                            setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(nummer)))
+                        }
+
+                    response.status shouldBe HttpStatusCode.BadRequest
+                }
+            }
+
+            verify(exactly = 0) { service.hentTrekkForBruker(any()) }
+        }
+
+        test("text/plain gir 415 uten serviceoppslag") {
+            testApplication {
+                application {
+                    trekkTestModule(service)
+                }
+
+                val response =
+                    client.post(ENDPOINT) {
+                        contentType(ContentType.Text.Plain)
+                        setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
+                    }
+
+                response.status shouldBe HttpStatusCode.UnsupportedMediaType
+            }
+
+            verify(exactly = 0) { service.hentTrekkForBruker(any()) }
+        }
+
+        test("servicefeil gir 500 uten å vise interne feildetaljer") {
+            val internFeilmelding = "Oppslag i databasen feilet"
+            every { service.hentTrekkForBruker(FODSELSNUMMER) } throws IllegalStateException(internFeilmelding)
+
+            testApplication {
+                application {
+                    trekkTestModule(service)
+                }
+
+                val response =
+                    client.post(ENDPOINT) {
+                        contentType(ContentType.Application.Json)
+                        setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
+                    }
+
+                response.status shouldBe HttpStatusCode.InternalServerError
+                response.contentType()?.withoutParameters() shouldBe ContentType.Application.Json
+
+                val body = response.bodyAsText()
+                val feil = KotlinxJson.parseToJsonElement(body).jsonObject
+                feil.getValue("status").jsonPrimitive.int shouldBe 500
+                feil.getValue("error").jsonPrimitive.content shouldBe "Internal Server Error"
+                feil.getValue("message").jsonPrimitive.content shouldBe "En teknisk feil har oppstått"
+                feil.getValue("path").jsonPrimitive.content shouldBe ENDPOINT
+                Instant.parse(feil.getValue("timestamp").jsonPrimitive.content)
+                body.contains(internFeilmelding) shouldBe false
+            }
+
+            verify(exactly = 1) { service.hentTrekkForBruker(FODSELSNUMMER) }
+        }
     })
 
 private fun Application.trekkTestModule(service: TrekkService) {
@@ -109,7 +227,7 @@ private fun Application.trekkTestModule(service: TrekkService) {
     }
 }
 
-private fun testVedtak(): TrekkVedtakResponse {
+private fun trekkvedtakMedPeriodeOgFagområde(): TrekkVedtakResponse {
     val dato = LocalDate.of(2026, 12, 1)
     return TrekkVedtakResponse(
         id = 1,
