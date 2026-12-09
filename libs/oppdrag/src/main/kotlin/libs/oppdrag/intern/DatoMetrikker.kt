@@ -14,25 +14,29 @@ internal object DatoMetrikker {
         oppdrag: Collection<Oppdrag110>,
         oppdragstidslinje: Oppdragstidslinje,
     ) = runCatching {
-        Oppdrag.Metrikk(
-            "innsendte_datoer",
-            forekomster =
-                registrerForekomster(oppdrag, Periodetype.Oppdrag) { etOppdrag ->
-                    kjedeperioder(oppdragstidslinje, etOppdrag)
-                },
-        )
-    }.getOrNull()
-
-    fun fra(oppdrag: Collection<Oppdrag110>) =
-        runCatching {
+        listOf(
             Oppdrag.Metrikk(
                 "innsendte_datoer",
                 forekomster =
-                    registrerForekomster(oppdrag, Periodetype.Innsending) { oppdrag110 ->
-                        kjedeperioder(oppdrag110)
+                    registrerForekomster(oppdrag, Periodetype.Oppdrag) { etOppdrag ->
+                        kjedeperioder(oppdragstidslinje, etOppdrag)
                     },
+            ),
+        )
+    }.getOrDefault(emptyList())
+
+    fun fra(oppdrag: Collection<Oppdrag110>) =
+        runCatching {
+            listOf(
+                Oppdrag.Metrikk(
+                    "innsendte_datoer",
+                    forekomster =
+                        registrerForekomster(oppdrag, Periodetype.Innsending) { oppdrag110 ->
+                            kjedeperioder(oppdrag110)
+                        },
+                ),
             )
-        }.getOrNull()
+        }.getOrDefault(emptyList())
 
     // Kjedeperioder fra en innsending
     private fun kjedeperioder(oppdrag: Oppdrag110) =
