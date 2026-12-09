@@ -53,7 +53,7 @@ spec:
           namespace: beregningsplattform
           permissions:
             roles:
-              - "trekk:read"
+              - "trekk-read"
     outbound:
       rules:
         - application: logging
