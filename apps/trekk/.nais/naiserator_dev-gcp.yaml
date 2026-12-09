@@ -67,7 +67,7 @@ spec:
       - type: POSTGRES_18
         diskAutoresize: true
         pointInTimeRecovery: true
-        tier: db-f1-micro
+        tier: db-custom-1-1024
         databases:
           - name: beregningsplattformen-trekk
             envVarPrefix: DB
