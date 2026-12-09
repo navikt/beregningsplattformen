@@ -49,6 +49,11 @@ spec:
       rules:
         - application: azure-token-generator
           namespace: nais
+        - application: beregningsplattform-beregningsplattform
+          namespace: beregningsplattform
+          permissions:
+            roles:
+              - "trekk:read"
     outbound:
       rules:
         - application: logging
