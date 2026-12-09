@@ -40,7 +40,7 @@ import no.nav.utbetaling.beregning.trekk.config.routingConfig
 import no.nav.utbetaling.beregning.trekk.config.securityConfig
 import no.nav.utbetaling.beregning.trekk.config.trekkApiConfig
 
-private const val ENDPOINT = "/api/trekk/oppslag"
+private const val ENDPOINT = "/api/trekkvedtak/v1"
 private const val CLIENT_ID = "trekk-api-test"
 private const val FODSELSNUMMER = "01019012345"
 private const val GYLDIG_REQUEST = """{"fodselsnummer":"01019012345"}"""

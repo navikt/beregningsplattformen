@@ -1,6 +1,8 @@
 package no.nav.utbetaling.beregning.trekk.api
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -40,7 +42,7 @@ class TrekkApi(
                 return@post
             }
 
-            val trekk = { trekkService.hentTrekkForBruker(request.fodselsnummer) }
+            val trekk = withContext(Dispatchers.IO) { trekkService.hentTrekkForBruker(request.fodselsnummer) }
             call.respond(trekk)
         }
     }
