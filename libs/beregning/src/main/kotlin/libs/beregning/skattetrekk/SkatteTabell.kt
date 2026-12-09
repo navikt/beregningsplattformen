@@ -156,7 +156,7 @@ enum class PeriodeForTrekktabell(
     //    med nærmeste månedstall, lese av trekkbeløpet i månedstabellen og multiplisere dette med samme månedstall.
     PERIODE_FLERE_MAANEDER_F(Periode.PERIODE_1_MAANED, "f"),
 
-    // g) I lønn for en måned plutt 4 til 24 dager, eller flere m[neder pluss 8 til 24 dager skal lønnsbeløpet deles med nærmeste uketall, og trekkbeløpet skal avleses i uketabellen og
+    // g) I lønn for en måned plutt 4 til 24 dager, eller flere måneder pluss 8 til 24 dager skal lønnsbeløpet deles med nærmeste uketall, og trekkbeløpet skal avleses i uketabellen og
     //    multipliseres med samme uketall.
     PERIODE_FLERE_UKER_G(Periode.PERIODE_1_UKE, "g"),
 }

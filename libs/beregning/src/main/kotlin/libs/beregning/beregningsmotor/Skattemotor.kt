@@ -303,7 +303,7 @@ class Skattemotor {
                 if (forskuddstrekk.typeForskuddsTrekk != ForskuddstrekkType.TABELLKORT) return@forEach
 
                 val scratchpad = scratchpadFor(segment, delperiode)
-                val skatteGrunnlag = delperiode.periode.hverdager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
+                val skatteGrunnlag = delperiode.periode.hverdager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO } // TODO: er det riktig å bruke kapasitetstyring her?
 
                 // Etterbetaling → prosent-skatt
                 if (scratchpad.erEtterbetaling[delperiode.periode] == true) {

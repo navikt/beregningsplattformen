@@ -77,14 +77,29 @@ internal class TrekkApiTest :
                 val result = KotlinxJson.decodeFromString<List<TrekkVedtakResponse>>(body)
                 result shouldBe listOf(forventetVedtak)
 
-                val vedtak = KotlinxJson.parseToJsonElement(body).jsonArray.single().jsonObject
+                val vedtak =
+                    KotlinxJson
+                        .parseToJsonElement(body)
+                        .jsonArray
+                        .single()
+                        .jsonObject
                 vedtak.keys shouldBe
                     setOf("id", "eksternTrekkId", "trekktypeKode", "belopSaldo", "gyldigTom", "datoPriFom", "trekkperioder", "fagomraader")
 
-                val periode = vedtak.getValue("trekkperioder").jsonArray.single().jsonObject
+                val periode =
+                    vedtak
+                        .getValue("trekkperioder")
+                        .jsonArray
+                        .single()
+                        .jsonObject
                 periode.keys shouldBe setOf("datoFom", "datoTom", "sats", "satstype")
 
-                val fagområde = vedtak.getValue("fagomraader").jsonArray.single().jsonObject
+                val fagområde =
+                    vedtak
+                        .getValue("fagomraader")
+                        .jsonArray
+                        .single()
+                        .jsonObject
                 fagområde.keys shouldBe setOf("kode")
                 body.contains(FODSELSNUMMER) shouldBe false
             }
