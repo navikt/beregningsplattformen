@@ -124,9 +124,11 @@ class MetrikkerTest :
                 listOf(
                     forventetJsonMetrikk,
                     datometrikk("Innsending"),
+                    datometrikk("Linje"),
                     datometrikk("Oppdrag"),
                     forventetXmlMetrikk,
                     datometrikk("Innsending"),
+                    datometrikk("Linje"),
                     datometrikk("Oppdrag"),
                 )
         }

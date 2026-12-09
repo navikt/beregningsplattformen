@@ -35,6 +35,13 @@ internal object DatoMetrikker {
                             kjedeperioder(oppdrag110)
                         },
                 ),
+                Oppdrag.Metrikk(
+                    "innsendte_datoer",
+                    forekomster =
+                        registrerForekomster(oppdrag, Periodetype.Linje) { oppdrag110 ->
+                            linjeperioder(oppdrag110)
+                        },
+                ),
             )
         }.getOrDefault(emptyList())
 
@@ -44,6 +51,17 @@ internal object DatoMetrikker {
             val linjerForKjede = linjer.aktive.toMap().mapValues { (_, linje) -> linje.delytelseId() }
             val periode = linjerForKjede.keys.omsluttendePeriode() ?: return@mapNotNull null
             periode to linjerForKjede.values
+        }
+
+    // Linjene slik de er i innsendingen, uten å hensynta kjeding
+    private fun linjeperioder(oppdrag: Oppdrag110) =
+        oppdrag.oppdragsLinje150.map { linje ->
+            val periode =
+                when (linje.datoVedtakTom) {
+                    null -> Periode.ÅpenPeriode(linje.datoVedtakFom)
+                    else -> Periode.LukketPeriode(linje.datoVedtakFom, linje.datoVedtakTom)
+                }
+            periode to listOf(linje.delytelseId())
         }
 
     // Kjedeperioder fra et oppdrag (potensielt sammensatt av fler innsendinger)
@@ -145,6 +163,7 @@ internal object DatoMetrikker {
     private enum class Periodetype {
         Oppdrag,
         Innsending,
+        Linje,
     }
 
     private fun Collection<Periode>.omsluttendePeriode() =
