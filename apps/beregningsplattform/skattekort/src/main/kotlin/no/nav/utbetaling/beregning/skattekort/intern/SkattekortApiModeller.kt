@@ -1,9 +1,17 @@
 package no.nav.utbetaling.beregning.skattekort.intern
 
+import java.math.BigDecimal
+import java.time.LocalDate
+
+import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
-import libs.kotlinx.BigDecimalJson
-import libs.kotlinx.LocalDateJson
+@Serializable
+internal data class SkattekortBestillingRequest(
+    val personIdent: String,
+    val aar: Int,
+    val forsystem: String = "BEREGNINGSPLATTFORMEN_BEREGNINGSPLATTFORM",
+)
 
 @Serializable
 internal data class SkattekortBestillingResponse(
@@ -11,7 +19,8 @@ internal data class SkattekortBestillingResponse(
     val inntektsaar: Int,
     val kilde: String,
     val identifikator: Int?,
-    val utstedtDato: LocalDateJson?,
+    @Contextual
+    val utstedtDato: LocalDate?,
     val resultatForSkattekort: String?,
     val forskuddstrekkList: List<ForskuddstrekkResponse>,
     val tillegsopplysningList: List<String> = emptyList(),
@@ -32,13 +41,17 @@ internal data class FrikortResponse(
 
 @Serializable
 internal data class ProsentkortResponse(
-    val prosentSats: BigDecimalJson,
-    val antallMaanederForTrekk: BigDecimalJson? = null,
+    @Contextual
+    val prosentSats: BigDecimal,
+    @Contextual
+    val antallMaanederForTrekk: BigDecimal? = null,
 )
 
 @Serializable
 internal data class TabellkortResponse(
     val tabellnummer: String,
-    val prosentSats: BigDecimalJson,
-    val antallMaanederForTrekk: BigDecimalJson,
+    @Contextual
+    val prosentSats: BigDecimal,
+    @Contextual
+    val antallMaanederForTrekk: BigDecimal,
 )

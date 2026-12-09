@@ -21,14 +21,12 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
 import libs.kotlinx.KotlinxJson
 
 import no.nav.utbetaling.beregning.skattekort.TestUtil.SYNTETISK_PERSONIDENT
 import no.nav.utbetaling.beregning.skattekort.TestUtil.readFromResource
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortBestillingRequest
-import no.nav.utbetaling.beregning.skattekort.intern.SkattekortBestillingResponse
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortService
 
 internal class SkattekortApiTest :
@@ -40,8 +38,8 @@ internal class SkattekortApiTest :
         }
 
         test("bestilling av skattekort gir 202 og sender bestillingen videre til servicen") {
-            val skattekortBestillingRequest = slot<SkattekortBestillingRequest>()
-            coEvery { skattekortService.bestillSkattekort(capture(skattekortBestillingRequest)) } just Runs
+            val skattebestillingRequest = SkattekortBestillingRequest(personIdent = SYNTETISK_PERSONIDENT, aar = 2026)
+            coEvery { skattekortService.bestillSkattekort(skattebestillingRequest) } just Runs
 
             testApplication {
                 application {
@@ -51,21 +49,18 @@ internal class SkattekortApiTest :
                 val respons =
                     client.post("$SKATTEKORT_API_PATH/bestill-skattekort") {
                         contentType(ContentType.Application.Json)
-                        setBody("bestill-skattekort.json".readFromResource())
+                        setBody(KotlinxJson.encodeToString(skattebestillingRequest))
                     }
 
                 respons.status shouldBe HttpStatusCode.Accepted
                 respons.bodyAsText() shouldBe ""
-                coVerify(exactly = 1) { skattekortService.bestillSkattekort(any()) } // Bekrefter at endepunktet kaller servicen nøyaktig én gang.
             }
 
-            skattekortBestillingRequest.captured.personIdent shouldBe SYNTETISK_PERSONIDENT
-            skattekortBestillingRequest.captured.aar shouldBe 2026
+            coVerify(exactly = 1) { skattekortService.bestillSkattekort(skattebestillingRequest) }
         }
 
         test("mottak av skattekort gir 200 og sender skattekortet videre til servicen") {
-            val skattekort = slot<SkattekortBestillingResponse>()
-            every { skattekortService.behandleSkattekortBestilling(capture(skattekort)) } just Runs
+            every { skattekortService.behandleSkattekortBestilling(any()) } just Runs
 
             testApplication {
                 application {
@@ -80,11 +75,16 @@ internal class SkattekortApiTest :
 
                 respons.status shouldBe HttpStatusCode.OK
                 respons.bodyAsText() shouldBe ""
-                verify(exactly = 1) { skattekortService.behandleSkattekortBestilling(any()) } // Bekrefter at endepunktet kaller servicen nøyaktig én gang.
             }
 
-            skattekort.captured.fnr shouldBe SYNTETISK_PERSONIDENT
-            skattekort.captured.inntektsaar shouldBe 2026
+            verify(exactly = 1) {
+                skattekortService.behandleSkattekortBestilling(
+                    withArg { skattekort ->
+                        skattekort.fnr shouldBe SYNTETISK_PERSONIDENT
+                        skattekort.inntektsaar shouldBe 2026
+                    },
+                )
+            }
         }
 
         test("ugyldig JSON gir 400 uten at servicen kalles") {

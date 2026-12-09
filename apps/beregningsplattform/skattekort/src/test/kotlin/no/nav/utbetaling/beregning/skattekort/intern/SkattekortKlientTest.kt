@@ -2,6 +2,9 @@ package no.nav.utbetaling.beregning.skattekort.intern
 
 import java.io.IOException
 
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
@@ -23,12 +26,14 @@ import libs.tokenclient.AzureTokenClient
 import libs.tokenclient.TokenProviderUnavailable
 import libs.tokenclient.TokenRequestRejected
 
+import no.nav.utbetaling.beregning.skattekort.TestUtil.SYNTETISK_PERSONIDENT
 import no.nav.utbetaling.beregning.skattekort.TestUtil.readFromResource
 import no.nav.utbetaling.beregning.skattekort.TestUtil.skattekortMockEngine
 
 internal class SkattekortKlientTest :
     FunSpec({
         val azureTokenClient = mockk<AzureTokenClient>()
+        val bestilling = SkattekortBestillingRequest(personIdent = SYNTETISK_PERSONIDENT, aar = 2026)
 
         beforeEach {
             clearMocks(azureTokenClient)
@@ -36,8 +41,6 @@ internal class SkattekortKlientTest :
         }
 
         test("bestilling sendes som JSON med POST til skattekorttjenesten") {
-            val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
-
             skattekortMockEngine(body = "motta-skattekort-bestilling.json".readFromResource()).use { engine ->
                 HttpClient(engine) {
                     install(ContentNegotiation) {
@@ -53,15 +56,15 @@ internal class SkattekortKlientTest :
                     forespørsel.url.toString() shouldBe "https://skattekort.test/api/v1/skattekort/bestille"
                     forespørsel.method shouldBe HttpMethod.Post
                     forespørsel.headers[HttpHeaders.Authorization] shouldBe "Bearer syntetisk-token"
-                    KotlinxJson.decodeFromString<SkattekortBestillingRequest>(
-                        forespørsel.body.toByteArray().decodeToString(),
-                    ) shouldBe bestilling
+                    val body = forespørsel.body.toByteArray().decodeToString()
+                    KotlinxJson.decodeFromString<SkattekortBestillingRequest>(body) shouldBe bestilling
+                    KotlinxJson.parseToJsonElement(body).jsonObject["forsystem"] shouldBe
+                        JsonPrimitive("BEREGNINGSPLATTFORMEN_BEREGNINGSPLATTFORM")
                 }
             }
         }
 
         test("bestilling stoppes uten HTTP-kall når Entra ID avviser tokenforespørselen") {
-            val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
             coEvery { azureTokenClient.getClientCredentialsToken(any()) } returns TokenRequestRejected(401)
 
             skattekortMockEngine(body = "motta-skattekort-bestilling.json".readFromResource()).use { engine ->
@@ -84,7 +87,6 @@ internal class SkattekortKlientTest :
         }
 
         test("bestilling stoppes uten HTTP-kall når Entra ID er utilgjengelig") {
-            val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
             coEvery { azureTokenClient.getClientCredentialsToken(any()) } returns TokenProviderUnavailable()
 
             skattekortMockEngine(body = "motta-skattekort-bestilling.json".readFromResource()).use { engine ->
@@ -107,8 +109,6 @@ internal class SkattekortKlientTest :
         }
 
         test("feilsvar fra skattekorttjenesten gir en feil med HTTP-statusen") {
-            val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
-
             skattekortMockEngine(
                 body = "motta-skattekort-bestilling.json".readFromResource(),
                 status = HttpStatusCode.ServiceUnavailable,
@@ -131,7 +131,6 @@ internal class SkattekortKlientTest :
         }
 
         test("forbindelsesfeil gir SkattekortUtilgjengeligException med opprinnelig årsak") {
-            val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
             val forbindelsesfeil = IOException("Syntetisk forbindelsesfeil")
 
             MockEngine { throw forbindelsesfeil }.use { engine ->

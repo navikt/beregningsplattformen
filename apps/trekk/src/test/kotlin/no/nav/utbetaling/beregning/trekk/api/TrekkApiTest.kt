@@ -69,7 +69,7 @@ internal class TrekkApiTest :
                 val response =
                     client.post(ENDPOINT) {
                         contentType(ContentType.Application.Json)
-                        setBody("""{"fodselsnummer":"$FODSELSNUMMER"}""")
+                        setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
                     }
 
                 response.status shouldBe HttpStatusCode.OK

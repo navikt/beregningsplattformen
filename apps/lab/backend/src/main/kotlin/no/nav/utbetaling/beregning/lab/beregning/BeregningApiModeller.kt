@@ -17,3 +17,9 @@ class BeregningRequest(
     val skattekort: SkattekortDTO? = null,
     val trekk: List<TrekkDTO> = emptyList(),
 )
+
+@Serializable
+data class BeregningResponse(
+    val oppdragstidslinje: OppdragstidslinjeDTO,
+    val beregningstidslinje: BeregningstidslinjeDTO,
+)

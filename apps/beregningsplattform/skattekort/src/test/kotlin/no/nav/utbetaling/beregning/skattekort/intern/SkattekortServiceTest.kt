@@ -11,6 +11,7 @@ import io.mockk.mockk
 import libs.kotlinx.KotlinxJson
 import org.jdbi.v3.core.Handle
 
+import no.nav.utbetaling.beregning.skattekort.TestUtil.SYNTETISK_PERSONIDENT
 import no.nav.utbetaling.beregning.skattekort.TestUtil.readFromResource
 
 internal class SkattekortServiceTest :
@@ -18,13 +19,13 @@ internal class SkattekortServiceTest :
         val transaction = mockk<(Handle.() -> Unit) -> Unit>()
         val skattekortKlient = mockk<SkattekortKlient>()
         val skattekortService = SkattekortService(transaction, skattekortKlient)
+        val bestilling = SkattekortBestillingRequest(personIdent = SYNTETISK_PERSONIDENT, aar = 2026)
 
         beforeEach {
             clearMocks(skattekortKlient)
         }
 
         test("gyldig bestilling sendes til skattekortklienten én gang") {
-            val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
             coEvery { skattekortKlient.bestillSkattekort(any()) } just Runs
 
             skattekortService.bestillSkattekort(bestilling)
@@ -33,8 +34,6 @@ internal class SkattekortServiceTest :
         }
 
         test("ugyldig personident eller år avvises før skattekortklienten kalles") {
-            val bestilling = KotlinxJson.decodeFromString<SkattekortBestillingRequest>("bestill-skattekort.json".readFromResource())
-
             listOf(
                 bestilling.copy(personIdent = ""),
                 bestilling.copy(aar = 1899),

@@ -13,9 +13,6 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
-import io.ktor.server.auth.authenticate
-import io.ktor.server.routing.routing
-import libs.auth.AuthenticationProviderNames
 import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
 import libs.jdbc.isHealthy
@@ -35,10 +32,10 @@ import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.installAzureAuthentication
 import no.nav.utbetaling.beregning.beregningsplattform.config.installContentNegotiation
 import no.nav.utbetaling.beregning.beregningsplattform.config.installNaisRoutes
+import no.nav.utbetaling.beregning.beregningsplattform.config.routingConfig
 import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
 import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragsmottak
 import no.nav.utbetaling.beregning.skattekort.Skattekort
-import no.nav.utbetaling.beregning.skattekort.skattekortApi
 
 internal fun Application.devApplication(applicationState: ApplicationState) {
     // Database
@@ -115,11 +112,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
 
     // Rest API's
     installContentNegotiation()
-    routing {
-        authenticate(AuthenticationProviderNames.AZURE) {
-            skattekortApi(skattekort)
-        }
-    }
+    routingConfig(skattekort)
 
     monitor.subscribe(ApplicationStarted) {
         Log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")

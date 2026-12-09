@@ -12,19 +12,17 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import io.ktor.server.auth.authenticate
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.mockk.mockk
-import libs.auth.AuthenticationProviderNames
 import libs.auth.TokenValidationConfig
 
 import no.nav.security.mock.oauth2.MockOAuth2Server
 import no.nav.security.mock.oauth2.withMockOAuth2Server
 import no.nav.utbetaling.beregning.beregningsplattform.config.installAzureAuthentication
 import no.nav.utbetaling.beregning.beregningsplattform.config.installContentNegotiation
+import no.nav.utbetaling.beregning.beregningsplattform.config.routingConfig
 import no.nav.utbetaling.beregning.skattekort.Skattekort
-import no.nav.utbetaling.beregning.skattekort.skattekortApi
 
 private const val AUDIENCE = "skattekort-test"
 
@@ -39,11 +37,7 @@ internal class AutentiseringIntegrasjonTest :
             application {
                 installContentNegotiation()
                 installAzureAuthentication(config)
-            }
-            routing {
-                authenticate(AuthenticationProviderNames.AZURE) {
-                    skattekortApi(skattekort)
-                }
+                routingConfig(skattekort)
             }
             testblock()
         }

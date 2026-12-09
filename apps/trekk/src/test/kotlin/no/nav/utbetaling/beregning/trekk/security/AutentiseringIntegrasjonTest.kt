@@ -29,6 +29,7 @@ import libs.kotlinx.KotlinxJson
 import no.nav.security.mock.oauth2.MockOAuth2Server
 import no.nav.security.mock.oauth2.withMockOAuth2Server
 import no.nav.utbetaling.beregning.trekk.TrekkService
+import no.nav.utbetaling.beregning.trekk.api.TrekkOppslagRequest
 import no.nav.utbetaling.beregning.trekk.config.ApplicationState
 import no.nav.utbetaling.beregning.trekk.config.commonConfig
 import no.nav.utbetaling.beregning.trekk.config.routingConfig
@@ -40,6 +41,7 @@ private val trekkRolle = mapOf("idtyp" to "app", "roles" to listOf("trekk-read")
 internal class AutentiseringIntegrasjonTest :
     FunSpec({
         val service = mockk<TrekkService>()
+        val oppslag = TrekkOppslagRequest(SYNTETISK_PERSONIDENT)
 
         beforeEach {
             clearMocks(service)
@@ -67,7 +69,7 @@ internal class AutentiseringIntegrasjonTest :
                         client.post("/api/v1/trekkvedtak") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
-                            setBody("""{"fodselsnummer":"$SYNTETISK_PERSONIDENT"}""")
+                            setBody(KotlinxJson.encodeToString(oppslag))
                         }
 
                     respons.status shouldBe HttpStatusCode.OK
@@ -86,7 +88,7 @@ internal class AutentiseringIntegrasjonTest :
                         client.post("/api/v1/trekkvedtak") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
-                            setBody("""{"fodselsnummer":"123"}""")
+                            setBody(KotlinxJson.encodeToString(TrekkOppslagRequest("123")))
                         }
 
                     respons.status shouldBe HttpStatusCode.BadRequest
@@ -106,7 +108,7 @@ internal class AutentiseringIntegrasjonTest :
                             client.post("/api/v1/trekkvedtak") {
                                 bearerAuth(token)
                                 contentType(ContentType.Application.Json)
-                                setBody("""{"fodselsnummer":"$SYNTETISK_PERSONIDENT"}""")
+                                setBody(KotlinxJson.encodeToString(oppslag))
                             }
 
                         respons.status shouldBe HttpStatusCode.Unauthorized
@@ -126,7 +128,7 @@ internal class AutentiseringIntegrasjonTest :
                         client.post("/api/v1/trekkvedtak") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
-                            setBody("""{"fodselsnummer":"$SYNTETISK_PERSONIDENT"}""")
+                            setBody(KotlinxJson.encodeToString(oppslag))
                         }
 
                     respons.status shouldBe HttpStatusCode.Unauthorized
@@ -145,7 +147,7 @@ internal class AutentiseringIntegrasjonTest :
                         client.post("/api/v1/trekkvedtak") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
-                            setBody("""{"fodselsnummer":"$SYNTETISK_PERSONIDENT"}""")
+                            setBody(KotlinxJson.encodeToString(oppslag))
                         }
 
                     respons.status shouldBe HttpStatusCode.Unauthorized
@@ -164,7 +166,7 @@ internal class AutentiseringIntegrasjonTest :
                         client.post("/api/v1/trekkvedtak") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
-                            setBody("""{"fodselsnummer":"$SYNTETISK_PERSONIDENT"}""")
+                            setBody(KotlinxJson.encodeToString(oppslag))
                         }
 
                     respons.status shouldBe HttpStatusCode.Unauthorized
@@ -180,7 +182,7 @@ internal class AutentiseringIntegrasjonTest :
                     val respons =
                         client.post("/api/v1/trekkvedtak") {
                             contentType(ContentType.Application.Json)
-                            setBody("""{"fodselsnummer":"$SYNTETISK_PERSONIDENT"}""")
+                            setBody(KotlinxJson.encodeToString(oppslag))
                         }
 
                     respons.status shouldBe HttpStatusCode.Unauthorized
@@ -199,7 +201,7 @@ internal class AutentiseringIntegrasjonTest :
                         client.post("/api/v1/trekkvedtak") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
-                            setBody("""{"fodselsnummer":"$SYNTETISK_PERSONIDENT"}""")
+                            setBody(KotlinxJson.encodeToString(oppslag))
                         }
 
                     respons.status shouldBe HttpStatusCode.Forbidden
@@ -231,7 +233,7 @@ internal class AutentiseringIntegrasjonTest :
                             client.post("/api/v1/trekkvedtak") {
                                 bearerAuth(token)
                                 contentType(ContentType.Application.Json)
-                                setBody("""{"fodselsnummer":"$SYNTETISK_PERSONIDENT"}""")
+                                setBody(KotlinxJson.encodeToString(oppslag))
                             }
 
                         respons.status shouldBe HttpStatusCode.Forbidden
