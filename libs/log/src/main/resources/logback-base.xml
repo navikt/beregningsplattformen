@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Inkluderes fra appens logback.xml med <include resource="logback-base.xml"/>.
+    Ruter logging basert på markørene som settes i libs.log.intern.Logwrapper:
+    - AAPEN_LOGG     -> aapenLogg (stdout)
+    - SENSITIV_LOGG  -> sensitivLogg (team logs)
+    - AUDIT_LOGG     -> auditLogg (audit.nais)
+    - uten markør    -> oevrigLogg (stdout)
+    - overstyrTilSensitivLogg er ikke koblet til root, og kan brukes for å sende hele pakker til team logs.
+
+    Root-nivået er INFO, og kan overstyres med ROOT_LOG_LEVEL som miljøvariabel, systemproperty
+    eller <property name="ROOT_LOG_LEVEL" value="DEBUG"/> før include.
+-->
+<included>
+    <appender name="aapenLogg" class="ch.qos.logback.core.ConsoleAppender">
+        <!-- Sensitiv og audit vinner hvis eventet også har AAPEN_LOGG -->
+        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
+            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
+                <marker>SENSITIV_LOGG</marker>
+                <marker>AUDIT_LOGG</marker>
+            </evaluator>
+            <onMatch>DENY</onMatch>
+            <onMismatch>NEUTRAL</onMismatch>
+        </filter>
+        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
+            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
+                <marker>AAPEN_LOGG</marker>
+            </evaluator>
+            <onMatch>ACCEPT</onMatch>
+            <onMismatch>DENY</onMismatch>
+        </filter>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder"/>
+    </appender>
+
+    <appender name="sensitivLogg" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
+            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
+                <marker>SENSITIV_LOGG</marker>
+            </evaluator>
+            <onMatch>ACCEPT</onMatch>
+            <onMismatch>DENY</onMismatch>
+        </filter>
+        <destination>team-logs.nais-system:5170</destination>
+        <keepAliveDuration>30 seconds</keepAliveDuration>
+        <writeTimeout>1 minute</writeTimeout>
+        <reconnectionDelay>1 second</reconnectionDelay>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"google_cloud_project":"${GOOGLE_CLOUD_PROJECT}","nais_namespace_name":"${NAIS_NAMESPACE}","nais_pod_name":"${NAIS_POD_NAME}","nais_container_name":"${NAIS_APP_NAME}"}</customFields>
+            <includeContext>false</includeContext>
+        </encoder>
+    </appender>
+
+    <!--
+    Som sensitivLogg, men uten filter og ikke koblet til root. For pakker som alltid skal til team logs:
+        <logger name="org.hibernate.SQL" additivity="false">
+            <appender-ref ref="overstyrTilSensitivLogg"/>
+        </logger>
+    Uten additivity="false" havner loggingen også i oevrigLogg (stdout).
+    -->
+    <appender name="overstyrTilSensitivLogg" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <destination>team-logs.nais-system:5170</destination>
+        <keepAliveDuration>30 seconds</keepAliveDuration>
+        <writeTimeout>1 minute</writeTimeout>
+        <reconnectionDelay>1 second</reconnectionDelay>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"google_cloud_project":"${GOOGLE_CLOUD_PROJECT}","nais_namespace_name":"${NAIS_NAMESPACE}","nais_pod_name":"${NAIS_POD_NAME}","nais_container_name":"${NAIS_APP_NAME}"}</customFields>
+            <includeContext>false</includeContext>
+        </encoder>
+    </appender>
+
+    <appender name="auditLogg" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
+            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
+                <marker>AUDIT_LOGG</marker>
+            </evaluator>
+            <onMatch>ACCEPT</onMatch>
+            <onMismatch>DENY</onMismatch>
+        </filter>
+        <destination>audit.nais:6514</destination>
+        <writeBufferSize>128000</writeBufferSize>
+        <writeTimeout>1 minute</writeTimeout>
+        <reconnectionDelay>1 second</reconnectionDelay>
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>${HOSTNAME} ${NAIS_APP_NAME}: %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!--
+    All logging som går utenom de definerte markørene, slik som tredjepartsbiblioteker går til oevrigLogg.
+    Den viser ikke stack trace, og kun enkelte MDC-verdier.
+    -->
+    <appender name="oevrigLogg" class="ch.qos.logback.core.ConsoleAppender">
+        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
+            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
+                <marker>AAPEN_LOGG</marker>
+                <marker>SENSITIV_LOGG</marker>
+                <marker>AUDIT_LOGG</marker>
+            </evaluator>
+            <onMatch>DENY</onMatch>
+            <onMismatch>ACCEPT</onMismatch>
+        </filter>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <includeMdcKeyName>trace_flags</includeMdcKeyName>
+            <includeMdcKeyName>span_id</includeMdcKeyName>
+            <includeMdcKeyName>trace_id</includeMdcKeyName>
+            <fieldNames>
+                <stackTrace>[ignore]</stackTrace>
+            </fieldNames>
+        </encoder>
+    </appender>
+
+    <root level="${ROOT_LOG_LEVEL:-INFO}">
+        <appender-ref ref="aapenLogg"/>
+        <appender-ref ref="sensitivLogg"/>
+        <appender-ref ref="auditLogg"/>
+        <appender-ref ref="oevrigLogg"/>
+    </root>
+</included>
