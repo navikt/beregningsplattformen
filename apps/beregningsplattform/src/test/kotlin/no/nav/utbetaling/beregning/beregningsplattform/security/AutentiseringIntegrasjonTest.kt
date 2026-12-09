@@ -19,11 +19,14 @@ import io.mockk.mockk
 import libs.auth.AuthenticationProviderNames
 import libs.auth.TokenValidationConfig
 
+import no.nav.security.mock.oauth2.MockOAuth2Server
 import no.nav.security.mock.oauth2.withMockOAuth2Server
 import no.nav.utbetaling.beregning.beregningsplattform.config.installAzureAuthentication
 import no.nav.utbetaling.beregning.beregningsplattform.config.installContentNegotiation
 import no.nav.utbetaling.beregning.skattekort.Skattekort
 import no.nav.utbetaling.beregning.skattekort.skattekortApi
+
+private const val AUDIENCE = "skattekort-test"
 
 internal class AutentiseringIntegrasjonTest :
     FunSpec({
@@ -47,15 +50,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("gyldig token slipper gjennom autentisering på begge skattekortendepunktene") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "skattekort-test",
-                    )
-                val token = issueToken(issuerId = "default", audience = config.audience).serialize()
+                val token = gyldigToken()
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     val bestilling =
                         client.post("/api/v1/skattekort/bestill-skattekort") {
                             bearerAuth(token)
@@ -79,15 +76,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("ugyldig token gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "skattekort-test",
-                    )
-                val tokenMedFeilAudience = issueToken(issuerId = "default", audience = "annen-tjeneste").serialize()
+                val tokenMedFeilAudience = gyldigToken(audience = "annen-tjeneste")
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     listOf("ugyldig-token", tokenMedFeilAudience).forEach { token ->
                         listOf(
                             "bestill-skattekort",
@@ -109,22 +100,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("utløpt token gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "skattekort-test",
-                    )
-                val utstedtTidspunkt = Instant.now().minusSeconds(7200).epochSecond
-                val token =
-                    issueToken(
-                        issuerId = "default",
-                        audience = config.audience,
-                        claims = mapOf("iat" to utstedtTidspunkt, "nbf" to utstedtTidspunkt),
-                        expiry = -3600,
-                    ).serialize()
+                val token = utløptToken()
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     listOf(
                         "bestill-skattekort",
                         "motta-skattekort-bestilling",
@@ -144,20 +122,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("token med feil issuer gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "skattekort-test",
-                    )
-                val token =
-                    issueToken(
-                        issuerId = "default",
-                        audience = config.audience,
-                        claims = mapOf("iss" to issuerUrl("annen-utsteder").toString()),
-                    ).serialize()
+                val token = tokenMedFeilIssuer()
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     listOf(
                         "bestill-skattekort",
                         "motta-skattekort-bestilling",
@@ -177,19 +144,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("token med ugyldig signatur gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "skattekort-test",
-                    )
-                val deler = issueToken(issuerId = "default", audience = config.audience).serialize().split('.')
-                val signatur = Base64.getUrlDecoder().decode(deler[2])
-                signatur[0] = (signatur[0].toInt() xor 1).toByte()
-                val ugyldigSignatur = Base64.getUrlEncoder().withoutPadding().encodeToString(signatur)
-                val token = "${deler[0]}.${deler[1]}.$ugyldigSignatur"
+                val token = tokenMedUgyldigSignatur()
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     listOf(
                         "bestill-skattekort",
                         "motta-skattekort-bestilling",
@@ -209,14 +166,7 @@ internal class AutentiseringIntegrasjonTest :
 
         test("manglende token gir 401 på begge skattekortendepunktene") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "skattekort-test",
-                    )
-
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     listOf(
                         "bestill-skattekort",
                         "motta-skattekort-bestilling",
@@ -233,3 +183,36 @@ internal class AutentiseringIntegrasjonTest :
             }
         }
     })
+
+private fun MockOAuth2Server.gyldigToken(audience: String = AUDIENCE): String = issueToken(issuerId = "default", audience = audience).serialize()
+
+private fun MockOAuth2Server.utløptToken(): String {
+    val utstedtTidspunkt = Instant.now().minusSeconds(7200).epochSecond
+    return issueToken(
+        issuerId = "default",
+        audience = AUDIENCE,
+        claims = mapOf("iat" to utstedtTidspunkt, "nbf" to utstedtTidspunkt),
+        expiry = -3600,
+    ).serialize()
+}
+
+private fun MockOAuth2Server.tokenMedFeilIssuer(): String =
+    issueToken(
+        issuerId = "default",
+        audience = AUDIENCE,
+        claims = mapOf("iss" to issuerUrl("annen-utsteder").toString()),
+    ).serialize()
+
+private fun MockOAuth2Server.tokenMedUgyldigSignatur(): String {
+    val (header, payload, kodetSignatur) = gyldigToken().split('.')
+    val signatur = Base64.getUrlDecoder().decode(kodetSignatur)
+    signatur[0] = (signatur[0].toInt() xor 1).toByte()
+    return "$header.$payload.${Base64.getUrlEncoder().withoutPadding().encodeToString(signatur)}"
+}
+
+private fun MockOAuth2Server.tokenValidationConfig(): TokenValidationConfig =
+    TokenValidationConfig(
+        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
+        issuer = issuerUrl("default").toString(),
+        audience = AUDIENCE,
+    )

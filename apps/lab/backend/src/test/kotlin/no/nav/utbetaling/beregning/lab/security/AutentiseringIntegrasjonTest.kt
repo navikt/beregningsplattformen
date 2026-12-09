@@ -16,10 +16,13 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import libs.auth.TokenValidationConfig
 
+import no.nav.security.mock.oauth2.MockOAuth2Server
 import no.nav.security.mock.oauth2.withMockOAuth2Server
 import no.nav.utbetaling.beregning.lab.config.ApplicationState
 import no.nav.utbetaling.beregning.lab.config.commonConfig
 import no.nav.utbetaling.beregning.lab.config.routingConfig
+
+private const val AUDIENCE = "lab-test"
 
 internal class AutentiseringIntegrasjonTest :
     FunSpec({
@@ -36,15 +39,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("gyldig token slipper gjennom autentisering på beregningsendepunktet") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "lab-test",
-                    )
-                val token = issueToken(issuerId = "default", audience = config.audience).serialize()
+                val token = gyldigToken()
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     val respons =
                         client.post("/api/v1/beregn") {
                             bearerAuth(token)
@@ -59,15 +56,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("ugyldig token gir 401 på beregningsendepunktet") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "lab-test",
-                    )
-                val tokenMedFeilAudience = issueToken(issuerId = "default", audience = "annen-tjeneste").serialize()
+                val tokenMedFeilAudience = gyldigToken(audience = "annen-tjeneste")
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     listOf("ugyldig-token", tokenMedFeilAudience).forEach { token ->
                         val respons =
                             client.post("/api/v1/beregn") {
@@ -84,22 +75,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("utløpt token gir 401 på beregningsendepunktet") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "lab-test",
-                    )
-                val utstedtTidspunkt = Instant.now().minusSeconds(7200).epochSecond
-                val token =
-                    issueToken(
-                        issuerId = "default",
-                        audience = config.audience,
-                        claims = mapOf("iat" to utstedtTidspunkt, "nbf" to utstedtTidspunkt),
-                        expiry = -3600,
-                    ).serialize()
+                val token = utløptToken()
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     val respons =
                         client.post("/api/v1/beregn") {
                             bearerAuth(token)
@@ -114,20 +92,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("token med feil issuer gir 401 på beregningsendepunktet") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "lab-test",
-                    )
-                val token =
-                    issueToken(
-                        issuerId = "default",
-                        audience = config.audience,
-                        claims = mapOf("iss" to issuerUrl("annen-utsteder").toString()),
-                    ).serialize()
+                val token = tokenMedFeilIssuer()
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     val respons =
                         client.post("/api/v1/beregn") {
                             bearerAuth(token)
@@ -142,19 +109,9 @@ internal class AutentiseringIntegrasjonTest :
 
         test("token med ugyldig signatur gir 401 på beregningsendepunktet") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "lab-test",
-                    )
-                val deler = issueToken(issuerId = "default", audience = config.audience).serialize().split('.')
-                val signatur = Base64.getUrlDecoder().decode(deler[2])
-                signatur[0] = (signatur[0].toInt() xor 1).toByte()
-                val ugyldigSignatur = Base64.getUrlEncoder().withoutPadding().encodeToString(signatur)
-                val token = "${deler[0]}.${deler[1]}.$ugyldigSignatur"
+                val token = tokenMedUgyldigSignatur()
 
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     val respons =
                         client.post("/api/v1/beregn") {
                             bearerAuth(token)
@@ -169,14 +126,7 @@ internal class AutentiseringIntegrasjonTest :
 
         test("manglende token gir 401 på beregningsendepunktet") {
             withMockOAuth2Server {
-                val config =
-                    TokenValidationConfig(
-                        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
-                        issuer = issuerUrl("default").toString(),
-                        audience = "lab-test",
-                    )
-
-                setupTestApplication(config) {
+                setupTestApplication(tokenValidationConfig()) {
                     val respons =
                         client.post("/api/v1/beregn") {
                             contentType(ContentType.Application.Json)
@@ -188,3 +138,36 @@ internal class AutentiseringIntegrasjonTest :
             }
         }
     })
+
+private fun MockOAuth2Server.gyldigToken(audience: String = AUDIENCE): String = issueToken(issuerId = "default", audience = audience).serialize()
+
+private fun MockOAuth2Server.utløptToken(): String {
+    val utstedtTidspunkt = Instant.now().minusSeconds(7200).epochSecond
+    return issueToken(
+        issuerId = "default",
+        audience = AUDIENCE,
+        claims = mapOf("iat" to utstedtTidspunkt, "nbf" to utstedtTidspunkt),
+        expiry = -3600,
+    ).serialize()
+}
+
+private fun MockOAuth2Server.tokenMedFeilIssuer(): String =
+    issueToken(
+        issuerId = "default",
+        audience = AUDIENCE,
+        claims = mapOf("iss" to issuerUrl("annen-utsteder").toString()),
+    ).serialize()
+
+private fun MockOAuth2Server.tokenMedUgyldigSignatur(): String {
+    val (header, payload, kodetSignatur) = gyldigToken().split('.')
+    val signatur = Base64.getUrlDecoder().decode(kodetSignatur)
+    signatur[0] = (signatur[0].toInt() xor 1).toByte()
+    return "$header.$payload.${Base64.getUrlEncoder().withoutPadding().encodeToString(signatur)}"
+}
+
+private fun MockOAuth2Server.tokenValidationConfig(): TokenValidationConfig =
+    TokenValidationConfig(
+        jwksUrl = URI(jwksUrl("default").toString()).toURL(),
+        issuer = issuerUrl("default").toString(),
+        audience = AUDIENCE,
+    )
