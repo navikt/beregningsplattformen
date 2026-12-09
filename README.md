@@ -17,7 +17,7 @@
 │       └── frontend
 │
 ├── libs/
-│   ├── auth                 # validering av innkommende JWT-er og Ktor-oppsett for autentisering
+│   ├── authentication       # validering av innkommende JWT-er og Ktor-oppsett for autentisering
 │   ├── authorization        # tilgangssjekker for Ktor-ruter
 │   ├── beregning            # beregningsmotorer for ytelser, skatt og trekk
 │   ├── beregningsflyt       # bygger beregningsgrunnlag per periode og kjører beregningsmotorene
@@ -38,18 +38,18 @@
 
 ## Autentisering og tilgangskontroll
 
-Hovedappen bruker `libs:auth` til å sette opp Ktor-autentisering og validere innkommende tokens.
+Hovedappen bruker `libs:authentication` til å sette opp Ktor-autentisering og validere innkommende tokens.
 `TokenValidationConfig` angir forventet audience, issuer og JWKS-adresse.
 
 Moduler og apper som trenger finkornet tilgangskontroll per endepunkt, kan bruke
-`libs:authorization` uten å avhenge av `libs:auth`. På ruter som krever Entra ID-autentisering,
+`libs:authorization` uten å avhenge av `libs:authentication`. På ruter som krever Entra ID-autentisering,
 bruker `call.requireAccess { ... }` principalen Ktor satte etter å ha validert tokenet.
 Tilgangsreglene kan bygge på roller (RBAC) og også sjekke delegerte scopes og gruppemedlemskap.
 Ved avslag kaster biblioteket
 `AuthorizationException`, som appens feilhåndterer kan oversette til `403 Forbidden`.
 Se [KDoc for tilgangssjekkene](libs/authorization/src/main/kotlin/libs/authorization/Authorization.kt).
 
-Moduler som skal kalle eksterne systemer, bruker `libs:token-client` uten å avhenge av `libs:auth`.
+Moduler som skal kalle eksterne systemer, bruker `libs:token-client` uten å avhenge av `libs:authentication`.
 Hovedappen oppretter `AzureTokenClient` med `AzureTokenClientConfig` og sender klienten til modulene
 som trenger den, for eksempel `skattekort`. Hovedappen eier også levetiden til HTTP-klienten for tokenhenting.
 

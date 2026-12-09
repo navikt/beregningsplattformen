@@ -14,7 +14,7 @@ dependencies {
     implementation(project(":apps:beregningsplattform:skattekort"))
 
     // Libs
-    implementation(project(":libs:auth"))
+    implementation(project(":libs:authentication"))
     implementation(project(":libs:token-client"))
     implementation(project(":libs:oppdrag"))
     implementation(project(":libs:log"))

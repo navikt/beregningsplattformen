@@ -9,7 +9,7 @@ import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.HoconApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.config.withFallback
-import libs.auth.TokenValidationConfig
+import libs.authentication.TokenValidationConfig
 
 private const val APPLICATION_CONF = "application"
 private const val AZUREAD_CONF = "azureAd"

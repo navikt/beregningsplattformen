@@ -23,7 +23,7 @@ import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import libs.auth.TokenValidationConfig
+import libs.authentication.TokenValidationConfig
 import libs.kotlinx.KotlinxJson
 
 import no.nav.security.mock.oauth2.MockOAuth2Server

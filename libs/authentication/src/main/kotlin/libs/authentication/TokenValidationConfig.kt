@@ -1,4 +1,4 @@
-package libs.auth
+package libs.authentication
 
 import java.net.URL
 

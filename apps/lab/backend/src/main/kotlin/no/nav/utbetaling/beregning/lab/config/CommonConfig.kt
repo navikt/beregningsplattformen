@@ -19,9 +19,9 @@ import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics
 import io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics
 import io.micrometer.core.instrument.binder.system.ProcessorMetrics
 import io.micrometer.core.instrument.binder.system.UptimeMetrics
-import libs.auth.AuthenticationProviderNames
-import libs.auth.TokenValidationConfig
-import libs.auth.jwt
+import libs.authentication.AuthenticationProviderNames
+import libs.authentication.TokenValidationConfig
+import libs.authentication.jwt
 import libs.kotlinx.KotlinxJson
 import libs.log.appLog
 import libs.log.authLog

@@ -8,7 +8,7 @@ plugins {
 group = "no.nav.utbetaling.beregning"
 
 dependencies {
-    implementation(project(":libs:auth"))
+    implementation(project(":libs:authentication"))
     implementation(project(":libs:domene"))
     implementation(project(":libs:beregningsflyt"))
     implementation(project(":libs:http"))
