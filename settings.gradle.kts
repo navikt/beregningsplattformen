@@ -16,6 +16,7 @@ include(
 
 include(
     "libs:auth",
+    "libs:authorization",
     "libs:token-client",
     "libs:http",
     "libs:jdbc",
