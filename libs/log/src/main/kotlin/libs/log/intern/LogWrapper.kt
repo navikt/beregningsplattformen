@@ -11,35 +11,35 @@ import org.slf4j.helpers.AbstractLogger
 import org.slf4j.spi.LoggingEventAware
 import org.slf4j.spi.LoggingEventBuilder
 
-internal class SensitivLogwrapper(
+internal class SensitiveLogWrapper(
     delegate: Logger,
-) : Logwrapper(delegate) {
-    override fun logg(
+) : LogWrapper(delegate) {
+    override fun log(
         message: String,
         throwable: Throwable?,
         arguments: List<Any?>,
         keyValuePairs: List<KeyValuePair>,
         builder: (arguments: List<Any?>, keyValuePairs: List<KeyValuePair>) -> LoggingEventBuilder,
-    ) = logg(message, throwable) { builder(arguments, keyValuePairs) }
+    ) = log(message, throwable) { builder(arguments, keyValuePairs) }
 
     internal companion object {
-        private val sensitivMarker = MarkerFactory.getMarker("SENSITIV_LOGG")
+        private val sensitiveMarker = MarkerFactory.getMarker("SENSITIVE_LOG")
 
-        fun logg(
+        fun log(
             message: String,
             throwable: Throwable?,
             builder: () -> LoggingEventBuilder,
         ) {
-            builder().addMarker(sensitivMarker).setCause(throwable).log(message)
+            builder().addMarker(sensitiveMarker).setCause(throwable).log(message)
         }
     }
 }
 
-internal class AapenLogwrapper(
+internal class OpenLogWrapper(
     delegate: Logger,
-    private val tillatteMdcFelter: Set<String>,
-) : Logwrapper(delegate) {
-    override fun logg(
+    private val allowedMdcFields: Set<String>,
+) : LogWrapper(delegate) {
+    override fun log(
         message: String,
         throwable: Throwable?,
         arguments: List<Any?>,
@@ -47,37 +47,37 @@ internal class AapenLogwrapper(
         builder: (arguments: List<Any?>, keyValuePairs: List<KeyValuePair>) -> LoggingEventBuilder,
     ) {
         // Throwable.toString() inneholder e.message, som kan ha personopplysninger
-        val aapneArgumenter = arguments.map(::skjulFeil)
-        val aapneKeyValuePairs = keyValuePairs.map { KeyValuePair(it.key, skjulFeil(it.value)) }
-        val harSkjulteFeil = arguments.any { it is Throwable } || keyValuePairs.any { it.value is Throwable }
-        val skalLoggeSensitivt = throwable != null || harSkjulteFeil
+        val openArguments = arguments.map(::maskThrowable)
+        val openKeyValuePairs = keyValuePairs.map { KeyValuePair(it.key, maskThrowable(it.value)) }
+        val hasMaskedThrowables = arguments.any { it is Throwable } || keyValuePairs.any { it.value is Throwable }
+        val shouldLogSensitive = throwable != null || hasMaskedThrowables
 
-        val foer = MDC.getCopyOfContextMap().orEmpty()
-        MDC.setContextMap(foer.filterKeys { it in tillatteMdcFelter || it in DefaultTillatteMdcFelter })
+        val before = MDC.getCopyOfContextMap().orEmpty()
+        MDC.setContextMap(before.filterKeys { it in allowedMdcFields || it in DefaultAllowedMdcFields })
         try {
-            builder(aapneArgumenter, aapneKeyValuePairs).addMarker(aapenMarker).log(
+            builder(openArguments, openKeyValuePairs).addMarker(openMarker).log(
                 when {
-                    throwable != null -> "$message (se sensitiv logg for detaljer om ${throwable.klassenavn()})"
-                    skalLoggeSensitivt -> "$message (se sensitiv logg for detaljer)"
+                    throwable != null -> "$message (se sensitiv logg for detaljer om ${throwable.className()})"
+                    shouldLogSensitive -> "$message (se sensitiv logg for detaljer)"
                     else -> message
                 },
             )
         } finally {
-            MDC.setContextMap(foer)
+            MDC.setContextMap(before)
         }
-        if (skalLoggeSensitivt) {
-            SensitivLogwrapper.logg(message, throwable) { builder(arguments, keyValuePairs) }
+        if (shouldLogSensitive) {
+            SensitiveLogWrapper.log(message, throwable) { builder(arguments, keyValuePairs) }
         }
     }
 
     private companion object {
-        private val aapenMarker = MarkerFactory.getMarker("AAPEN_LOGG")
+        private val openMarker = MarkerFactory.getMarker("OPEN_LOG")
 
-        private fun Throwable.klassenavn(): String = this::class.simpleName ?: javaClass.name
+        private fun Throwable.className(): String = this::class.simpleName ?: javaClass.name
 
-        private fun skjulFeil(verdi: Any?): Any? = if (verdi is Throwable) "<${verdi.klassenavn()}>" else verdi
+        private fun maskThrowable(value: Any?): Any? = if (value is Throwable) "<${value.className()}>" else value
 
-        private val DefaultTillatteMdcFelter =
+        private val DefaultAllowedMdcFields =
             setOf(
                 "trace_flags",
                 "span_id",
@@ -86,7 +86,7 @@ internal class AapenLogwrapper(
     }
 }
 
-internal sealed class Logwrapper(
+internal sealed class LogWrapper(
     protected val delegate: Logger,
 ) : AbstractLogger(),
     LoggingEventAware {
@@ -100,7 +100,7 @@ internal sealed class Logwrapper(
         messagePattern: String?,
         arguments: Array<out Any?>?,
         throwable: Throwable?,
-    ) = logg(
+    ) = log(
         level = level,
         message = messagePattern,
         arguments = arguments.orEmpty(),
@@ -111,7 +111,7 @@ internal sealed class Logwrapper(
 
     // Fluent-API-et gir null for markers, argumenter og key-value-par når de ikke er satt
     override fun log(event: LoggingEvent) =
-        logg(
+        log(
             level = event.level,
             message = event.message,
             arguments = event.argumentArray.orEmpty(),
@@ -120,7 +120,7 @@ internal sealed class Logwrapper(
             keyValuePairs = event.keyValuePairs.orEmpty(),
         )
 
-    private fun logg(
+    private fun log(
         level: Level,
         message: String?,
         arguments: Array<out Any?>,
@@ -129,22 +129,22 @@ internal sealed class Logwrapper(
         keyValuePairs: List<KeyValuePair>,
     ) {
         // Samme konvensjon som SLF4J: et Throwable som siste argument er cause
-        val sisteArgumentSomCause = if (throwable == null) arguments.lastOrNull() as? Throwable else null
-        logg(
+        val lastArgumentAsCause = if (throwable == null) arguments.lastOrNull() as? Throwable else null
+        log(
             message = message ?: "<ingen melding>",
-            throwable = throwable ?: sisteArgumentSomCause,
-            arguments = if (sisteArgumentSomCause != null) arguments.dropLast(1) else arguments.toList(),
+            throwable = throwable ?: lastArgumentAsCause,
+            arguments = if (lastArgumentAsCause != null) arguments.dropLast(1) else arguments.toList(),
             keyValuePairs = keyValuePairs,
-        ) { argumenter, keyValuePairs ->
+        ) { args, keyValuePairs ->
             delegate
                 .atLevel(level)
                 .apply { markers.forEach(this::addMarker) }
-                .apply { argumenter.forEach(this::addArgument) }
+                .apply { args.forEach(this::addArgument) }
                 .apply { keyValuePairs.forEach { keyValuePair -> this.addKeyValue(keyValuePair.key, keyValuePair.value) } }
         }
     }
 
-    protected abstract fun logg(
+    protected abstract fun log(
         message: String,
         throwable: Throwable?,
         arguments: List<Any?>,

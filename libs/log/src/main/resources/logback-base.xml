@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
     Inkluderes fra appens logback.xml med <include resource="logback-base.xml"/>.
-    Ruter logging basert på markørene som settes i libs.log.intern.Logwrapper:
-    - AAPEN_LOGG     -> aapenLogg (stdout)
-    - SENSITIV_LOGG  -> sensitivLogg (team logs)
-    - AUDIT_LOGG     -> auditLogg (audit.nais)
-    - uten markør    -> oevrigLogg (stdout)
-    - overstyrTilSensitivLogg er ikke koblet til root, og kan brukes for å sende hele pakker til team logs.
+    Ruter logging basert på markørene som settes i libs.log.intern.LogWrapper:
+    - OPEN_LOG       -> openLog (stdout)
+    - SENSITIVE_LOG  -> sensitiveLog (team logs)
+    - AUDIT_LOG      -> auditLog (audit.nais)
+    - uten markør    -> otherLog (stdout)
+    - forceSensitiveLog er ikke koblet til root, og kan brukes for å sende hele pakker til team logs.
 
     Root-nivået er INFO, og kan overstyres med ROOT_LOG_LEVEL som miljøvariabel, systemproperty
     eller <property name="ROOT_LOG_LEVEL" value="DEBUG"/> før include.
 -->
 <included>
-    <appender name="aapenLogg" class="ch.qos.logback.core.ConsoleAppender">
-        <!-- Sensitiv og audit vinner hvis eventet også har AAPEN_LOGG -->
+    <appender name="openLog" class="ch.qos.logback.core.ConsoleAppender">
+        <!-- Sensitiv og audit vinner hvis eventet også har OPEN_LOG -->
         <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
             <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
-                <marker>SENSITIV_LOGG</marker>
-                <marker>AUDIT_LOGG</marker>
+                <marker>SENSITIVE_LOG</marker>
+                <marker>AUDIT_LOG</marker>
             </evaluator>
             <onMatch>DENY</onMatch>
             <onMismatch>NEUTRAL</onMismatch>
         </filter>
         <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
             <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
-                <marker>AAPEN_LOGG</marker>
+                <marker>OPEN_LOG</marker>
             </evaluator>
             <onMatch>ACCEPT</onMatch>
             <onMismatch>DENY</onMismatch>
@@ -32,10 +32,10 @@
         <encoder class="net.logstash.logback.encoder.LogstashEncoder"/>
     </appender>
 
-    <appender name="sensitivLogg" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+    <appender name="sensitiveLog" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
         <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
             <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
-                <marker>SENSITIV_LOGG</marker>
+                <marker>SENSITIVE_LOG</marker>
             </evaluator>
             <onMatch>ACCEPT</onMatch>
             <onMismatch>DENY</onMismatch>
@@ -51,13 +51,13 @@
     </appender>
 
     <!--
-    Som sensitivLogg, men uten filter og ikke koblet til root. For pakker som alltid skal til team logs:
+    Som sensitiveLog, men uten filter og ikke koblet til root. For pakker som alltid skal til team logs:
         <logger name="org.hibernate.SQL" additivity="false">
-            <appender-ref ref="overstyrTilSensitivLogg"/>
+            <appender-ref ref="forceSensitiveLog"/>
         </logger>
-    Uten additivity="false" havner loggingen også i oevrigLogg (stdout).
+    Uten additivity="false" havner loggingen også i otherLog (stdout).
     -->
-    <appender name="overstyrTilSensitivLogg" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+    <appender name="forceSensitiveLog" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
         <destination>team-logs.nais-system:5170</destination>
         <keepAliveDuration>30 seconds</keepAliveDuration>
         <writeTimeout>1 minute</writeTimeout>
@@ -68,10 +68,10 @@
         </encoder>
     </appender>
 
-    <appender name="auditLogg" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+    <appender name="auditLog" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
         <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
             <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
-                <marker>AUDIT_LOGG</marker>
+                <marker>AUDIT_LOG</marker>
             </evaluator>
             <onMatch>ACCEPT</onMatch>
             <onMismatch>DENY</onMismatch>
@@ -86,15 +86,15 @@
     </appender>
 
     <!--
-    All logging som går utenom de definerte markørene, slik som tredjepartsbiblioteker går til oevrigLogg.
+    All logging som går utenom de definerte markørene, slik som tredjepartsbiblioteker går til otherLog.
     Den viser ikke stack trace, og kun enkelte MDC-verdier.
     -->
-    <appender name="oevrigLogg" class="ch.qos.logback.core.ConsoleAppender">
+    <appender name="otherLog" class="ch.qos.logback.core.ConsoleAppender">
         <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
             <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
-                <marker>AAPEN_LOGG</marker>
-                <marker>SENSITIV_LOGG</marker>
-                <marker>AUDIT_LOGG</marker>
+                <marker>OPEN_LOG</marker>
+                <marker>SENSITIVE_LOG</marker>
+                <marker>AUDIT_LOG</marker>
             </evaluator>
             <onMatch>DENY</onMatch>
             <onMismatch>ACCEPT</onMismatch>
@@ -110,9 +110,9 @@
     </appender>
 
     <root level="${ROOT_LOG_LEVEL:-INFO}">
-        <appender-ref ref="aapenLogg"/>
-        <appender-ref ref="sensitivLogg"/>
-        <appender-ref ref="auditLogg"/>
-        <appender-ref ref="oevrigLogg"/>
+        <appender-ref ref="openLog"/>
+        <appender-ref ref="sensitiveLog"/>
+        <appender-ref ref="auditLog"/>
+        <appender-ref ref="otherLog"/>
     </root>
 </included>
