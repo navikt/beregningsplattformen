@@ -80,28 +80,6 @@ private fun barn(id: ForskuddstrekkId? = null) =
         ),
     )
 
-private data class ForelderRad(
-    val personident: String,
-    val inntektsaar: Int,
-    val kilde: String,
-    val identifikator: Int?,
-    val utstedtDato: LocalDate?,
-    val tidspktReg: OffsetDateTime,
-    val tilleggsopplysning: String?,
-)
-
-private data class BarnRad(
-    val skattekortId: Long,
-    val type: String,
-    val trekkode: String,
-    val trekktabell: String?,
-    val prosentsats: BigDecimal?,
-    val antallMnd: BigDecimal?,
-    val frikortBelop: Int?,
-    val bruker: String,
-    val tidspktReg: OffsetDateTime,
-)
-
 class SkattekortRepositoryTest :
     FunSpec({
         val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
@@ -164,77 +142,55 @@ class SkattekortRepositoryTest :
 
         fun utc(tid: LocalDateTime): java.time.Instant = tid.atOffset(ZoneOffset.UTC).toInstant()
 
+        fun utenIder(skattekort: Skattekort): Skattekort =
+            skattekort.copy(id = null, forskuddsTrekk = skattekort.forskuddsTrekk.map { it.copy(id = null) })
+
+        fun les(id: SkattekortId): Skattekort? = jdbi.inTransaction<Skattekort?, Exception> { SkattekortRepository.les(it, id) }
+
+        fun les(
+            personident: String,
+            inntektsaar: Int,
+        ): List<Skattekort> = jdbi.inTransaction<List<Skattekort>, Exception> { SkattekortRepository.les(it, personident, inntektsaar) }
+
         test("lagrer alle felter på skattekort og forskuddstrekk i rekkefølge") {
             val input = skattekort()
             val id = lagre(input, " z123456 ")
 
-            val forelder =
-                jdbi.withHandle<ForelderRad, Exception> { handle ->
-                    handle
-                        .createQuery("SELECT * FROM skattekort.skattekort WHERE id = :id")
-                        .bind("id", id.id)
-                        .map { rs, _ ->
-                            ForelderRad(
-                                rs.getString("personident"),
-                                rs.getInt("inntektsaar"),
-                                rs.getString("kilde"),
-                                rs.getObject("identifikator", Int::class.javaObjectType),
-                                rs.getObject("utstedt_dato", LocalDate::class.java),
-                                rs.getObject("tidspkt_reg", OffsetDateTime::class.java),
-                                rs.getString("tilleggsopplysning"),
-                            )
-                        }.one()
-                }
-            forelder.personident shouldBe "01020304050"
-            forelder.inntektsaar shouldBe 2026
-            forelder.kilde shouldBe "skatteetaten"
-            forelder.identifikator shouldBe 123456
-            forelder.utstedtDato shouldBe LocalDate.of(2025, 12, 1)
-            forelder.tidspktReg.toInstant() shouldBe utc(input.tidspktReg)
-            forelder.tilleggsopplysning shouldBe
-                """["kildeskattPaaLoenn","oppholdPaaSvalbard","kildeskattpensjonist","oppholdITiltakssone"]"""
+            val lest = checkNotNull(les(id))
+            lest.id shouldBe id
+            utenIder(lest) shouldBe input
 
-            val barn =
-                jdbi.withHandle<List<BarnRad>, Exception> { handle ->
-                    handle
-                        .createQuery("SELECT * FROM skattekort.forskuddstrekk ORDER BY id")
-                        .map { rs, _ ->
-                            BarnRad(
-                                rs.getLong("skattekort_id"),
-                                rs.getString("type_forskuddstrekk"),
-                                rs.getString("trekkode"),
-                                rs.getString("trekktabell"),
-                                rs.getBigDecimal("prosentsats"),
-                                rs.getBigDecimal("antall_mnd_for_trekk"),
-                                rs.getObject("frikort_belop", Int::class.javaObjectType),
-                                rs.getString("bruker"),
-                                rs.getObject("tidspkt_reg", OffsetDateTime::class.java),
-                            )
-                        }.list()
-                }
+            jdbi.useHandle<Exception> { handle ->
+                handle
+                    .createQuery("SELECT tilleggsopplysning FROM skattekort.skattekort WHERE id = :id")
+                    .bind("id", id.id)
+                    .mapTo(String::class.java)
+                    .one() shouldBe
+                    """["kildeskattPaaLoenn","oppholdPaaSvalbard","kildeskattpensjonist","oppholdITiltakssone"]"""
+                handle
+                    .createQuery("SELECT bruker FROM skattekort.forskuddstrekk ORDER BY id")
+                    .mapTo(String::class.java)
+                    .list() shouldBe listOf(" z123456 ", " z123456 ", " z123456 ")
+                handle
+                    .createQuery("SELECT skattekort_id FROM skattekort.forskuddstrekk ORDER BY id")
+                    .mapTo(Long::class.java)
+                    .list() shouldBe listOf(id.id, id.id, id.id)
+            }
             antall("skattekort.skattekort") shouldBe 1L
-            barn.size shouldBe 3
-            barn.map { it.skattekortId }.toSet() shouldBe setOf(id.id)
-            barn.map { it.type } shouldBe listOf("tabell", "prosent", "frikort")
-            barn.map { it.trekkode } shouldBe listOf("pensjon", "loennFraNAV", "loennFraHovedarbeidsgiver")
-            barn.map { it.trekktabell } shouldBe listOf("7100", null, null)
-            barn.map { it.prosentsats?.toPlainString() } shouldBe listOf(null, "33.50", null)
-            barn.map { it.antallMnd?.toPlainString() } shouldBe listOf("10.5", null, null)
-            barn.map { it.frikortBelop } shouldBe listOf(null, null, 55000)
-            barn.map { it.bruker }.toSet() shouldBe setOf(" z123456 ")
-            barn.map { it.tidspktReg.toInstant() } shouldBe input.forskuddsTrekk.map { utc(it.tidspktReg) }
+            antall("skattekort.forskuddstrekk") shouldBe 3L
         }
 
         test("lagrer tom tilleggsopplysning som tom JSON-liste og skattekort uten barn") {
-            val id =
-                lagre(
-                    skattekort().copy(
-                        tilleggsopplysning = emptySet(),
-                        identifikator = null,
-                        utstedtDato = null,
-                        forskuddsTrekk = emptyList(),
-                    ),
+            val input =
+                skattekort().copy(
+                    tilleggsopplysning = emptySet(),
+                    identifikator = null,
+                    utstedtDato = null,
+                    forskuddsTrekk = emptyList(),
                 )
+            val id = lagre(input)
+
+            les(id) shouldBe input.copy(id = id)
 
             jdbi.withHandle<Unit, Exception> { handle ->
                 handle
@@ -300,16 +256,6 @@ class SkattekortRepositoryTest :
                 antall("skattekort.forskuddstrekk") shouldBe 0L
             }
         }
-        fun utenIder(skattekort: Skattekort): Skattekort =
-            skattekort.copy(id = null, forskuddsTrekk = skattekort.forskuddsTrekk.map { it.copy(id = null) })
-
-        fun les(id: SkattekortId): Skattekort? = jdbi.inTransaction<Skattekort?, Exception> { SkattekortRepository.les(it, id) }
-
-        fun les(
-            personident: String,
-            inntektsaar: Int,
-        ): List<Skattekort> = jdbi.inTransaction<List<Skattekort>, Exception> { SkattekortRepository.les(it, personident, inntektsaar) }
-
         test("leser komplett aggregat med id-er og alle felter") {
             val input = skattekort()
             val id = lagre(input)
