@@ -9,6 +9,7 @@ group = "no.nav.utbetaling.beregning"
 
 dependencies {
     // Libs
+    implementation(project(":libs:auth"))
     implementation(project(":libs:tid"))
     implementation(project(":libs:log"))
     implementation(project(":libs:http"))
