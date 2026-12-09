@@ -26,7 +26,7 @@ class TrekkvedtakRepository {
         val vedtak = linkedMapOf<Long, Trekkvedtak>()
         val perioder = mutableMapOf<Long, LinkedHashMap<Long, Trekkperiode>>()
         val fagomraader = mutableMapOf<Long, LinkedHashMap<Long, TrekkFagomraade>>()
-
+// som om det blir penere å splitte i 3 spørringer.
         session.list(
             queryOf(
                 """

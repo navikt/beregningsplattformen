@@ -1,8 +1,6 @@
 package no.nav.utbetaling.beregning.trekk.api
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,8 +20,8 @@ import no.nav.utbetaling.beregning.trekk.TrekkService
 class TrekkApi(
     private val trekkService: TrekkService,
 ) {
-    fun Route.hentTrekkForBruker() {
-        post("/api/trekk/oppslag") {
+    fun Route.trekkroutes() {
+        post("/api/trekkvedtak/v1") {
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")
 
             val principal = call.principal<JWTPrincipal>()
@@ -42,7 +40,7 @@ class TrekkApi(
                 return@post
             }
 
-            val trekk = withContext(Dispatchers.IO) { trekkService.hentTrekkForBruker(request.fodselsnummer) }
+            val trekk = { trekkService.hentTrekkForBruker(request.fodselsnummer) }
             call.respond(trekk)
         }
     }
@@ -58,6 +56,7 @@ private fun JWTPrincipal.harRolleForTrekkoppslag(): Boolean {
     }
 }
 
+// TODO bør skrive om serialiseringen
 private suspend fun io.ktor.server.application.ApplicationCall.mottaValidertFodselsnummer(): TrekkOppslagRequest? {
     val body =
         try {

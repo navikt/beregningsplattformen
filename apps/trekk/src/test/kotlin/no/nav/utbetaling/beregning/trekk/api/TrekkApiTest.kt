@@ -1,9 +1,7 @@
 package no.nav.utbetaling.beregning.trekk.api
 
 import java.math.BigDecimal
-import java.time.Instant
 import java.time.LocalDate
-import java.util.Base64
 
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -13,12 +11,10 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.spi.IThrowableProxy
 import ch.qos.logback.core.read.ListAppender
-import com.nimbusds.jose.crypto.RSASSASigner
-import com.nimbusds.jwt.JWTClaimsSet
-import com.nimbusds.jwt.SignedJWT
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -27,8 +23,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import io.ktor.server.auth.authenticate
-import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.mockk.every
@@ -38,13 +32,11 @@ import libs.kotlinx.KotlinxJson
 import org.slf4j.LoggerFactory
 
 import no.nav.security.mock.oauth2.MockOAuth2Server
-import no.nav.security.mock.oauth2.OAuth2Config
-import no.nav.security.mock.oauth2.token.KeyProvider
-import no.nav.security.mock.oauth2.token.OAuth2TokenProvider
 import no.nav.security.mock.oauth2.withMockOAuth2Server
 import no.nav.utbetaling.beregning.trekk.TrekkService
-import no.nav.utbetaling.beregning.trekk.config.AUTHENTICATION_NAME
+import no.nav.utbetaling.beregning.trekk.config.ApplicationState
 import no.nav.utbetaling.beregning.trekk.config.PropertiesConfig.AzureAdProperties
+import no.nav.utbetaling.beregning.trekk.config.routingConfig
 import no.nav.utbetaling.beregning.trekk.config.securityConfig
 import no.nav.utbetaling.beregning.trekk.config.trekkApiConfig
 
@@ -118,198 +110,6 @@ internal class TrekkApiTest :
             }
         }
 
-        test("manglende token gir 401 uten serviceoppslag") {
-            withMockOAuth2Server {
-                val service = mockk<TrekkService>()
-
-                setupTestApplication(wellKnownUrl("default").toString(), service) {
-                    postOppslag(token = null).status shouldBe HttpStatusCode.Unauthorized
-                }
-
-                verify(exactly = 0) { service.hentTrekkForBruker(any()) }
-            }
-        }
-
-        test("ugyldig signatur, issuer, audience og utløpt token gir 401") {
-            withMockOAuth2Server {
-                val service = mockk<TrekkService>()
-                val standardToken = issueToken(issuerId = "default", audience = CLIENT_ID).serialize()
-                val deler = standardToken.split('.')
-                val signatur = Base64.getUrlDecoder().decode(deler[2])
-                signatur[0] = (signatur[0].toInt() xor 1).toByte()
-                val ugyldigSignatur = Base64.getUrlEncoder().withoutPadding().encodeToString(signatur)
-                val tokenMedUgyldigSignatur = "${deler[0]}.${deler[1]}.$ugyldigSignatur"
-                val utstedtTidspunkt = Instant.now().minusSeconds(7200).epochSecond
-                val ugyldigeTokener =
-                    listOf(
-                        tokenMedUgyldigSignatur,
-                        issueToken(
-                            issuerId = "default",
-                            audience = CLIENT_ID,
-                            claims = mapOf("iss" to issuerUrl("annen-utsteder").toString()),
-                        ).serialize(),
-                        issueToken(issuerId = "default", audience = "annen-tjeneste").serialize(),
-                        issueToken(
-                            issuerId = "default",
-                            audience = CLIENT_ID,
-                            claims = mapOf("iat" to utstedtTidspunkt, "nbf" to utstedtTidspunkt),
-                            expiry = -3600,
-                        ).serialize(),
-                    )
-
-                setupTestApplication(wellKnownUrl("default").toString(), service) {
-                    ugyldigeTokener.forEach { token ->
-                        postOppslag(token).status shouldBe HttpStatusCode.Unauthorized
-                    }
-                }
-
-                verify(exactly = 0) { service.hentTrekkForBruker(any()) }
-            }
-        }
-
-        test("app-token utløpt for 10 sekunder siden godtas med leeway") {
-            withMockOAuth2Server {
-                val service = mockk<TrekkService>()
-                every { service.hentTrekkForBruker(FODSELSNUMMER) } returns emptyList()
-                val utstedtTidspunkt = Instant.now().minusSeconds(120).epochSecond
-                val token =
-                    issueToken(
-                        issuerId = "default",
-                        audience = CLIENT_ID,
-                        claims =
-                            mapOf(
-                                "idtyp" to "app",
-                                "roles" to listOf("trekk:read"),
-                                "iat" to utstedtTidspunkt,
-                                "nbf" to utstedtTidspunkt,
-                            ),
-                        expiry = -10,
-                    ).serialize()
-
-                setupTestApplication(wellKnownUrl("default").toString(), service) {
-                    postOppslag(token).status shouldBe HttpStatusCode.OK
-                }
-
-                verify(exactly = 1) { service.hentTrekkForBruker(FODSELSNUMMER) }
-            }
-        }
-
-        test("app-token utløpt for 60 sekunder siden gir 401 uten serviceoppslag") {
-            withMockOAuth2Server {
-                val service = mockk<TrekkService>()
-                val utstedtTidspunkt = Instant.now().minusSeconds(120).epochSecond
-                val token =
-                    issueToken(
-                        issuerId = "default",
-                        audience = CLIENT_ID,
-                        claims =
-                            mapOf(
-                                "idtyp" to "app",
-                                "roles" to listOf("trekk:read"),
-                                "iat" to utstedtTidspunkt,
-                                "nbf" to utstedtTidspunkt,
-                            ),
-                        expiry = -60,
-                    ).serialize()
-
-                setupTestApplication(wellKnownUrl("default").toString(), service) {
-                    verifyNoSensitiveLogs(token) {
-                        postOppslag(token).status shouldBe HttpStatusCode.Unauthorized
-                    }
-                }
-
-                verify(exactly = 0) { service.hentTrekkForBruker(any()) }
-            }
-        }
-
-        test("app-token uten exp gir 401 uten serviceoppslag") {
-            val keyProvider = KeyProvider()
-            withMockOAuth2Server(OAuth2Config(tokenProvider = OAuth2TokenProvider(keyProvider))) {
-                val service = mockk<TrekkService>()
-                val gyldigToken = issueToken(issuerId = "default", audience = CLIENT_ID)
-                val claimsUtenExp = JWTClaimsSet.Builder(gyldigToken.jwtClaimsSet).expirationTime(null).build()
-                val token =
-                    SignedJWT(gyldigToken.header, claimsUtenExp)
-                        .apply { sign(RSASSASigner(keyProvider.signingKey("default").toRSAKey())) }
-                        .serialize()
-
-                SignedJWT.parse(token).jwtClaimsSet.expirationTime shouldBe null
-
-                setupTestApplication(wellKnownUrl("default").toString(), service) {
-                    verifyNoSensitiveLogs(token) {
-                        postOppslag(token).status shouldBe HttpStatusCode.Unauthorized
-                    }
-                }
-
-                verify(exactly = 0) { service.hentTrekkForBruker(any()) }
-            }
-        }
-
-        test("app-token med iat etter exp gir 401 uten serviceoppslag") {
-            withMockOAuth2Server {
-                val service = mockk<TrekkService>()
-                val naa = Instant.now().epochSecond
-                val token =
-                    issueToken(
-                        issuerId = "default",
-                        audience = CLIENT_ID,
-                        claims =
-                            mapOf(
-                                "idtyp" to "app",
-                                "roles" to listOf("trekk:read"),
-                                "iat" to naa + 3600,
-                                "nbf" to naa - 120,
-                            ),
-                        expiry = 60,
-                    ).serialize()
-
-                setupTestApplication(wellKnownUrl("default").toString(), service) {
-                    verifyNoSensitiveLogs(token) {
-                        postOppslag(token).status shouldBe HttpStatusCode.Unauthorized
-                    }
-                }
-
-                verify(exactly = 0) { service.hentTrekkForBruker(any()) }
-            }
-        }
-
-        test("brukertoken og app-token uten riktig trekkrolle gir 403") {
-            withMockOAuth2Server {
-                val service = mockk<TrekkService>()
-                val ugyldigeTokener =
-                    listOf(
-                        issueToken(
-                            issuerId = "default",
-                            audience = CLIENT_ID,
-                            claims = mapOf("idtyp" to "user", "roles" to listOf("trekk:read")),
-                        ).serialize(),
-                        issueToken(
-                            issuerId = "default",
-                            audience = CLIENT_ID,
-                            claims = mapOf("roles" to listOf("trekk:read")),
-                        ).serialize(),
-                        issueToken(
-                            issuerId = "default",
-                            audience = CLIENT_ID,
-                            claims = mapOf("idtyp" to "app", "roles" to emptyList<String>()),
-                        ).serialize(),
-                        issueToken(
-                            issuerId = "default",
-                            audience = CLIENT_ID,
-                            claims = mapOf("idtyp" to "app", "roles" to listOf("trekk:read:extra")),
-                        ).serialize(),
-                    )
-
-                setupTestApplication(wellKnownUrl("default").toString(), service) {
-                    ugyldigeTokener.forEach { token ->
-                        postOppslag(token).status shouldBe HttpStatusCode.Forbidden
-                    }
-                }
-
-                verify(exactly = 0) { service.hentTrekkForBruker(any()) }
-            }
-        }
-
         test("ugyldig JSON, numerisk fnr og ugyldig fnr gir 400 før serviceoppslag uten å logge fnr eller token") {
             withMockOAuth2Server {
                 val service = mockk<TrekkService>()
@@ -360,6 +160,40 @@ internal class TrekkApiTest :
                 }
             }
         }
+
+        test("interne endepunkter er tilgjengelige uten token") {
+            withMockOAuth2Server {
+                val service = mockk<TrekkService>()
+
+                setupTestApplication(wellKnownUrl("default").toString(), service) {
+                    client.get("/internal/isAlive").status shouldBe HttpStatusCode.OK
+                    client.get("/internal/isReady").status shouldBe HttpStatusCode.OK
+                    client.get("/internal/metrics").status shouldBe HttpStatusCode.OK
+                }
+            }
+        }
+
+        test("ikke-klar applikasjon gir 503 på readiness") {
+            withMockOAuth2Server {
+                val service = mockk<TrekkService>()
+                val applicationState = ApplicationState(ready = false, alive = true)
+
+                setupTestApplication(wellKnownUrl("default").toString(), service, applicationState, readynessCheck = { false }) {
+                    client.get("/internal/isReady").status shouldBe HttpStatusCode.ServiceUnavailable
+                }
+            }
+        }
+
+        test("ikke-levende applikasjon gir 500 på aliveness") {
+            withMockOAuth2Server {
+                val service = mockk<TrekkService>()
+                val applicationState = ApplicationState(ready = true, alive = false)
+
+                setupTestApplication(wellKnownUrl("default").toString(), service, applicationState) {
+                    client.get("/internal/isAlive").status shouldBe HttpStatusCode.InternalServerError
+                }
+            }
+        }
     })
 
 private fun MockOAuth2Server.appToken(): String =
@@ -369,24 +203,22 @@ private fun MockOAuth2Server.appToken(): String =
         claims = mapOf("idtyp" to "app", "roles" to listOf("trekk:read")),
     ).serialize()
 
-private fun setupTestApplication(
+internal fun setupTestApplication(
     wellKnownUrl: String,
     service: TrekkService,
+    applicationState: ApplicationState = ApplicationState(ready = true, alive = true),
+    readynessCheck: suspend () -> Boolean = { applicationState.ready },
     testblock: suspend ApplicationTestBuilder.() -> Unit,
 ) = testApplication {
     application {
         trekkApiConfig()
         securityConfig(AzureAdProperties(clientId = CLIENT_ID, wellKnownUrl = wellKnownUrl))
-    }
-    routing {
-        authenticate(AUTHENTICATION_NAME) {
-            with(TrekkApi(service)) { hentTrekkForBruker() }
-        }
+        routingConfig(service, applicationState, readynessCheck)
     }
     testblock()
 }
 
-private suspend fun ApplicationTestBuilder.postOppslag(
+internal suspend fun ApplicationTestBuilder.postOppslag(
     token: String?,
     body: String = GYLDIG_REQUEST,
 ): HttpResponse =
@@ -396,7 +228,7 @@ private suspend fun ApplicationTestBuilder.postOppslag(
         setBody(body)
     }
 
-private suspend fun ApplicationTestBuilder.verifyNoSensitiveLogs(
+internal suspend fun ApplicationTestBuilder.verifyNoSensitiveLogs(
     token: String,
     block: suspend () -> Unit,
 ) {
