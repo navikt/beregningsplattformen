@@ -3,8 +3,10 @@
 **Bærende prinsipp:** Først samles grunnlaget inn, og hver melding lagres i sin egen
 transaksjon (inbox). Selve beregningen leser bare lokale data og gjør **ingen eksterne kall**.
 Alt som skal ut av plattformen, legges i en outbox i samme transaksjon som endringen og sendes
-etterpå. Da løses ThreadLocal- og korutineproblemet ved at det aldri oppstår, uansett
-HTTP-klient.
+etterpå. Ingen databasetransaksjon holdes åpen mens vi venter på et eksternt system. Outbox-jobben
+reserverer raden i én kort transaksjon, kaller det eksterne systemet uten transaksjon og
+avslutter raden i en ny kort transaksjon. Levering skjer minst én gang, så mottakeren må
+tåle duplikater.
 
 ## 1. Mottak og bestilling
 
@@ -38,9 +40,9 @@ sequenceDiagram
     om->>db: TX: lagre bevis + akseptert/avvist<br/>+ outbox "bestill skattekort" (hvis skattepliktig)
 
     Note over helved,db: B. Bestilling av skattekort – utenfor transaksjon
-    ob->>db: Hent ubehandlede outbox-rader
-    ob->>sk: Bestill skattekort (idempotent)
-    ob->>db: TX: marker sendt / feilet (+ retry, alarm)
+    ob->>db: TX: reserver rad (status, frist)
+    ob->>sk: Bestill skattekort (uten TX, idempotent)
+    ob->>db: TX: marker sendt / nytt forsøk senere (+ alarm)
 
     Note over helved,db: C. Skattekort inn (hendelse eller tilbakekall – ikke avklart)
     sk->>skm: Nytt eller oppdatert skattekort
