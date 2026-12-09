@@ -3,14 +3,12 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
-val jacksonVersion = "3.3.0"
-
 dependencies {
     api(project(":libs:tid"))
 
-    implementation("tools.jackson.module:jackson-module-kotlin:$jacksonVersion")
-    implementation("tools.jackson.dataformat:jackson-dataformat-xml:$jacksonVersion")
-    implementation("tools.jackson.module:jackson-module-jakarta-xmlbind-annotations:$jacksonVersion")
+    implementation(libs.jackson3.module.kotlin)
+    implementation(libs.jackson3.dataformat.xml)
+    implementation(libs.jackson3.module.jakarta.xmlbind.annotations)
 
     testImplementation(testFixtures(project(":libs:tid")))
 }

@@ -35,8 +35,8 @@ dependencies {
     implementation(libs.micrometer.registry.prometheus)
 
     // Tests
-    testImplementation("io.ktor:ktor-server-test-host-jvm:${libs.versions.ktorVersion.get()}")
-    testImplementation("io.mockk:mockk:1.14.12")
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.mockk)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.mock.oauth2.server)
 }

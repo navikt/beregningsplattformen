@@ -17,7 +17,7 @@ dependencies {
     api(libs.trekkrutine2026)
     implementation(libs.bundles.jackson)
     implementation(libs.kotlin.logging)
-    implementation(kotlin("reflect"))
+    implementation(libs.kotlin.reflect)
 
     testFixturesApi(libs.kotest.assertions.core)
     testFixturesImplementation(libs.bundles.jackson)
