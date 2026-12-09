@@ -26,8 +26,6 @@ import no.nav.utbetaling.beregning.trekk.config.applicationLifecycleConfig
 import no.nav.utbetaling.beregning.trekk.config.commonConfig
 import no.nav.utbetaling.beregning.trekk.config.loadEnv
 import no.nav.utbetaling.beregning.trekk.config.routingConfig
-import no.nav.utbetaling.beregning.trekk.config.securityConfig
-import no.nav.utbetaling.beregning.trekk.config.trekkApiConfig
 import no.nav.utbetaling.beregning.trekk.mq.TrekkConsumer
 
 fun main() {
@@ -41,9 +39,7 @@ private fun Application.trekk() {
     val trekkService = TrekkService(dataSource)
 
     applicationLifecycleConfig(applicationState)
-    commonConfig()
-    securityConfig(PropertiesConfig.azureAdProperties)
-    trekkApiConfig()
+    commonConfig(PropertiesConfig.azureAdProperties.toTokenValidationConfig())
     routingConfig(
         trekkService,
         applicationState,

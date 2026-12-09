@@ -1,5 +1,7 @@
 package no.nav.utbetaling.beregning.trekk.config
 
+import java.net.URI
+
 import kotlinx.serialization.Serializable
 
 import com.typesafe.config.ConfigFactory
@@ -7,6 +9,7 @@ import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.HoconApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.config.withFallback
+import libs.auth.TokenValidationConfig
 import libs.jdbc.JdbcConfig
 
 private const val APPLICATION_CONF = "application"
@@ -53,8 +56,16 @@ object PropertiesConfig {
     @Serializable
     data class AzureAdProperties(
         val clientId: String,
-        val wellKnownUrl: String,
-    )
+        val issuer: String,
+        val jwksUri: String,
+    ) {
+        internal fun toTokenValidationConfig(): TokenValidationConfig =
+            TokenValidationConfig(
+                audience = clientId,
+                issuer = issuer,
+                jwksUrl = URI(jwksUri).toURL(),
+            )
+    }
 
     @Serializable
     data class MQProperties(
