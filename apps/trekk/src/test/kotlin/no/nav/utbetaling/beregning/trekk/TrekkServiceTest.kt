@@ -45,6 +45,85 @@ internal class TrekkServiceTest :
         val periode = grunnlag.perioder.periode.single()
         val fagomraade = grunnlag.fagomraader.fagomraade.single()
 
+        test("endringsplan uten eksisterende vedtak inneholder bare nye gyldige perioder og fagområder") {
+            val mottatt =
+                grunnlag.copy(
+                    perioder =
+                        Perioder(
+                            listOf(
+                                periode,
+                                periode.copy(periodeFomDato = LocalDate.of(2027, 1, 1), periodeTomDato = null, feilRegPeriode = "J"),
+                            ),
+                        ),
+                    fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(kodeFagomraade = "PEN", feilRegFagomraade = "J"))),
+                )
+
+            val plan = TrekkvedtakEndringsplanlegger().planlegg(mottatt)
+
+            plan shouldBe
+                TrekkvedtakEndringsplan(
+                    nyePerioder = listOf(periode),
+                    oppdatertePerioder = emptyList(),
+                    fjernedePerioder = emptyList(),
+                    nyeFagomraader = listOf(fagomraade),
+                    oppdaterteFagomraader = emptyList(),
+                    fjernedeFagomraader = emptyList(),
+                )
+        }
+
+        test("endringsplan skiller nye, oppdaterte, manglende og feilregistrerte perioder og fagområder") {
+            val manglendePeriode = periode.copy(periodeFomDato = LocalDate.of(2027, 1, 1), periodeTomDato = null)
+            val feilregistrertPeriode = periode.copy(periodeFomDato = LocalDate.of(2028, 1, 1), periodeTomDato = null)
+            val manglendeFagomraade = fagomraade.copy(kodeFagomraade = "PEN")
+            val feilregistrertFagomraade = fagomraade.copy(kodeFagomraade = "UFOR")
+            val eksisterende =
+                grunnlag.toTrekkVedtak().copy(
+                    trekkperioder =
+                        listOf(periode, manglendePeriode, feilregistrertPeriode)
+                            .map { it.toTrekkperiode(42L, SatsType.M) },
+                    fagomraader =
+                        listOf(fagomraade, manglendeFagomraade, feilregistrertFagomraade)
+                            .map { it.toTrekkFagomraade(42L) },
+                )
+            val oppdatertPeriode = periode.copy(periodeTomDato = null, sats = BigDecimal("200.00"))
+            val nyPeriode = periode.copy(periodeFomDato = LocalDate.of(2029, 1, 1), periodeTomDato = null)
+            val oppdatertFagomraade = fagomraade.copy(tidsPktRegFagomraade = regTidspkt.plusHours(1))
+            val nyttFagomraade = fagomraade.copy(kodeFagomraade = "DAG")
+            val mottatt =
+                grunnlag.copy(
+                    perioder =
+                        Perioder(
+                            listOf(
+                                oppdatertPeriode,
+                                nyPeriode,
+                                feilregistrertPeriode.copy(feilRegPeriode = "J", periodeTomDato = LocalDate.of(2028, 12, 31)),
+                                periode.copy(periodeFomDato = LocalDate.of(2030, 1, 1), periodeTomDato = null, feilRegPeriode = "J"),
+                            ),
+                        ),
+                    fagomraader =
+                        Fagomraader(
+                            listOf(
+                                oppdatertFagomraade,
+                                nyttFagomraade,
+                                feilregistrertFagomraade.copy(feilRegFagomraade = "J"),
+                                fagomraade.copy(kodeFagomraade = "FEIL", feilRegFagomraade = "J"),
+                            ),
+                        ),
+                )
+
+            val plan = TrekkvedtakEndringsplanlegger().planlegg(mottatt, eksisterende)
+
+            plan shouldBe
+                TrekkvedtakEndringsplan(
+                    nyePerioder = listOf(nyPeriode),
+                    oppdatertePerioder = listOf(oppdatertPeriode),
+                    fjernedePerioder = listOf(manglendePeriode, feilregistrertPeriode).map { it.toTrekkperiode(42L, SatsType.M) },
+                    nyeFagomraader = listOf(nyttFagomraade),
+                    oppdaterteFagomraader = listOf(oppdatertFagomraade),
+                    fjernedeFagomraader = listOf(manglendeFagomraade, feilregistrertFagomraade).map { it.toTrekkFagomraade(42L) },
+                )
+        }
+
         test("oppretter vedtak med alle felt, perioder og fagområder") {
             val foerLagring = Instant.now().minusSeconds(1)
 
