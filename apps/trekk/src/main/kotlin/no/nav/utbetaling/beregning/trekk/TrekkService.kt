@@ -35,7 +35,7 @@ class TrekkService(
     private val endringsplanlegger = TrekkvedtakEndringsplanlegger()
 
     fun hentTrekkForBruker(fodselsnummer: String): List<TrekkVedtakResponse> =
-        transactionProvider.transaction { session ->
+        transactionProvider.transaction(readOnly = true) { session ->
             trekkvedtakRepository
                 .findGjeldendeForDebitor(fodselsnummer, LocalDate.now(clock), session)
                 .map { vedtak ->
@@ -64,7 +64,7 @@ class TrekkService(
         trekkJson: String,
         meldingsId: String? = null,
     ): Long =
-        transactionProvider.transaction { session ->
+        transactionProvider.transaction(readOnly = false) { session ->
             trekkvedtakHistorikkRepository.insertTrekkvedtak(trekkJson, session, meldingsId)
         }
 
@@ -73,7 +73,7 @@ class TrekkService(
         trekkBevisId: Long,
     ) {
         val validertTrekk = trekk.valider()
-        transactionProvider.transaction { session ->
+        transactionProvider.transaction(readOnly = false) { session ->
             val eksternId = requireNotNull(validertTrekk.trekk.trekkvedtakId)
             val eksisterendeTrekk = trekkvedtakRepository.findByEksternTrekkId(eksternId, session)
             val trekkvedtakId =

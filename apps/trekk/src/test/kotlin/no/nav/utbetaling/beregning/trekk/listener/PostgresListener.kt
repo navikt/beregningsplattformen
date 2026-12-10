@@ -47,7 +47,7 @@ object PostgresListener : BeforeSpecListener, AfterEachListener {
         testCase: TestCase,
         result: TestResult,
     ) {
-        dataSource.transaction { handle ->
+        dataSource.transaction(readOnly = false) { handle ->
             val tables = mutableListOf<String>()
             tables +=
                 handle
