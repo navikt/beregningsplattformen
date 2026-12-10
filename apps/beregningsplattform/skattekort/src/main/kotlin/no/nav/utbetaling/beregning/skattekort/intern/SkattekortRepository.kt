@@ -14,11 +14,9 @@ import domene.skattekort.Skattekort
 import domene.skattekort.SkattekortId
 import domene.skattekort.Tilleggsopplysning
 import libs.kotlinx.KotlinxJson
-import org.intellij.lang.annotations.Language
 import org.jdbi.v3.core.Handle
 
 internal object SkattekortRepository {
-    @Language("PostgreSQL")
     private val skattekortSql =
         """
         INSERT INTO skattekort.skattekort
@@ -27,7 +25,6 @@ internal object SkattekortRepository {
             (:personident, :inntektsaar, :kilde, :identifikator, :utstedtDato, :tidspktReg, :tilleggsopplysning)
         """.trimIndent()
 
-    @Language("PostgreSQL")
     private val forskuddstrekkSql =
         """
         INSERT INTO skattekort.forskuddstrekk
@@ -38,18 +35,15 @@ internal object SkattekortRepository {
              :antallMndForTrekk, :frikortBelop, :bruker, :tidspktReg)
         """.trimIndent()
 
-    @Language("PostgreSQL")
     private val lesSkattekortSql = """SELECT * 
         FROM skattekort.skattekort 
         WHERE id = :id""".trimIndent()
 
-    @Language("PostgreSQL")
     private val lesSkattekortForPersonOgAarSql = """SELECT * 
         FROM skattekort.skattekort 
         WHERE personident = :personident AND inntektsaar = :inntektsaar 
         ORDER BY id ASC""".trimIndent()
 
-    @Language("PostgreSQL")
     private val lesForskuddstrekkSql =
         """
         SELECT *
