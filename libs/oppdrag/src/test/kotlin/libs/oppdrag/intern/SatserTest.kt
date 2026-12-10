@@ -10,6 +10,7 @@ import libs.oppdrag.hjelpefunksjoner.skalVæreLik
 import libs.oppdrag.xml.TfradragTillegg.F
 import libs.oppdrag.xml.TfradragTillegg.T
 import libs.tid.januar
+import libs.tid.oktober
 import libs.tid.til
 import org.junit.jupiter.api.assertThrows
 
@@ -117,7 +118,7 @@ class SatserTest :
                         kodeFagområde = "AAP",
                         linjer =
                             listOf(
-                                linje(fom = 1.januar, tom = 31.januar, sats = 100, vedtakssats = -100, delytelseId = "1"),
+                                linje(fom = 12.oktober(2026), tom = 31.oktober(2026), sats = 100, vedtakssats = -100, delytelseId = "1"),
                             ),
                     )
                 }
@@ -126,5 +127,45 @@ class SatserTest :
                 oppdrags-linje-150 med delytelseId 1 har negativ vedtakssats
                 oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats
                 """.trimIndent()
+        }
+
+        test("Arbeidsavklaringspenger kan ha vedtakssats lavere enn sats når linjen har dager før 12. oktober 2026") {
+            val oppdragstidslinje =
+                oppdragstidslinje(
+                    kodeFagområde = "AAP",
+                    linjer =
+                        listOf(
+                            linje(fom = 11.oktober(2026), tom = 31.oktober(2026), sats = 100, vedtakssats = 50, delytelseId = "1"),
+                        ),
+                )
+            oppdragstidslinje.satser() skalVæreLik mapOf(11.oktober(2026) til 31.oktober(2026) to setOf(100))
+        }
+
+        test("Arbeidsavklaringspenger kan ikke ha vedtakssats lavere enn sats fra 12. oktober 2026") {
+            val feil =
+                assertThrows<UgyldigInnsendingException> {
+                    oppdragstidslinje(
+                        kodeFagområde = "AAP",
+                        linjer =
+                            listOf(
+                                linje(fom = 12.oktober(2026), tom = 31.oktober(2026), sats = 100, vedtakssats = 50, delytelseId = "1"),
+                            ),
+                    )
+                }
+            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats"
+        }
+
+        test("Dagpenger kan ikke ha vedtakssats lavere enn sats før 12. oktober 2026") {
+            val feil =
+                assertThrows<UgyldigInnsendingException> {
+                    oppdragstidslinje(
+                        kodeFagområde = "DP",
+                        linjer =
+                            listOf(
+                                linje(fom = 11.oktober(2026), tom = 31.oktober(2026), sats = 100, vedtakssats = 50, delytelseId = "1"),
+                            ),
+                    )
+                }
+            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats"
         }
     })
