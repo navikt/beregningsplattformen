@@ -23,8 +23,7 @@ import libs.authentication.AuthenticationProviderNames
 import libs.authentication.TokenValidationConfig
 import libs.authentication.jwt
 import libs.kotlinx.KotlinxJson
-import libs.log.appLog
-import libs.log.authLog
+import libs.log.openLogger
 import org.slf4j.event.Level
 
 import no.nav.utbetaling.beregning.lab.metrics.Metrics
@@ -32,11 +31,11 @@ import no.nav.utbetaling.beregning.lab.metrics.Metrics
 fun Application.commonConfig(azureConfig: TokenValidationConfig? = null) {
     if (azureConfig != null) {
         install(Authentication) {
-            jwt(AuthenticationProviderNames.AZURE, azureConfig, authLog)
+            jwt(AuthenticationProviderNames.AZURE, azureConfig, openLogger("apps.lab.backend.api.authentication"))
         }
     }
     install(CallLogging) {
-        logger = appLog
+        logger = openLogger("apps.lab.backend.api.accesslog")
         level = Level.INFO
         filter { call -> call.request.path().startsWith("/api") }
         disableDefaultColors()
