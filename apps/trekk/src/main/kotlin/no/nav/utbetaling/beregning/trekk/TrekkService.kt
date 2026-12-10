@@ -4,8 +4,8 @@ import java.time.Clock
 import java.time.LocalDate
 import javax.sql.DataSource
 
-import kotliquery.TransactionalSession
 import libs.log.Log
+import org.jdbi.v3.core.Handle
 
 import no.nav.utbetaling.beregning.trekk.api.TrekkFagomraadeResponse
 import no.nav.utbetaling.beregning.trekk.api.TrekkVedtakResponse
@@ -18,7 +18,6 @@ import no.nav.utbetaling.beregning.trekk.repository.TrekkFagomraadeRepository
 import no.nav.utbetaling.beregning.trekk.repository.TrekkperiodeRepository
 import no.nav.utbetaling.beregning.trekk.repository.TrekkvedtakHistorikkRepository
 import no.nav.utbetaling.beregning.trekk.repository.TrekkvedtakRepository
-import no.nav.utbetaling.beregning.trekk.utils.SqlUtils.transaction
 import no.nav.utbetaling.beregning.trekk.utils.TrekkConverter.toTrekkFagomraade
 import no.nav.utbetaling.beregning.trekk.utils.TrekkConverter.toTrekkVedtak
 import no.nav.utbetaling.beregning.trekk.utils.TrekkConverter.toTrekkperiode
@@ -32,10 +31,11 @@ class TrekkService(
     private val trekkFagomraadeRepository: TrekkFagomraadeRepository = TrekkFagomraadeRepository(),
     private val clock: Clock = Clock.system(oppdragTidssone),
 ) {
+    private val transactionProvider = TransactionProvider(dataSource)
     private val endringsplanlegger = TrekkvedtakEndringsplanlegger()
 
     fun hentTrekkForBruker(fodselsnummer: String): List<TrekkVedtakResponse> =
-        dataSource.transaction { session ->
+        transactionProvider.transaction { session ->
             trekkvedtakRepository
                 .findGjeldendeForDebitor(fodselsnummer, LocalDate.now(clock), session)
                 .map { vedtak ->
@@ -64,7 +64,7 @@ class TrekkService(
         trekkJson: String,
         meldingsId: String? = null,
     ): Long =
-        dataSource.transaction { session ->
+        transactionProvider.transaction { session ->
             trekkvedtakHistorikkRepository.insertTrekkvedtak(trekkJson, session, meldingsId)
         }
 
@@ -73,7 +73,7 @@ class TrekkService(
         trekkBevisId: Long,
     ) {
         val validertTrekk = trekk.valider()
-        dataSource.transaction { session ->
+        transactionProvider.transaction { session ->
             val eksternId = requireNotNull(validertTrekk.trekk.trekkvedtakId)
             val eksisterendeTrekk = trekkvedtakRepository.findByEksternTrekkId(eksternId, session)
             val trekkvedtakId =
@@ -89,7 +89,7 @@ class TrekkService(
 
     private fun lagTrekkvedtak(
         validertTrekk: ValidertTrekk,
-        tx: TransactionalSession,
+        tx: Handle,
     ): TrekkvedtakId {
         val nyttTrekkvedtak = validertTrekk.trekk
         Log.info("Oppretter nytt trekkvedtak for OS-trekkId: ${nyttTrekkvedtak.trekkvedtakId}")
@@ -108,7 +108,7 @@ class TrekkService(
     private fun oppdaterTrekkvedtak(
         validertTrekk: ValidertTrekk,
         eksisterendeTrekkvedtak: Trekkvedtak,
-        tx: TransactionalSession,
+        tx: Handle,
     ): TrekkvedtakId {
         val endretTrekkvedtak = validertTrekk.trekk
         Log.info("Oppdaterer trekkvedtak for OS-trekkId: ${endretTrekkvedtak.trekkvedtakId}")
@@ -131,7 +131,7 @@ class TrekkService(
         endringsplan: TrekkvedtakEndringsplan,
         satstype: SatsType,
         trekkvedtakId: TrekkvedtakId,
-        session: TransactionalSession,
+        session: Handle,
     ) {
         endringsplan.fjernedePerioder.forEach { periode ->
             trekkperiodeRepository.deleteByTrekkvedtakIdAndPeriode(
@@ -158,7 +158,7 @@ class TrekkService(
     private fun lagreFagomraader(
         endringsplan: TrekkvedtakEndringsplan,
         trekkvedtakId: TrekkvedtakId,
-        session: TransactionalSession,
+        session: Handle,
     ) {
         endringsplan.nyeFagomraader.forEach { fagomraade ->
             trekkFagomraadeRepository.insertTrekkFagomraade(

@@ -26,7 +26,6 @@ import jakarta.jms.JMSProducer
 import jakarta.jms.JMSRuntimeException
 import jakarta.jms.MessageListener
 import jakarta.jms.TextMessage
-import kotliquery.queryOf
 import libs.mq.DefaultMQ
 import libs.mq.MQ
 import libs.mq.MQConfig
@@ -309,11 +308,17 @@ internal class TrekkConsumerIntegrasjonTest :
                     oppsett.leverMelding(oppsett.melding(innhold))
 
                     datakilde.transaction { tx ->
-                        tx.single(queryOf("SELECT trekkvedtak, trekkvedtak_id FROM trekkvedtak_historikk")) {
-                            it.string("trekkvedtak") to it.longOrNull("trekkvedtak_id")
-                        } shouldBe (innhold to null)
+                        tx
+                            .createQuery("SELECT trekkvedtak, trekkvedtak_id FROM trekkvedtak_historikk")
+                            .map { resultSet, _ ->
+                                resultSet.getString("trekkvedtak") to
+                                    resultSet.getObject("trekkvedtak_id", Long::class.javaObjectType)
+                            }.one() shouldBe (innhold to null)
                         listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").forEach { tabell ->
-                            tx.single(queryOf("SELECT COUNT(*) AS antall FROM $tabell")) { it.int("antall") } shouldBe 0
+                            tx
+                                .createQuery("SELECT COUNT(*) AS antall FROM $tabell")
+                                .map { resultSet, _ -> resultSet.getInt("antall") }
+                                .one() shouldBe 0
                         }
                     }
                     oppsett.bekreftVideresending(innhold)
@@ -341,7 +346,10 @@ internal class TrekkConsumerIntegrasjonTest :
                 behandletVedtak.mottatt.shouldNotBeNull().isAfter(lagret.mottatt.shouldNotBeNull()) shouldBe true
                 behandletVedtak.copy(mottatt = lagret.mottatt) shouldBe lagret
                 datakilde.transaction { transaksjon ->
-                    transaksjon.single(queryOf("SELECT COUNT(*) AS antall FROM trekkvedtak_historikk")) { it.int("antall") }
+                    transaksjon
+                        .createQuery("SELECT COUNT(*) AS antall FROM trekkvedtak_historikk")
+                        .map { resultSet, _ -> resultSet.getInt("antall") }
+                        .one()
                 } shouldBe 1
                 verify(exactly = 2) { oppsett.kontekst.commit() }
                 verify(exactly = 1) { oppsett.kontekst.rollback() }
@@ -357,10 +365,14 @@ internal class TrekkConsumerIntegrasjonTest :
                 oppsett.leverMelding(oppsett.melding(innhold))
 
                 datakilde.transaction { transaksjon ->
-                    transaksjon.single(queryOf("SELECT trekkvedtak, jms_melding_id FROM trekkvedtak_historikk")) {
-                        it.string("trekkvedtak") to it.string("jms_melding_id")
-                    } shouldBe (innhold to "ID:incoming")
-                    transaksjon.single(queryOf("SELECT COUNT(*) AS antall FROM trekkvedtak")) { it.int("antall") } shouldBe 0
+                    transaksjon
+                        .createQuery("SELECT trekkvedtak, jms_melding_id FROM trekkvedtak_historikk")
+                        .map { resultSet, _ -> resultSet.getString("trekkvedtak") to resultSet.getString("jms_melding_id") }
+                        .one() shouldBe (innhold to "ID:incoming")
+                    transaksjon
+                        .createQuery("SELECT COUNT(*) AS antall FROM trekkvedtak")
+                        .map { resultSet, _ -> resultSet.getInt("antall") }
+                        .one() shouldBe 0
                 }
                 oppsett.bekreftVideresending(innhold)
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 1)

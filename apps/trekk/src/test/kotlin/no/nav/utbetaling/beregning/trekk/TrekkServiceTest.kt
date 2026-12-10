@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import javax.sql.DataSource
 
@@ -13,7 +14,6 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import kotliquery.queryOf
 import org.postgresql.util.PSQLException
 
 import no.nav.utbetaling.beregning.trekk.domain.SatsType
@@ -45,9 +45,9 @@ internal class TrekkServiceTest :
 
         test("migreringene fjerner feilregistreringsflagg fra tilstandstabellene") {
             val kolonner =
-                dataSource.transaction { session ->
-                    session.list(
-                        queryOf(
+                dataSource.transaction { handle ->
+                    handle
+                        .createQuery(
                             """
                             SELECT column_name
                             FROM information_schema.columns
@@ -55,8 +55,8 @@ internal class TrekkServiceTest :
                               AND ((table_name = 'trekkperiode' AND column_name = 'feil_reg')
                                 OR (table_name = 'trekk_i_fagomraade' AND column_name = 'aktiv'))
                             """.trimIndent(),
-                        ),
-                    ) { it.string("column_name") }
+                        ).map { resultSet, _ -> resultSet.getString("column_name") }
+                        .list()
                 }
 
             kolonner shouldBe emptyList()
@@ -667,7 +667,10 @@ internal class TrekkServiceTest :
 
                     annenTidssone.transaction { tx ->
                         listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").forEach { tabell ->
-                            tx.single(queryOf("SELECT tidspkt_reg FROM $tabell")) { it.instant("tidspkt_reg") } shouldBe forventetInstant
+                            tx
+                                .createQuery("SELECT tidspkt_reg FROM $tabell")
+                                .map { resultSet, _ -> resultSet.getObject("tidspkt_reg", OffsetDateTime::class.java).toInstant() }
+                                .one() shouldBe forventetInstant
                         }
                     }
                 }
@@ -733,31 +736,40 @@ private fun DataSource.lagreGrunnlag(trekk: Trekk): Trekkvedtak {
         val satstype = SatsType.valueOf(trekk.kodeTrekkAlternativ.takeLast(1))
         trekk.perioder.periode.forEach { TrekkperiodeRepository().insertTrekkperiode(it.toTrekkperiode(id, satstype), tx) }
         trekk.fagomraader.fagomraade.forEach { TrekkFagomraadeRepository().insertTrekkFagomraade(it.toTrekkFagomraade(id), tx) }
-        tx.update(
-            queryOf(
+        tx
+            .createUpdate(
                 "UPDATE trekkvedtak SET mottatt = :tidspunkt, tidspkt_reberegn_kvalifisert = :tidspunkt WHERE id = :id",
-                mapOf("tidspunkt" to tidspunktIFortid.atOffset(ZoneOffset.UTC), "id" to id),
-            ),
-        ) shouldBe 1
+            ).bindMap(mapOf("tidspunkt" to tidspunktIFortid.atOffset(ZoneOffset.UTC), "id" to id))
+            .execute() shouldBe 1
     }
     return hentVedtak(trekk)
 }
 
 private fun DataSource.historikk(): List<String> =
     transaction { tx ->
-        tx.list(queryOf("SELECT trekkvedtak FROM trekkvedtak_historikk ORDER BY id")) { it.string("trekkvedtak") }
+        tx
+            .createQuery("SELECT trekkvedtak FROM trekkvedtak_historikk ORDER BY id")
+            .map { resultSet, _ -> resultSet.getString("trekkvedtak") }
+            .list()
     }
 
 private fun DataSource.hentBeviskobling(bevisId: Long): Long? =
     transaction { tx ->
-        tx.single(
-            queryOf("SELECT trekkvedtak_id FROM trekkvedtak_historikk WHERE id = :id", mapOf("id" to bevisId)),
-        ) { it.longOrNull("trekkvedtak_id") }
+        tx
+            .createQuery("SELECT trekkvedtak_id FROM trekkvedtak_historikk WHERE id = :id")
+            .bind("id", bevisId)
+            .map { resultSet, _ -> resultSet.getObject("trekkvedtak_id", Long::class.javaObjectType) }
+            .findOne()
+            .orElse(null)
     }
 
 private fun DataSource.antallRader(): List<Int> =
     transaction { tx ->
         listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").map { tabell ->
-            tx.single(queryOf("SELECT COUNT(*) AS antall FROM $tabell")) { it.int("antall") }.shouldNotBeNull()
+            tx
+                .createQuery("SELECT COUNT(*) AS antall FROM $tabell")
+                .map { resultSet, _ -> resultSet.getInt("antall") }
+                .one()
+                .shouldNotBeNull()
         }
     }
