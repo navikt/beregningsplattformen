@@ -9,10 +9,12 @@ import libs.oppdrag.OppdragId
 import libs.oppdrag.Oppdragstidslinje
 import org.jdbi.v3.core.Handle
 
-import no.nav.utbetaling.beregning.oppdragsmottak.intern.Bevislagrer
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.DatabaseBevislagrer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.NoopBevislagrer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragXmlConsumer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragsmottakRepository
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.UgyldigOppdragLoggeLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.somIntern
 
 class Oppdragsmottak(
@@ -33,12 +35,13 @@ class Oppdragsmottak(
     private val interneOppdragslyttere =
         listOfNotNull(
             MetricsLytter(meterRegistry),
-            transaction?.let(::Bevislagrer),
+            UgyldigOppdragLoggeLytter,
         ) + oppdragslyttere.map(Oppdragslytter::somIntern)
 
     private val oppdragXmlConsumer =
         OppdragXmlConsumer(
             config = config,
+            bevislagrer = transaction?.let(::DatabaseBevislagrer) ?: NoopBevislagrer,
             oppdragslyttere = interneOppdragslyttere,
         )
 

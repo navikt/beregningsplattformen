@@ -16,6 +16,7 @@ import libs.oppdrag.Oppdrag
 
 internal class OppdragXmlConsumer(
     config: Map<String, String>,
+    private val bevislagrer: Bevislagrer,
     private val oppdragslyttere: List<InternOppdragslytter> = emptyList(),
     mqFactory: (MQConfig) -> MQ = ::DefaultMQ,
 ) : AutoCloseable {
@@ -48,33 +49,31 @@ internal class OppdragXmlConsumer(
         message: TextMessage,
         context: JMSContext,
     ) {
-        val xml = message.text
+        val innsending =
+            Innsending(
+                xml = message.text,
+                id = message.jmsMessageID,
+                tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
+            )
 
         runCatching {
-            val innsending =
-                Innsending(
-                    xml = xml,
-                    id = message.jmsMessageID,
-                    tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
-                )
-            val oppdrag = Oppdrag.fraXml(innsending.xml)
-            oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
-            when (oppdrag) {
-                is Oppdrag.UgyldigOppdrag -> throw oppdrag.feil
-                is Oppdrag.UgyldigKombinasjon -> throw oppdrag.feil
-                is Oppdrag.Simulering -> error("Kan ikke motta simulering via MQ")
-                is Oppdrag.Utbetaling -> Unit
-            }
-        }.onFailure {
-            Log.error("Oppdragsmottak feilet. Sender meldingen til BOQ")
-            errorProducer.produce(xml, context)
+            bevislagrer.lagreBevis(innsending)
+        }.onFailure { feil ->
+            Log.error("Lagring av oppdragsbevis feilet. Sender meldingen til BOQ")
+            errorProducer.produce(innsending.xml, context)
             secureLog.error(
-                "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, feiltype: {}, feilmelding: {}, XML: {}",
+                "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, XML: {}",
                 message.jmsMessageID,
-                it.javaClass.name,
-                it.message,
-                xml,
+                innsending.xml,
+                feil,
             )
+        }.onSuccess { bevisId ->
+            val oppdrag = Oppdrag.fraXml(innsending.xml)
+            runCatching { bevislagrer.lagreOppdrag(bevisId, oppdrag) }.onFailure { feil ->
+                Log.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
+                secureLog.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
+            }
+            oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
         }
     }
 }
