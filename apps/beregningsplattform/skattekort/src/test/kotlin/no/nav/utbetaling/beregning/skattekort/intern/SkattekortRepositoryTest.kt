@@ -142,8 +142,7 @@ class SkattekortRepositoryTest :
 
         fun utc(tid: LocalDateTime): java.time.Instant = tid.atOffset(ZoneOffset.UTC).toInstant()
 
-        fun utenIder(skattekort: Skattekort): Skattekort =
-            skattekort.copy(id = null, forskuddsTrekk = skattekort.forskuddsTrekk.map { it.copy(id = null) })
+        fun utenIder(skattekort: Skattekort): Skattekort = skattekort.copy(id = null, forskuddsTrekk = skattekort.forskuddsTrekk.map { it.copy(id = null) })
 
         fun les(id: SkattekortId): Skattekort? = jdbi.inTransaction<Skattekort?, Exception> { SkattekortRepository.les(it, id) }
 
@@ -266,7 +265,10 @@ class SkattekortRepositoryTest :
             utenIder(lest) shouldBe input
             lest.forskuddsTrekk.forEach { it.id shouldNotBe null }
             lest.forskuddsTrekk.map { it.id }.toSet() shouldHaveSize 3
-            lest.forskuddsTrekk.map { it.id!!.id }.zipWithNext().forEach { (a, b) -> (a < b) shouldBe true }
+            lest.forskuddsTrekk
+                .map { it.id!!.id }
+                .zipWithNext()
+                .forEach { (a, b) -> (a < b) shouldBe true }
             lest.forskuddsTrekk.map { it.trekkKode } shouldBe input.forskuddsTrekk.map { it.trekkKode }
         }
 

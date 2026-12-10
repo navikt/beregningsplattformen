@@ -35,6 +35,7 @@ dependencies {
     implementation(libs.micrometer.registry.prometheus)
 
     // Tests
+    testImplementation(testFixtures(project(":libs:mq")))
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.mockk)
     testImplementation(libs.testcontainers.postgresql)
