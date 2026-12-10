@@ -16,19 +16,15 @@ import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
-import jakarta.jms.JMSConsumer
-import jakarta.jms.JMSContext
 import jakarta.jms.JMSException
-import jakarta.jms.JMSProducer
 import jakarta.jms.JMSRuntimeException
-import jakarta.jms.MessageListener
 import jakarta.jms.TextMessage
 import libs.mq.DefaultMQ
 import libs.mq.MQ
 import libs.mq.MQConfig
+import libs.mq.TransactionalTestMQ
 
 import no.nav.utbetaling.beregning.trekk.Metrics
 import no.nav.utbetaling.beregning.trekk.TrekkService
@@ -93,14 +89,12 @@ internal class TrekkConsumerTest :
             verifyOrder {
                 oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
                 oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L)
-                oppsett.kontekst.commit()
+                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
             }
             verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
             verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L) }
             verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 1) { oppsett.kontekst.commit() }
-            verify(exactly = 0) { oppsett.kontekst.rollback() }
-            verify(exactly = 0) { oppsett.kontekst.createProducer() }
+            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
             verify(exactly = 0) { melding.acknowledge() }
             oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
         }
@@ -122,12 +116,11 @@ internal class TrekkConsumerTest :
             verifyOrder {
                 oppsett.service.lagreTrekkvedtakBevis(meldingMedLopenrPeriode, "ID:incoming")
                 oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L)
-                oppsett.kontekst.commit()
+                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
             }
             verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(meldingMedLopenrPeriode, "ID:incoming") }
             verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L) }
-            verify(exactly = 0) { oppsett.kontekst.rollback() }
-            verify(exactly = 0) { oppsett.kontekst.createProducer() }
+            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
             verify(exactly = 0) { melding.acknowledge() }
             oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
         }
@@ -138,16 +131,15 @@ internal class TrekkConsumerTest :
             "melding med null i trekkfeltet" to """{"trekk":null}""",
             "melding uten obligatoriske trekkfeltverdier" to """{"trekk":{}}""",
         ).forEach { (beskrivelse, innhold) ->
-            test("$beskrivelse sendes til feilkøen i samme transaksjon som mottaket") {
+            test("$beskrivelse sendes til BOQ i samme transaksjon som mottaket") {
                 val melding = oppsett.melding(innhold)
 
                 oppsett.leverMelding(melding)
 
                 verifyOrder {
                     oppsett.service.lagreTrekkvedtakBevis(innhold, "ID:incoming")
-                    oppsett.kontekst.createTextMessage(innhold)
-                    oppsett.produsent.send(oppsett.feilkoe, oppsett.videresendtMelding)
-                    oppsett.kontekst.commit()
+                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.SendAttempt("test.error", innhold))
+                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(innhold, "ID:incoming") }
                 verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
@@ -162,7 +154,7 @@ internal class TrekkConsumerTest :
             "SQL-datafeil med tilstand 22003" to SQLException("Beløpet er for stort", "22003"),
             "SQL-datafeil med tilstand 22001" to SQLException("Teksten er for lang", "22001"),
         ).forEach { (beskrivelse, feil) ->
-            test("sender $beskrivelse til feilkøen med originalt meldingsinnhold") {
+            test("sender $beskrivelse til BOQ med originalt meldingsinnhold") {
                 val melding = oppsett.melding(gyldigMelding)
                 every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
@@ -171,9 +163,8 @@ internal class TrekkConsumerTest :
                 verifyOrder {
                     oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
                     oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L)
-                    oppsett.kontekst.createTextMessage(gyldigMelding)
-                    oppsett.produsent.send(oppsett.feilkoe, oppsett.videresendtMelding)
-                    oppsett.kontekst.commit()
+                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.SendAttempt("test.error", gyldigMelding))
+                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
                 verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
@@ -189,7 +180,7 @@ internal class TrekkConsumerTest :
             "SQL-feil uten tilstandskode" to SQLException("Ukjent databasefeil"),
             "uventet feil i tjenesten" to IllegalStateException("En forventet rad mangler"),
         ).forEach { (beskrivelse, feil) ->
-            test("ruller tilbake mottaket ved $beskrivelse uten å sende til feilkøen") {
+            test("ruller tilbake mottaket ved $beskrivelse uten å sende til BOQ") {
                 val melding = oppsett.melding(gyldigMelding)
                 every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
@@ -198,13 +189,11 @@ internal class TrekkConsumerTest :
                 verifyOrder {
                     oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
                     oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L)
-                    oppsett.kontekst.rollback()
+                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
                 verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-                verify(exactly = 0) { oppsett.kontekst.createProducer() }
-                verify(exactly = 0) { oppsett.kontekst.commit() }
-                verify(exactly = 1) { oppsett.kontekst.rollback() }
+                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 verify(exactly = 0) { melding.acknowledge() }
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
             }
@@ -218,23 +207,28 @@ internal class TrekkConsumerTest :
             shouldThrow<IllegalStateException> { oppsett.leverMelding(melding) } shouldBe feil
 
             verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.kontekst.createProducer() }
-            verify(exactly = 0) { oppsett.kontekst.commit() }
-            verify(exactly = 1) { oppsett.kontekst.rollback() }
+            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
             oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
         }
 
-        test("kaster exception og ruller tilbake mottaket når sending til feilkøen feiler") {
+        test("kaster exception og ruller tilbake mottaket når sending til BOQ feiler") {
             val meldingsinnhold = "ugyldig JSON"
             val melding = oppsett.melding(meldingsinnhold)
             val feil = JMSRuntimeException("Feilkøen er ikke tilgjengelig")
-            every { oppsett.produsent.send(oppsett.feilkoe, oppsett.videresendtMelding) } throws feil
+            oppsett.mq.sendFailure = feil
 
             shouldThrow<JMSRuntimeException> { oppsett.leverMelding(melding) } shouldBe feil
 
-            verify(exactly = 1) { oppsett.produsent.send(oppsett.feilkoe, oppsett.videresendtMelding) }
-            verify(exactly = 0) { oppsett.kontekst.commit() }
-            verify(exactly = 1) { oppsett.kontekst.rollback() }
+            verifyOrder {
+                oppsett.service.lagreTrekkvedtakBevis(meldingsinnhold, "ID:incoming")
+                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.SendAttempt("test.error", meldingsinnhold))
+                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
+            }
+            oppsett.mq.events shouldBe
+                listOf(
+                    TransactionalTestMQ.Event.SendAttempt("test.error", meldingsinnhold),
+                    TransactionalTestMQ.Event.Rollback,
+                )
             verify(exactly = 0) { melding.acknowledge() }
             verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(meldingsinnhold, "ID:incoming") }
             verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
@@ -250,27 +244,23 @@ internal class TrekkConsumerTest :
 
             verify(exactly = 0) { oppsett.service.lagreTrekkvedtakBevis(any(), any()) }
             verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.kontekst.createProducer() }
-            verify(exactly = 0) { oppsett.kontekst.commit() }
-            verify(exactly = 1) { oppsett.kontekst.rollback() }
+            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
             oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
         }
 
-        test("ruller tilbake videresendingen når commit av mottakstransaksjonen feiler") {
+        test("forsøker rollback når commit av mottakstransaksjonen feiler") {
             val melding = oppsett.melding("ugyldig JSON")
             val feil = JMSRuntimeException("Commit feilet")
-            every { oppsett.kontekst.commit() } throws feil
+            oppsett.mq.commitFailure = feil
 
             shouldThrow<JMSRuntimeException> { oppsett.leverMelding(melding) } shouldBe feil
 
-            verifyOrder {
-                oppsett.produsent.send(oppsett.feilkoe, oppsett.videresendtMelding)
-                oppsett.kontekst.commit()
-                oppsett.kontekst.rollback()
-            }
-            verify(exactly = 1) { oppsett.produsent.send(oppsett.feilkoe, oppsett.videresendtMelding) }
-            verify(exactly = 1) { oppsett.kontekst.commit() }
-            verify(exactly = 1) { oppsett.kontekst.rollback() }
+            oppsett.mq.events shouldBe
+                listOf(
+                    TransactionalTestMQ.Event.SendAttempt("test.error", "ugyldig JSON"),
+                    TransactionalTestMQ.Event.CommitAttempt,
+                    TransactionalTestMQ.Event.Rollback,
+                )
         }
 
         test("ruller tilbake meldinger uten JMS-meldings-ID") {
@@ -281,9 +271,7 @@ internal class TrekkConsumerTest :
 
             verify(exactly = 0) { oppsett.service.lagreTrekkvedtakBevis(any(), any()) }
             verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.kontekst.createProducer() }
-            verify(exactly = 0) { oppsett.kontekst.commit() }
-            verify(exactly = 1) { oppsett.kontekst.rollback() }
+            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
             oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
         }
     })
@@ -300,7 +288,7 @@ internal class TrekkConsumerIntegrasjonTest :
             "dupliserte periodestarter" to trekk.copy(perioder = Perioder(listOf(periode, periode.copy(periodeTomDato = periode.periodeFomDato.plusDays(1))))),
             "dupliserte fagområdekoder" to trekk.copy(fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(feilRegFagomraade = "J")))),
         ).forEach { (beskrivelse, ugyldigTrekk) ->
-            test("sender melding med $beskrivelse til feilkøen uten å lagre vedtak") {
+            test("sender melding med $beskrivelse til BOQ uten å lagre vedtak") {
                 val datakilde = PostgresListener.dataSource
                 val oppsett = ConsumerFixture(TrekkService(datakilde))
                 val innhold = Json.encodeToString(TrekkDTO(ugyldigTrekk))
@@ -332,13 +320,13 @@ internal class TrekkConsumerIntegrasjonTest :
             val oppsett = ConsumerFixture(TrekkService(datakilde))
             oppsett.consumer.use {
                 val melding = oppsett.melding(gyldigMelding)
-                every { oppsett.kontekst.commit() } throws JMSRuntimeException("Commit feilet")
+                oppsett.mq.commitFailure = JMSRuntimeException("Commit feilet")
 
                 shouldThrow<JMSRuntimeException> { oppsett.leverMelding(melding) }
                 val lagret = datakilde.transaction { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
                 lagret.trekkperioder.single().sats shouldBe BigDecimal("100.00")
                 lagret.fagomraader.single().fagomraadeKode shouldBe "AAP"
-                every { oppsett.kontekst.commit() } just Runs
+                oppsett.mq.commitFailure = null
 
                 oppsett.leverMelding(melding)
 
@@ -351,9 +339,15 @@ internal class TrekkConsumerIntegrasjonTest :
                         .map { resultSet, _ -> resultSet.getInt("antall") }
                         .one()
                 } shouldBe 1
-                verify(exactly = 2) { oppsett.kontekst.commit() }
-                verify(exactly = 1) { oppsett.kontekst.rollback() }
-                verify(exactly = 0) { oppsett.kontekst.createProducer() }
+                oppsett.mq.events
+                    .filterIsInstance<TransactionalTestMQ.Event.CommitAttempt>()
+                    .size shouldBe 2
+                oppsett.mq.events
+                    .filterIsInstance<TransactionalTestMQ.Event.Rollback>()
+                    .size shouldBe 1
+                oppsett.mq.events
+                    .filterIsInstance<TransactionalTestMQ.Event.SendAttempt>()
+                    .size shouldBe 0
             }
         }
 
@@ -384,12 +378,9 @@ private class ConsumerFixture(
     service: TrekkService? = null,
 ) {
     val service = service ?: mockk<TrekkService>()
-    val kontekst = mockk<JMSContext>(relaxed = true)
-    private val jmsConsumer = mockk<JMSConsumer>(relaxed = true)
-    val produsent = mockk<JMSProducer>(relaxed = true)
-    val videresendtMelding = mockk<TextMessage>(relaxed = true)
-    val feilkoe = MQQueue("test.error")
-    private val lytter = slot<MessageListener>()
+    val mqObservator = mockk<TransactionalTestMQ.EventObserver>(relaxed = true)
+    val mq = TransactionalTestMQ(mqObservator)
+    val boq = MQQueue("test.error")
     val consumer: TrekkConsumer
     private val suksesserFoer = Metrics.trekkOkCounter.get()
     private val feilFoer = Metrics.trekkFeiletCounter.get()
@@ -400,26 +391,7 @@ private class ConsumerFixture(
             every { this@ConsumerFixture.service.lagreTrekkvedtakBevis(any(), any()) } returns 42L
             every { this@ConsumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } just Runs
         }
-        every { kontekst.createConsumer(lytterkoe) } returns jmsConsumer
-        every { jmsConsumer.messageListener = capture(lytter) } just Runs
-        every { kontekst.createProducer() } returns produsent
-        every { kontekst.createTextMessage(any()) } returns videresendtMelding
-        every { videresendtMelding.jmsMessageID } returns "ID:forwarded"
-        val transaksjoner = DefaultMQ(MQConfig("localhost", 1414, "TEST", "TEST", "", ""))
-        val mq =
-            object : MQ {
-                override val context: JMSContext = kontekst
-
-                override fun depth(queue: MQQueue): Int = error("Kødybde er ikke brukt av TrekkConsumer")
-
-                override fun <T : Any> transaction(block: (JMSContext) -> T): T = error("Videresending skal bruke mottakstransaksjonen")
-
-                override fun <T : Any> transacted(
-                    ctx: JMSContext,
-                    block: () -> T,
-                ): T = transaksjoner.transacted(ctx, block)
-            }
-        consumer = TrekkConsumer(this.service, mq, lytterkoe, feilkoe)
+        consumer = TrekkConsumer(this.service, mq, lytterkoe, boq)
     }
 
     fun melding(innhold: String): TextMessage =
@@ -429,14 +401,15 @@ private class ConsumerFixture(
         }
 
     fun leverMelding(melding: TextMessage) {
-        lytter.captured.onMessage(melding)
+        mq.deliver(melding)
     }
 
     fun bekreftVideresending(innhold: String) {
-        verify(exactly = 1) { kontekst.createTextMessage(innhold) }
-        verify(exactly = 1) { produsent.send(feilkoe, videresendtMelding) }
-        verify(exactly = 1) { kontekst.commit() }
-        verify(exactly = 0) { kontekst.rollback() }
+        mq.events shouldBe
+            listOf(
+                TransactionalTestMQ.Event.SendAttempt(boq.baseQueueName, innhold),
+                TransactionalTestMQ.Event.CommitAttempt,
+            )
     }
 
     fun bekreftMetrikker(

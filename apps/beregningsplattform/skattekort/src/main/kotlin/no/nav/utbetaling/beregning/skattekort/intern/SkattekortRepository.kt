@@ -35,14 +35,20 @@ internal object SkattekortRepository {
              :antallMndForTrekk, :frikortBelop, :bruker, :tidspktReg)
         """.trimIndent()
 
-    private val lesSkattekortSql = """SELECT * 
-        FROM skattekort.skattekort 
-        WHERE id = :id""".trimIndent()
+    private val lesSkattekortSql =
+        """
+        SELECT *
+        FROM skattekort.skattekort
+        WHERE id = :id
+        """.trimIndent()
 
-    private val lesSkattekortForPersonOgAarSql = """SELECT * 
-        FROM skattekort.skattekort 
-        WHERE personident = :personident AND inntektsaar = :inntektsaar 
-        ORDER BY id ASC""".trimIndent()
+    private val lesSkattekortForPersonOgAarSql =
+        """
+        SELECT *
+        FROM skattekort.skattekort
+        WHERE personident = :personident AND inntektsaar = :inntektsaar
+        ORDER BY id ASC
+        """.trimIndent()
 
     private val lesForskuddstrekkSql =
         """
@@ -100,15 +106,14 @@ internal object SkattekortRepository {
     fun les(
         handle: Handle,
         id: SkattekortId,
-    ): Skattekort? {
-        return handle
+    ): Skattekort? =
+        handle
             .createQuery(lesSkattekortSql)
             .bind("id", id.id)
             .map { rs, _ -> rs.tilSkattekort() }
             .list()
             .singleOrNull()
             ?.let { handle.medForskuddstrekk(it) }
-    }
 
     fun les(
         handle: Handle,
@@ -172,8 +177,7 @@ internal object SkattekortRepository {
                 .toSet()
         }
 
-    private fun ResultSet.tilUtc(kolonne: String): LocalDateTime =
-        getObject(kolonne, OffsetDateTime::class.java).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime()
+    private fun ResultSet.tilUtc(kolonne: String): LocalDateTime = getObject(kolonne, OffsetDateTime::class.java).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime()
 
     private fun LocalDateTime.tilUtc(): OffsetDateTime = atOffset(ZoneOffset.UTC)
 }
