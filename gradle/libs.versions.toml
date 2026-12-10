@@ -15,7 +15,6 @@ trekkrutine2026 = "1.0_20260113090201_5cbf08a"
 # Database
 flyway = "13.13.0"
 hikaricp = "7.1.0"
-kotliquery = "2.1.4"
 postgresql = "42.7.15"
 jdbi = "3.55.0"
 
@@ -68,7 +67,6 @@ ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx
 # Database
 hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
-kotliquery = { module = "no.nav:kotliquery", version.ref = "kotliquery" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
 jdbi-core = { module = "org.jdbi:jdbi3-core", version.ref = "jdbi" }

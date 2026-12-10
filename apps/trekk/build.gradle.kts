@@ -29,7 +29,8 @@ dependencies {
 
     // Database
     implementation(libs.postgresql)
-    implementation(libs.kotliquery)
+    implementation(libs.jdbi.core)
+    implementation(libs.jdbi.kotlin)
 
     // Micrometer
     implementation(libs.micrometer.registry.prometheus)

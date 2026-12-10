@@ -2,7 +2,7 @@
 
 `libs/jdbc` samler oppsett av tilkoblingspool med HikariCP, databasesjekk og
 migreringer med Flyway. Appen oppretter poolen, kjører migreringene ved oppstart og
-lukker poolen når appen stopper. Kotliquery, spørringer og transaksjoner ligger
+lukker poolen når appen stopper. Jdbi, spørringer og transaksjoner ligger
 utenfor libben.
 
 ## Ta libben i bruk
@@ -14,8 +14,14 @@ implementation(project(":libs:jdbc"))
 ```
 
 Libben gir tilgang til HikariCP og Flyway. PostgreSQL-driveren og Flyways
-PostgreSQL-støtte følger med ved kjøring. Appen legger selv til Kotliquery og
-eventuell metrikk.
+PostgreSQL-støtte følger med ved kjøring. Appen legger selv til Jdbi og
+eventuell metrikk. Hovedappen og Trekk bruker disse avhengighetene fra
+versjonskatalogen:
+
+```kotlin
+implementation(libs.jdbi.core)
+implementation(libs.jdbi.kotlin)
+```
 
 Hovedappen og Trekk oppretter poolen i `Application.initializeDatabase()`:
 
@@ -61,16 +67,22 @@ val oppdragsmottak = Oppdragsmottak(
 )
 ```
 
-Modulene kjenner Jdbis `Handle`, men ikke `TransactionProvider` eller `libs/jdbc`.
+Modulene som får transaksjonsfunksjonen injisert, kjenner Jdbis `Handle`,
+men trenger ikke kjenne `TransactionProvider` eller `libs/jdbc`.
 De bruker `(Handle.() -> Unit) -> Unit` for både lesing og skriving.
 Oppdragsmottak samler XML-payloadene i transaksjonen og bygger tidslinjen etterpå.
-Modulene eksponerer
+Disse modulene eksponerer
 `api(libs.jdbi.core)` i stedet for en avhengighet til `libs/jdbc`.
 
 Nestede kall på samme tråd deler handle og transaksjon. Flere modulkall må ligge
 i én ytre transaksjon for å committe eller rulle tilbake samlet. Et unntak som
 forlater den ytre blokken, ruller tilbake endringene og sendes videre til kalleren.
 Blokkene må ikke suspendere, bytte tråd eller la handle slippe ut.
+
+Dette gjelder hovedappens `TransactionProvider`. Trekk har en egen
+`TransactionProvider` og sender transaksjonens `Handle` til repositoryene.
+Bevislagring og vedtaksbehandling bruker separate transaksjoner.
+Beregningsmottak har også en lokal provider og deklarerer `libs/jdbc` selv.
 
 Modulene kjører migreringene i sine `init`-blokker via den injiserte funksjonen
 `migrate: (schema: String, location: String) -> Unit`. De bestemmer selv skjema og
@@ -210,7 +222,9 @@ transaksjon.
 
 ## Kode
 
-- [JDBC-libben](../libs/jdbc/src/main/kotlin/no/nav/utbetaling/beregning/jdbc/Jdbc.kt)
+- [JDBC-libben](../libs/jdbc/src/main/kotlin/libs/jdbc/Jdbc.kt)
 - [Oppstart i hovedappen](../apps/beregningsplattform/src/main/kotlin/no/nav/utbetaling/beregning/beregningsplattform/Application.kt)
 - [Oppstart i Trekk](../apps/trekk/src/main/kotlin/no/nav/utbetaling/beregning/trekk/Application.kt)
+- [Transaksjoner i hovedappen](../apps/beregningsplattform/src/main/kotlin/no/nav/utbetaling/beregning/beregningsplattform/TransactionProvider.kt)
+- [Transaksjoner i Trekk](../apps/trekk/src/main/kotlin/no/nav/utbetaling/beregning/trekk/TransactionProvider.kt)
 - [Skattekort-migreringen](../apps/beregningsplattform/skattekort/src/main/resources/db/migration/skattekort/V1__init.sql)
