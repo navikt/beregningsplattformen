@@ -9,10 +9,10 @@ import no.nav.utbetaling.beregning.trekk.utils.oppdragTidssone
 class TrekkFagomraadeRepository {
     fun insertTrekkFagomraade(
         trekkFagomraade: TrekkFagomraade,
-        session: Handle,
+        handle: Handle,
     ): Long =
         checkNotNull(
-            session
+            handle
                 .createUpdate(
                     """
                     INSERT INTO trekk_i_fagomraade (
@@ -36,10 +36,10 @@ class TrekkFagomraadeRepository {
     fun updateTrekkFagomraade(
         trekkvedtakId: TrekkvedtakId,
         trekkFagomraade: TrekkFagomraade,
-        session: Handle,
+        handle: Handle,
     ) {
         val antall =
-            session
+            handle
                 .createUpdate(
                     """
                     UPDATE trekk_i_fagomraade
@@ -61,10 +61,10 @@ class TrekkFagomraadeRepository {
     fun deleteByTrekkvedtakIdAndFagomraadeKode(
         trekkvedtakId: TrekkvedtakId,
         fagomraadekode: String,
-        session: Handle,
+        handle: Handle,
     ) {
         val antall =
-            session
+            handle
                 .createUpdate(
                     """
                     DELETE

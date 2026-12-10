@@ -21,13 +21,13 @@ class TrekkvedtakRepository {
     fun findGjeldendeForDebitor(
         debitorId: String,
         dato: LocalDate,
-        session: Handle,
+        handle: Handle,
     ): List<Trekkvedtak> {
         val vedtak = linkedMapOf<Long, Trekkvedtak>()
         val perioder = mutableMapOf<Long, LinkedHashMap<Long, Trekkperiode>>()
         val fagomraader = mutableMapOf<Long, LinkedHashMap<Long, TrekkFagomraade>>()
 // som om det blir penere å splitte i 3 spørringer.
-        session
+        handle
             .createQuery(
                 """
                 SELECT tv.*,
@@ -120,9 +120,9 @@ class TrekkvedtakRepository {
 
     private fun findFagomraadeByTrekkvedtakId(
         trekkId: TrekkvedtakId,
-        session: Handle,
+        handle: Handle,
     ): List<TrekkFagomraade> =
-        session
+        handle
             .createQuery(
                 """
                 SELECT id, trekkvedtak_id, fagomraade_kode, tidspkt_reg
@@ -135,9 +135,9 @@ class TrekkvedtakRepository {
 
     private fun findTrekkperioderByTrekkvedtakId(
         trekkId: TrekkvedtakId,
-        session: Handle,
+        handle: Handle,
     ): List<Trekkperiode> =
-        session
+        handle
             .createQuery(
                 """
                 SELECT id, trekkvedtak_id, dato_fom, dato_tom, sats, satstype, bruker, tidspkt_reg
@@ -150,11 +150,11 @@ class TrekkvedtakRepository {
 
     fun insertTrekkvedtak(
         trekkvedtak: Trekkvedtak,
-        session: Handle,
+        handle: Handle,
     ): Long? {
         val params = trekkvedtak.parametre()
         val id =
-            session
+            handle
                 .createUpdate(
                     """
                     INSERT INTO trekkvedtak (
@@ -189,12 +189,12 @@ class TrekkvedtakRepository {
     fun updateTrekkvedtak(
         trekkvedtakId: TrekkvedtakId,
         endretTrekkvedtak: Trekkvedtak,
-        session: Handle,
+        handle: Handle,
     ) {
         val params =
             endretTrekkvedtak.parametre() + ("trekkvedtakId" to trekkvedtakId.id)
         val antall =
-            session
+            handle
                 .createUpdate(
                     """
                     UPDATE trekkvedtak
@@ -224,10 +224,10 @@ class TrekkvedtakRepository {
 
     fun updateTrekkvedtakReberegningstidspkt(
         trekkvedtakId: TrekkvedtakId,
-        session: Handle,
+        handle: Handle,
     ) {
         val antall =
-            session
+            handle
                 .createUpdate(
                     """
                     UPDATE trekkvedtak

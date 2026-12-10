@@ -9,10 +9,10 @@ import no.nav.utbetaling.beregning.trekk.utils.oppdragTidssone
 class TrekkperiodeRepository {
     fun insertTrekkperiode(
         trekkperiode: Trekkperiode,
-        session: Handle,
+        handle: Handle,
     ): Long =
         checkNotNull(
-            session
+            handle
                 .createUpdate(
                     """
                     INSERT INTO trekkperiode (
@@ -35,10 +35,10 @@ class TrekkperiodeRepository {
     fun updateTrekkperiode(
         trekkvedtakId: TrekkvedtakId,
         trekkperiode: Trekkperiode,
-        session: Handle,
+        handle: Handle,
     ) {
         val antall =
-            session
+            handle
                 .createUpdate(
                     """
                     UPDATE trekkperiode
@@ -59,10 +59,10 @@ class TrekkperiodeRepository {
     fun deleteByTrekkvedtakIdAndPeriode(
         trekkvedtakId: TrekkvedtakId,
         periode: Trekkperiode,
-        session: Handle,
+        handle: Handle,
     ) {
         val antall =
-            session
+            handle
                 .createUpdate(
                     """
                     DELETE

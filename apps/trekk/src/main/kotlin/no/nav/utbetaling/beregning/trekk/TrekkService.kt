@@ -131,26 +131,26 @@ class TrekkService(
         endringsplan: TrekkvedtakEndringsplan,
         satstype: SatsType,
         trekkvedtakId: TrekkvedtakId,
-        session: Handle,
+        handle: Handle,
     ) {
         endringsplan.fjernedePerioder.forEach { periode ->
             trekkperiodeRepository.deleteByTrekkvedtakIdAndPeriode(
                 trekkvedtakId = trekkvedtakId,
                 periode = periode,
-                session = session,
+                handle = handle,
             )
         }
         endringsplan.nyePerioder.forEach { periode ->
             trekkperiodeRepository.insertTrekkperiode(
                 trekkperiode = periode.toTrekkperiode(trekkvedtakId.id, satstype),
-                session = session,
+                handle = handle,
             )
         }
         endringsplan.oppdatertePerioder.forEach { periode ->
             trekkperiodeRepository.updateTrekkperiode(
                 trekkvedtakId = trekkvedtakId,
                 trekkperiode = periode.toTrekkperiode(trekkvedtakId.id, satstype),
-                session = session,
+                handle = handle,
             )
         }
     }
@@ -158,26 +158,26 @@ class TrekkService(
     private fun lagreFagomraader(
         endringsplan: TrekkvedtakEndringsplan,
         trekkvedtakId: TrekkvedtakId,
-        session: Handle,
+        handle: Handle,
     ) {
         endringsplan.nyeFagomraader.forEach { fagomraade ->
             trekkFagomraadeRepository.insertTrekkFagomraade(
                 trekkFagomraade = fagomraade.toTrekkFagomraade(trekkvedtakId.id),
-                session = session,
+                handle = handle,
             )
         }
         endringsplan.oppdaterteFagomraader.forEach { fagomraade ->
             trekkFagomraadeRepository.updateTrekkFagomraade(
                 trekkvedtakId = trekkvedtakId,
                 trekkFagomraade = fagomraade.toTrekkFagomraade(trekkvedtakId.id),
-                session = session,
+                handle = handle,
             )
         }
         endringsplan.fjernedeFagomraader.forEach { fagomraade ->
             trekkFagomraadeRepository.deleteByTrekkvedtakIdAndFagomraadeKode(
                 trekkvedtakId = trekkvedtakId,
                 fagomraadekode = fagomraade.fagomraadeKode,
-                session = session,
+                handle = handle,
             )
         }
     }

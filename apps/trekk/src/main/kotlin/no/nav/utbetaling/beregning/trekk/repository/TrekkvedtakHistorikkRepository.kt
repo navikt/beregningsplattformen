@@ -7,11 +7,11 @@ import no.nav.utbetaling.beregning.trekk.domain.TrekkvedtakId
 class TrekkvedtakHistorikkRepository {
     fun insertTrekkvedtak(
         trekkvedtak: String,
-        session: Handle,
+        handle: Handle,
         meldingsId: String? = null,
     ): Long {
         val id =
-            session
+            handle
                 .createUpdate(
                     """
                     INSERT INTO trekkvedtak_historikk (
@@ -30,7 +30,7 @@ class TrekkvedtakHistorikkRepository {
         if (id != null) return id
         checkNotNull(meldingsId) { "Trekkbeviset ble ikke opprettet" }
         return checkNotNull(
-            session
+            handle
                 .createQuery("SELECT id FROM trekkvedtak_historikk WHERE jms_melding_id = :meldingsId")
                 .bind("meldingsId", meldingsId)
                 .mapTo(Long::class.javaObjectType)
@@ -42,10 +42,10 @@ class TrekkvedtakHistorikkRepository {
     fun updateTrekkvedtakHistorikkWithTrekkvedtakId(
         trekkbevisId: Long,
         trekkvedtakId: TrekkvedtakId,
-        session: Handle,
+        handle: Handle,
     ) {
         val antall =
-            session
+            handle
                 .createUpdate(
                     """
                     UPDATE trekkvedtak_historikk
