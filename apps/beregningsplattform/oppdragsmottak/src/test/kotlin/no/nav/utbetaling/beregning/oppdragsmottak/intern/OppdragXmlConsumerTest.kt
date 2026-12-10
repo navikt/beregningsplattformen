@@ -5,11 +5,10 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
-import jakarta.jms.JMSContext
 import jakarta.jms.TextMessage
 import libs.mq.FakeMQ
-import libs.mq.MQ
 import libs.mq.TextMessageFake
+import libs.mq.TransactionalTestMQ
 import libs.oppdrag.Oppdrag
 
 class OppdragXmlConsumerTest :
@@ -17,7 +16,7 @@ class OppdragXmlConsumerTest :
         val gyldigXml = requireNotNull(javaClass.getResource("/NyttOppdragDP.xml")).readText()
         val simuleringXml = gyldigXml.replace("<kodeAksjon>1</kodeAksjon>", "<kodeAksjon>3</kodeAksjon>")
 
-        test("behandler gyldig XML uten å sende til BOQ") {
+        test("behandler gyldig XML uten å sende til feilkøen") {
             val mq = FakeMQ()
             var behandlet: Oppdrag? = null
             val consumer =
@@ -38,17 +37,17 @@ class OppdragXmlConsumerTest :
             "ugyldig oppdrag" to gyldigXml.replace("<sats>924</sats>", "<sats>ugyldig</sats>"),
             "simulering" to simuleringXml,
         ).forEach { (beskrivelse, xml) ->
-            test("sender $beskrivelse til BOQ") {
+            test("sender $beskrivelse til feilkøen") {
                 val mq = FakeMQ()
                 val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
 
                 consumer.use { mq.motta(xml) }
 
-                mq.sendteMeldinger() shouldBe listOf("OPPDRAG_BOQ" to xml)
+                mq.sendteMeldinger() shouldBe listOf(FEILKOE to xml)
             }
         }
 
-        test("registrerer feltmetrikker for både behandlede oppdrag og oppdrag sendt til BOQ") {
+        test("registrerer feltmetrikker for behandlede oppdrag og oppdrag sendt til feilkøen") {
             val mq = FakeMQ()
             val registry = SimpleMeterRegistry()
             val consumer =
@@ -75,7 +74,7 @@ class OppdragXmlConsumerTest :
                 .isNotEmpty() shouldBe true
         }
 
-        test("sender meldingen til BOQ når en lytter feiler") {
+        test("sender meldingen til feilkøen når en lytter feiler") {
             val mq = FakeMQ()
             val consumer =
                 OppdragXmlConsumer(
@@ -86,25 +85,41 @@ class OppdragXmlConsumerTest :
 
             consumer.use { mq.motta(gyldigXml) }
 
-            mq.sendteMeldinger() shouldBe listOf("OPPDRAG_BOQ" to gyldigXml)
+            mq.sendteMeldinger() shouldBe listOf(FEILKOE to gyldigXml)
         }
 
-        test("kaster feilen videre når meldingen ikke kan sendes til BOQ") {
-            val feil = IllegalStateException("BOQ er utilgjengelig")
-            val mq = FakeMQ()
-            val mqMedFeil =
-                object : MQ by mq {
-                    override fun <T : Any> transaction(block: (JMSContext) -> T): T = throw feil
-                }
-            val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mqMedFeil })
+        test("sender meldingen til feilkøen før mottaket bekreftes") {
+            val ugyldigXml = "<oppdrag>"
+            val mq = TransactionalTestMQ()
+            val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
+
+            consumer.use { mq.deliver(TextMessageFake(ugyldigXml)) }
+
+            mq.events shouldBe
+                listOf(
+                    TransactionalTestMQ.Event.SendAttempt(FEILKOE, ugyldigXml),
+                    TransactionalTestMQ.Event.CommitAttempt,
+                )
+        }
+
+        test("ruller tilbake mottaket når sending til feilkøen feiler") {
+            val feil = IllegalStateException("Feilkøen er utilgjengelig")
+            val mq = TransactionalTestMQ().apply { sendFailure = feil }
+            val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
 
             consumer.use {
-                shouldThrow<IllegalStateException> { mq.motta("<oppdrag>") } shouldBe feil
+                shouldThrow<IllegalStateException> { mq.deliver(TextMessageFake("<oppdrag>")) } shouldBe feil
             }
 
-            mq.sendteMeldinger() shouldBe emptyList()
+            mq.events shouldBe
+                listOf(
+                    TransactionalTestMQ.Event.SendAttempt(FEILKOE, "<oppdrag>"),
+                    TransactionalTestMQ.Event.Rollback,
+                )
         }
     })
+
+private const val FEILKOE = "OPPDRAG_BOQ"
 
 private val testConfig =
     mapOf(

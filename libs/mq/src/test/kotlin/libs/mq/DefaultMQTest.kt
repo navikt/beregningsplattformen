@@ -60,7 +60,7 @@ internal class DefaultMQTest :
             assertEquals(parent.traceId, Span.fromContext(Tracing.extract(message, Context.root(), w3c)).spanContext.traceId)
         }
 
-        test("depth returnerer antall meldinger på køen") {
+        test("leverer alle fire meldingene til den registrerte lytteren") {
             assertEquals(0, FakeConsumerService.received.size)
 
             mq.fakeReply(replyQueue) {
@@ -79,8 +79,6 @@ internal class DefaultMQTest :
             producer.produce("<xml>test4</xml>") {
                 jmsReplyTo = MQQueue("reply")
             }
-
-            // consumer.start()
 
             assertEquals(4, FakeConsumerService.received.size)
         }
