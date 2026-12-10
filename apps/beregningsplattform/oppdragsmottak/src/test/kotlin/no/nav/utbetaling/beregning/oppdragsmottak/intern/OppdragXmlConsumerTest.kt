@@ -16,7 +16,7 @@ class OppdragXmlConsumerTest :
         val gyldigXml = requireNotNull(javaClass.getResource("/NyttOppdragDP.xml")).readText()
         val simuleringXml = gyldigXml.replace("<kodeAksjon>1</kodeAksjon>", "<kodeAksjon>3</kodeAksjon>")
 
-        test("behandler gyldig XML uten å sende til feilkøen") {
+        test("behandler gyldig XML uten å sende til BOQ") {
             val mq = FakeMQ()
             var behandlet: Oppdrag? = null
             val consumer =
@@ -37,17 +37,17 @@ class OppdragXmlConsumerTest :
             "ugyldig oppdrag" to gyldigXml.replace("<sats>924</sats>", "<sats>ugyldig</sats>"),
             "simulering" to simuleringXml,
         ).forEach { (beskrivelse, xml) ->
-            test("sender $beskrivelse til feilkøen") {
+            test("sender $beskrivelse til BOQ") {
                 val mq = FakeMQ()
                 val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
 
                 consumer.use { mq.motta(xml) }
 
-                mq.sendteMeldinger() shouldBe listOf(FEILKOE to xml)
+                mq.sendteMeldinger() shouldBe listOf(OPPDRAG_BOQ to xml)
             }
         }
 
-        test("registrerer feltmetrikker for behandlede oppdrag og oppdrag sendt til feilkøen") {
+        test("registrerer feltmetrikker for behandlede oppdrag og oppdrag sendt til BOQ") {
             val mq = FakeMQ()
             val registry = SimpleMeterRegistry()
             val consumer =
@@ -74,7 +74,7 @@ class OppdragXmlConsumerTest :
                 .isNotEmpty() shouldBe true
         }
 
-        test("sender meldingen til feilkøen når en lytter feiler") {
+        test("sender meldingen til BOQ når en lytter feiler") {
             val mq = FakeMQ()
             val consumer =
                 OppdragXmlConsumer(
@@ -85,10 +85,10 @@ class OppdragXmlConsumerTest :
 
             consumer.use { mq.motta(gyldigXml) }
 
-            mq.sendteMeldinger() shouldBe listOf(FEILKOE to gyldigXml)
+            mq.sendteMeldinger() shouldBe listOf(OPPDRAG_BOQ to gyldigXml)
         }
 
-        test("sender meldingen til feilkøen før mottaket bekreftes") {
+        test("sender meldingen til BOQ før mottaket bekreftes") {
             val ugyldigXml = "<oppdrag>"
             val mq = TransactionalTestMQ()
             val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
@@ -97,12 +97,12 @@ class OppdragXmlConsumerTest :
 
             mq.events shouldBe
                 listOf(
-                    TransactionalTestMQ.Event.SendAttempt(FEILKOE, ugyldigXml),
+                    TransactionalTestMQ.Event.SendAttempt(OPPDRAG_BOQ, ugyldigXml),
                     TransactionalTestMQ.Event.CommitAttempt,
                 )
         }
 
-        test("ruller tilbake mottaket når sending til feilkøen feiler") {
+        test("ruller tilbake mottaket når sending til BOQ feiler") {
             val feil = IllegalStateException("Feilkøen er utilgjengelig")
             val mq = TransactionalTestMQ().apply { sendFailure = feil }
             val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
@@ -113,13 +113,13 @@ class OppdragXmlConsumerTest :
 
             mq.events shouldBe
                 listOf(
-                    TransactionalTestMQ.Event.SendAttempt(FEILKOE, "<oppdrag>"),
+                    TransactionalTestMQ.Event.SendAttempt(OPPDRAG_BOQ, "<oppdrag>"),
                     TransactionalTestMQ.Event.Rollback,
                 )
         }
     })
 
-private const val FEILKOE = "OPPDRAG_BOQ"
+private const val OPPDRAG_BOQ = "OPPDRAG_BOQ"
 
 private val testConfig =
     mapOf(

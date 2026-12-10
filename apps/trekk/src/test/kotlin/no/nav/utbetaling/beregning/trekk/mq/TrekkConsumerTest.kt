@@ -129,7 +129,7 @@ internal class TrekkConsumerTest :
             "melding med null i trekkfeltet" to """{"trekk":null}""",
             "melding uten obligatoriske trekkfeltverdier" to """{"trekk":{}}""",
         ).forEach { (beskrivelse, innhold) ->
-            test("$beskrivelse sendes til feilkøen i samme transaksjon som mottaket") {
+            test("$beskrivelse sendes til BOQ i samme transaksjon som mottaket") {
                 val melding = oppsett.melding(innhold)
 
                 oppsett.leverMelding(melding)
@@ -152,7 +152,7 @@ internal class TrekkConsumerTest :
             "SQL-datafeil med tilstand 22003" to SQLException("Beløpet er for stort", "22003"),
             "SQL-datafeil med tilstand 22001" to SQLException("Teksten er for lang", "22001"),
         ).forEach { (beskrivelse, feil) ->
-            test("sender $beskrivelse til feilkøen med originalt meldingsinnhold") {
+            test("sender $beskrivelse til BOQ med originalt meldingsinnhold") {
                 val melding = oppsett.melding(gyldigMelding)
                 every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
@@ -178,7 +178,7 @@ internal class TrekkConsumerTest :
             "SQL-feil uten tilstandskode" to SQLException("Ukjent databasefeil"),
             "uventet feil i tjenesten" to IllegalStateException("En forventet rad mangler"),
         ).forEach { (beskrivelse, feil) ->
-            test("ruller tilbake mottaket ved $beskrivelse uten å sende til feilkøen") {
+            test("ruller tilbake mottaket ved $beskrivelse uten å sende til BOQ") {
                 val melding = oppsett.melding(gyldigMelding)
                 every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
@@ -209,7 +209,7 @@ internal class TrekkConsumerTest :
             oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
         }
 
-        test("kaster exception og ruller tilbake mottaket når sending til feilkøen feiler") {
+        test("kaster exception og ruller tilbake mottaket når sending til BOQ feiler") {
             val meldingsinnhold = "ugyldig JSON"
             val melding = oppsett.melding(meldingsinnhold)
             val feil = JMSRuntimeException("Feilkøen er ikke tilgjengelig")
@@ -286,7 +286,7 @@ internal class TrekkConsumerIntegrasjonTest :
             "dupliserte periodestarter" to trekk.copy(perioder = Perioder(listOf(periode, periode.copy(periodeTomDato = periode.periodeFomDato.plusDays(1))))),
             "dupliserte fagområdekoder" to trekk.copy(fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(feilRegFagomraade = "J")))),
         ).forEach { (beskrivelse, ugyldigTrekk) ->
-            test("sender melding med $beskrivelse til feilkøen uten å lagre vedtak") {
+            test("sender melding med $beskrivelse til BOQ uten å lagre vedtak") {
                 val datakilde = PostgresListener.dataSource
                 val oppsett = ConsumerFixture(TrekkService(datakilde))
                 val innhold = Json.encodeToString(TrekkDTO(ugyldigTrekk))
@@ -365,7 +365,7 @@ private class ConsumerFixture(
     val service = service ?: mockk<TrekkService>()
     val mqObservator = mockk<TransactionalTestMQ.EventObserver>(relaxed = true)
     val mq = TransactionalTestMQ(mqObservator)
-    val feilkoe = MQQueue("test.error")
+    val boq = MQQueue("test.error")
     val consumer: TrekkConsumer
     private val suksesserFoer = Metrics.trekkOkCounter.get()
     private val feilFoer = Metrics.trekkFeiletCounter.get()
@@ -376,7 +376,7 @@ private class ConsumerFixture(
             every { this@ConsumerFixture.service.lagreTrekkvedtakBevis(any(), any()) } returns 42L
             every { this@ConsumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } just Runs
         }
-        consumer = TrekkConsumer(this.service, mq, lytterkoe, feilkoe)
+        consumer = TrekkConsumer(this.service, mq, lytterkoe, boq)
     }
 
     fun melding(innhold: String): TextMessage =
@@ -392,7 +392,7 @@ private class ConsumerFixture(
     fun bekreftVideresending(innhold: String) {
         mq.events shouldBe
             listOf(
-                TransactionalTestMQ.Event.SendAttempt(feilkoe.baseQueueName, innhold),
+                TransactionalTestMQ.Event.SendAttempt(boq.baseQueueName, innhold),
                 TransactionalTestMQ.Event.CommitAttempt,
             )
     }
