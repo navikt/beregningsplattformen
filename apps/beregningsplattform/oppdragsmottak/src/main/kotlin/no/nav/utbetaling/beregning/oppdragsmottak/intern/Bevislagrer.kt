@@ -3,7 +3,7 @@ package no.nav.utbetaling.beregning.oppdragsmottak.intern
 import libs.oppdrag.Oppdrag
 import org.jdbi.v3.core.Handle
 
-internal class DatabaseLytter(
+internal class Bevislagrer(
     private val transaction: (Handle.() -> Unit) -> Unit,
 ) : InternOppdragslytter {
     override fun nyttOppdrag(
