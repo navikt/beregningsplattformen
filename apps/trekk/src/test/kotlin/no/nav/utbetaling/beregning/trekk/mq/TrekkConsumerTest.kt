@@ -21,9 +21,6 @@ import io.mockk.verifyOrder
 import jakarta.jms.JMSException
 import jakarta.jms.JMSRuntimeException
 import jakarta.jms.TextMessage
-import libs.mq.DefaultMQ
-import libs.mq.MQ
-import libs.mq.MQConfig
 import libs.mq.TransactionalTestMQ
 
 import no.nav.utbetaling.beregning.trekk.Metrics

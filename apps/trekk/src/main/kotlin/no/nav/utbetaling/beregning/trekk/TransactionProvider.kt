@@ -8,7 +8,7 @@ import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.JdbiException
 import org.jdbi.v3.core.kotlin.KotlinPlugin
 
-internal class  TransactionProvider(
+internal class TransactionProvider(
     dataSource: DataSource,
 ) {
     private val jdbi = Jdbi.create(dataSource).installPlugin(KotlinPlugin())

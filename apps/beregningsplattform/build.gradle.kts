@@ -28,7 +28,6 @@ dependencies {
     implementation(libs.ktor.server.metrics.micrometer)
     implementation(libs.micrometer.registry.prometheus)
 
-    testImplementation(libs.kotliquery)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotest.extensions.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
