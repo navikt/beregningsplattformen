@@ -14,6 +14,9 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import libs.jdbc.Jdbc
 import libs.jdbc.JdbcConfig
+import libs.jdbc.JdbiTransactions
+import libs.jdbc.TransactionUnavailableException
+import libs.jdbc.Transactions
 import libs.jdbc.migrate
 import libs.kotlinx.KotlinxJson
 import org.jdbi.v3.core.Jdbi
@@ -25,6 +28,7 @@ class StormaskinberegningRepositoryTest :
         val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
         var dataSource: HikariDataSource? = null
         lateinit var jdbi: Jdbi
+        var transactions: JdbiTransactions? = null
 
         val tidspunkt = Instant.parse("2026-01-15T12:00:00Z")
         val payload = """{"beregningsdata":[]}"""
@@ -47,6 +51,7 @@ class StormaskinberegningRepositoryTest :
                 locations("classpath:db/migration/beregningsmottak")
             }
             jdbi = Jdbi.create(database)
+            transactions = JdbiTransactions(database)
         }
 
         afterSpec {
@@ -66,9 +71,10 @@ class StormaskinberegningRepositoryTest :
         }
 
         test("lagrer rå JSON med ekstern referanse og tidspunkt") {
-            jdbi.useHandle<Exception> { handle ->
+            transactions!!.transaction {
+                val handle = Transactions.currentTransaction()
                 val eksternReferanse = "testmelding"
-                val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, eksternReferanse, tidspunkt)
+                val bevisId = StormaskinberegningRepository.lagreBevis(payload, eksternReferanse, tidspunkt)
 
                 handle
                     .createQuery(
@@ -88,10 +94,11 @@ class StormaskinberegningRepositoryTest :
         test("lagrer flere beregninger med ekstern ID og felles bevis-ID") {
             val andreBeregning = beregning.copy(beregningsId = 456L, oppdragGjelder = "annen-testperson")
 
-            jdbi.useHandle<Exception> { handle ->
-                val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
+            transactions!!.transaction {
+                val handle = Transactions.currentTransaction()
+                val bevisId = StormaskinberegningRepository.lagreBevis(payload, null, tidspunkt)
 
-                StormaskinberegningRepository.lagreBeregning(handle, listOf(beregning, andreBeregning), bevisId)
+                StormaskinberegningRepository.lagreBeregning(listOf(beregning, andreBeregning), bevisId)
 
                 handle
                     .createQuery("SELECT id, oppdrag_gjelder, bevistabell_id FROM beregningsmottak.stormaskinberegning")
@@ -108,10 +115,11 @@ class StormaskinberegningRepositoryTest :
         test("lagrer hver beregning som JSONB med versjon 1") {
             val andreBeregning = beregning.copy(beregningsId = 456L, oppdragGjelder = "annen-testperson")
 
-            jdbi.useHandle<Exception> { handle ->
-                val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
+            transactions!!.transaction {
+                val handle = Transactions.currentTransaction()
+                val bevisId = StormaskinberegningRepository.lagreBevis(payload, null, tidspunkt)
 
-                StormaskinberegningRepository.lagreBeregning(handle, listOf(beregning, andreBeregning), bevisId)
+                StormaskinberegningRepository.lagreBeregning(listOf(beregning, andreBeregning), bevisId)
 
                 handle
                     .createQuery(
@@ -125,10 +133,11 @@ class StormaskinberegningRepositoryTest :
         }
 
         test("lagrer ingen beregninger for en tom liste") {
-            jdbi.useHandle<Exception> { handle ->
-                val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
+            transactions!!.transaction {
+                val handle = Transactions.currentTransaction()
+                val bevisId = StormaskinberegningRepository.lagreBevis(payload, null, tidspunkt)
 
-                StormaskinberegningRepository.lagreBeregning(handle, emptyList(), bevisId)
+                StormaskinberegningRepository.lagreBeregning(emptyList(), bevisId)
 
                 handle
                     .createQuery("SELECT COUNT(*) FROM beregningsmottak.stormaskinberegning")
@@ -138,11 +147,12 @@ class StormaskinberegningRepositoryTest :
         }
 
         test("lagrer avvisning knyttet til beviset") {
-            jdbi.useHandle<Exception> { handle ->
-                val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
+            transactions!!.transaction {
+                val handle = Transactions.currentTransaction()
+                val bevisId = StormaskinberegningRepository.lagreBevis(payload, null, tidspunkt)
                 val feilmelding = "Ugyldig beregningsmelding"
 
-                StormaskinberegningRepository.lagreFeil(handle, feilmelding, bevisId)
+                StormaskinberegningRepository.lagreFeil(feilmelding, bevisId)
 
                 handle
                     .createQuery("SELECT feilmelding FROM beregningsmottak.avvist WHERE bevistabell_id = :id")
@@ -153,20 +163,128 @@ class StormaskinberegningRepositoryTest :
         }
 
         test("avviser duplikate eksterne beregnings-ID-er") {
-            jdbi.useHandle<Exception> { handle ->
-                val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
-                StormaskinberegningRepository.lagreBeregning(handle, listOf(beregning), bevisId)
+            val bevisId =
+                transactions!!.transaction {
+                    val bevisId = StormaskinberegningRepository.lagreBevis(payload, null, tidspunkt)
+                    StormaskinberegningRepository.lagreBeregning(listOf(beregning), bevisId)
+                    bevisId
+                }
 
-                val feil =
-                    shouldThrow<UnableToExecuteStatementException> {
-                        StormaskinberegningRepository.lagreBeregning(handle, listOf(beregning), bevisId)
+            val feil =
+                shouldThrow<UnableToExecuteStatementException> {
+                    transactions.transaction {
+                        StormaskinberegningRepository.lagreBeregning(
+                            listOf(beregning.copy(beregningsId = 456L), beregning),
+                            bevisId,
+                        )
                     }
+                }
 
-                feil.cause.shouldBeInstanceOf<SQLException>().sqlState shouldBe "23505"
+            feil.cause.shouldBeInstanceOf<SQLException>().sqlState shouldBe "23505"
+            jdbi.useHandle<Exception> { handle ->
+                handle
+                    .createQuery("SELECT id FROM beregningsmottak.stormaskinberegning")
+                    .mapTo(Long::class.java)
+                    .list() shouldBe listOf(beregning.beregningsId)
+            }
+        }
+
+        test("krever aktiv transaksjon for alle repositoryoperasjoner") {
+            shouldThrow<TransactionUnavailableException> {
+                StormaskinberegningRepository.lagreBevis(payload, null, tidspunkt)
+            }
+            shouldThrow<TransactionUnavailableException> {
+                StormaskinberegningRepository.lagreBeregning(listOf(beregning), 1L)
+            }
+            shouldThrow<TransactionUnavailableException> {
+                StormaskinberegningRepository.lagreBeregning(emptyList(), 1L)
+            }
+            shouldThrow<TransactionUnavailableException> {
+                StormaskinberegningRepository.lagreFeil("Ugyldig melding", 1L)
+            }
+        }
+
+        test("persisteringslytter committer bevis og beregninger samlet") {
+            PersisteringsLytter(transactions!!).nyStormaskinberegningsmelding(
+                payload,
+                listOf(beregning, beregning.copy(beregningsId = 456L)),
+                "testmelding",
+                tidspunkt,
+            )
+
+            jdbi.useHandle<Exception> { handle ->
+                handle
+                    .createQuery(
+                        """SELECT b.ekstern_referanse FROM beregningsmottak.bevistabell b
+                           JOIN beregningsmottak.stormaskinberegning s ON s.bevistabell_id = b.id""",
+                    ).mapTo(String::class.java)
+                    .list() shouldBe listOf("testmelding", "testmelding")
+                handle
+                    .createQuery("SELECT COUNT(*) FROM beregningsmottak.bevistabell")
+                    .mapTo(Long::class.java)
+                    .one() shouldBe 1L
+            }
+        }
+
+        test("duplikat i persisteringslytter ruller tilbake nytt bevis og alle nye beregninger") {
+            val lytter = PersisteringsLytter(transactions!!)
+            lytter.nyStormaskinberegningsmelding(payload, listOf(beregning), "opprinnelig", tidspunkt)
+
+            shouldThrow<UnableToExecuteStatementException> {
+                lytter.nyStormaskinberegningsmelding(
+                    payload,
+                    listOf(beregning.copy(beregningsId = 456L), beregning),
+                    "duplikat",
+                    tidspunkt,
+                )
+            }
+
+            jdbi.useHandle<Exception> { handle ->
+                handle
+                    .createQuery("SELECT ekstern_referanse FROM beregningsmottak.bevistabell")
+                    .mapTo(String::class.java)
+                    .list() shouldBe listOf("opprinnelig")
+                handle
+                    .createQuery("SELECT id FROM beregningsmottak.stormaskinberegning")
+                    .mapTo(Long::class.java)
+                    .list() shouldBe listOf(beregning.beregningsId)
+            }
+        }
+
+        test("rollback-only i ytre transaksjon ruller tilbake persisteringslytterens samlede skriving") {
+            transactions!!.transaction {
+                PersisteringsLytter(transactions).nyStormaskinberegningsmelding(payload, listOf(beregning), null, tidspunkt)
+                Transactions.setRollbackOnly()
+            }
+
+            jdbi.useHandle<Exception> { handle ->
+                handle
+                    .createQuery("SELECT COUNT(*) FROM beregningsmottak.bevistabell")
+                    .mapTo(Long::class.java)
+                    .one() shouldBe 0L
                 handle
                     .createQuery("SELECT COUNT(*) FROM beregningsmottak.stormaskinberegning")
                     .mapTo(Long::class.java)
-                    .one() shouldBe 1L
+                    .one() shouldBe 0L
+            }
+        }
+
+        test("persisteringslytter committer avvisning sammen med bevis") {
+            PersisteringsLytter(transactions!!).nyStormaskinberegningsmeldingFeil(
+                payload,
+                "Ugyldig beregningsmelding",
+                "testmelding",
+                tidspunkt,
+            )
+
+            jdbi.useHandle<Exception> { handle ->
+                handle
+                    .createQuery(
+                        """SELECT a.feilmelding FROM beregningsmottak.avvist a
+                           JOIN beregningsmottak.bevistabell b ON a.bevistabell_id = b.id
+                           WHERE b.ekstern_referanse = 'testmelding'""",
+                    ).mapTo(String::class.java)
+                    .one() shouldBe "Ugyldig beregningsmelding"
             }
         }
     })

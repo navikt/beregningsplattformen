@@ -2,19 +2,19 @@ package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
 import java.time.Instant
 
+import libs.jdbc.Transactions
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.OppdragId
 import org.intellij.lang.annotations.Language
-import org.jdbi.v3.core.Handle
 
 internal object OppdragsmottakRepository {
-    fun lagreBevis(
-        handle: Handle,
+    suspend fun lagreBevis(
         innsending: Innsending,
     ): Long =
         @Language("PostgreSQL")
-        handle
+        Transactions
+            .currentTransaction()
             .createUpdate(
                 "INSERT INTO oppdragsmottak.bevistabell (payload, ekstern_tidspunkt, ekstern_referanse) VALUES (:payload, :ekstern_tidspunkt, :ekstern_referanse) RETURNING id",
             ).bind("payload", innsending.xml)
@@ -24,13 +24,13 @@ internal object OppdragsmottakRepository {
             .mapTo(Long::class.java)
             .one()
 
-    fun lagreFeil(
-        handle: Handle,
+    suspend fun lagreFeil(
         feilmelding: String,
         id: Long,
     ) {
         @Language("PostgreSQL")
-        handle
+        Transactions
+            .currentTransaction()
             .createUpdate(
                 "INSERT INTO oppdragsmottak.avvist (bevistabell_id, feilmelding) VALUES (:id, :feilmelding)",
             ).bind("id", id)
@@ -38,14 +38,14 @@ internal object OppdragsmottakRepository {
             .execute()
     }
 
-    fun lagreAkseptert(
-        handle: Handle,
+    suspend fun lagreAkseptert(
         fagomraade: Fagområde,
         fagsystemId: FagsystemId,
         bevistabellId: Long,
     ) {
         @Language("PostgreSQL")
-        handle
+        Transactions
+            .currentTransaction()
             .createUpdate(
                 "INSERT INTO oppdragsmottak.akseptert (fagsystem_id, fagomraade, bevistabell_id) VALUES (:fagsystem_id, :fagomraade, :bevistabellId)",
             ).bind("fagsystem_id", fagsystemId.id)
@@ -54,11 +54,11 @@ internal object OppdragsmottakRepository {
             .execute()
     }
 
-    fun finnOppdrag(
-        handle: Handle,
+    suspend fun finnOppdrag(
         oppdragId: Set<OppdragId>,
         beregningstidspunkt: Instant,
     ): List<String> {
+        val handle = Transactions.currentTransaction()
         if (oppdragId.isEmpty()) return emptyList()
 
         val parametere = oppdragId.joinToString { "(?, ?)" }

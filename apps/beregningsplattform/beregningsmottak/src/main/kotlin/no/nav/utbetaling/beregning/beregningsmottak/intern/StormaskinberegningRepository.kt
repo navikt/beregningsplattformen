@@ -3,17 +3,17 @@ package no.nav.utbetaling.beregning.beregningsmottak.intern
 import java.time.Instant
 
 import domene.stormaskinberegning.Beregningsdata
+import libs.jdbc.Transactions
 import libs.kotlinx.KotlinxJson
-import org.jdbi.v3.core.Handle
 
 object StormaskinberegningRepository {
-    fun lagreBevis(
-        handle: Handle,
+    suspend fun lagreBevis(
         json: String,
         id: String?,
         tidspunkt: Instant,
     ): Long =
-        handle
+        Transactions
+            .currentTransaction()
             .createUpdate(
                 """INSERT INTO beregningsmottak.bevistabell (payload, ekstern_referanse, ekstern_tidspunkt) VALUES (:payload, :eksternReferanse, :eksternTidspunkt) RETURNING id""",
             ).bind("payload", json)
@@ -23,11 +23,11 @@ object StormaskinberegningRepository {
             .mapTo(Long::class.java)
             .one()
 
-    fun lagreBeregning(
-        handle: Handle,
+    suspend fun lagreBeregning(
         beregninger: List<Beregningsdata>,
         bevisId: Long,
     ) {
+        val handle = Transactions.currentTransaction()
         if (beregninger.isEmpty()) return
         handle
             .prepareBatch(
@@ -47,12 +47,12 @@ object StormaskinberegningRepository {
             }
     }
 
-    fun lagreFeil(
-        handle: Handle,
+    suspend fun lagreFeil(
         feilmelding: String,
         bevisId: Long,
     ) {
-        handle
+        Transactions
+            .currentTransaction()
             .createUpdate(
                 """INSERT INTO beregningsmottak.avvist (feilmelding, bevistabell_id) VALUES (:feilmelding, :bevisId)""",
             ).bind("feilmelding", feilmelding)

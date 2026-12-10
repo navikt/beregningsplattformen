@@ -8,9 +8,10 @@ group = "no.nav.utbetaling.beregning"
 
 dependencies {
     implementation(libs.micrometer.core)
+    implementation(libs.kotlinx.coroutines.core)
     implementation(project(":libs:mq"))
     implementation(project(":libs:log"))
-    api(libs.jdbi.core)
+    api(project(":libs:jdbc"))
 
     api(project(":libs:oppdrag"))
     testImplementation(testFixtures(project(":libs:mq")))

@@ -34,6 +34,18 @@ When fixing a bug or implementing a feature, change only what is necessary.
 Do not rename variables, restructure working code, or refactor beyond the task at hand.
 Keep diffs small and focused so they are easy to review.
 
+### Transaksjoner
+
+- Bruk det suspenderende `libs.jdbc.Transactions.transaction`-API-et for å lage transaksjoner. transaction-metoden vil opprette en ny transaksjon og sørge
+  for at transaksjonen fortsetter å være tilgjengelig hvis korutinen stopper og starter igjen.
+- Transaksjonen rulles tilbake dersom en exception passerer forbi transaction-metoden.
+- `Transactions.setRollbackOnly()` er statisk tilgjengelig og markerer aktiv korutinetransaksjon for tilbakeføring ved ytre retur. Markeringen kan ikke oppheves. Ment for bruk når feil returneres som verdier, ikke som exceptions.
+- Repositorier kan hente aktivt `Handle` med `Transactions.currentTransaction()` fra korutinekonteksten.
+- Del én `JdbiTransactions` mellom beregningsplattformens moduler. `inTransactionUnchecked` lar Jdbi eie transaksjonslivsløpet på `Dispatchers.IO`; en intern `runBlocking` viderefører jobb og transaksjonskontekst. Instansen eier ingen executor og trenger ikke lukkes.
+- Bruk `runBlocking` bare ved synkrone JMS-innganger og i den interne Jdbi-grensen, ikke i tjenester eller repositorier. Send kansellering videre uten BOQ-behandling.
+- Manglende aktiv transaksjon gir `TransactionUnavailableException`, som HTTP-feilhåndteringen oversetter til 503.
+- Se [JDBC-dokumentasjonen](dokumentasjon/jdbc.md) for transaksjonsgrenser, eksplisitt tilbakeføring og begrensninger ved eksterne kall.
+
 ## Git Workflow
 
 - Opprett en branch og send endringer som pull request mot `main`. PR-workflowen kjører tester for påvirkede Gradle-moduler; `paavirkedeModuler` finner dem ut fra endringene mot målbranchen. Workflows alene sier ikke om PR-er krever godkjenning eller hvilken merge-metode teamet bruker.

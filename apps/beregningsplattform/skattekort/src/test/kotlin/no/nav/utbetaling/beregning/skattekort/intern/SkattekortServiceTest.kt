@@ -8,17 +8,17 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
+import libs.jdbc.Transactions
 import libs.kotlinx.KotlinxJson
-import org.jdbi.v3.core.Handle
 
 import no.nav.utbetaling.beregning.skattekort.TestUtil.SYNTETISK_PERSONIDENT
 import no.nav.utbetaling.beregning.skattekort.TestUtil.readFromResource
 
 internal class SkattekortServiceTest :
     FunSpec({
-        val transaction = mockk<(Handle.() -> Unit) -> Unit>()
+        val transactions = mockk<Transactions>()
         val skattekortKlient = mockk<SkattekortKlient>()
-        val skattekortService = SkattekortService(transaction, skattekortKlient)
+        val skattekortService = SkattekortService(transactions, skattekortKlient)
         val bestilling = SkattekortBestillingRequest(personIdent = SYNTETISK_PERSONIDENT, aar = 2026)
 
         beforeEach {

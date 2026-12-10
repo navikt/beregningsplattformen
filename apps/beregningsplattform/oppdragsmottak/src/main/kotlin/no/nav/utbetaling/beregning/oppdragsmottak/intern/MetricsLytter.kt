@@ -7,7 +7,7 @@ import libs.oppdrag.Oppdrag
 internal class MetricsLytter(
     private val meterRegistry: MeterRegistry,
 ) : InternOppdragslytter {
-    override fun nyttOppdrag(
+    override suspend fun nyttOppdrag(
         innsending: Innsending,
         oppdrag: Oppdrag,
     ) {

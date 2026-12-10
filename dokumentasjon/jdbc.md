@@ -1,9 +1,25 @@
-# JDBC-libben og migreringer
+# JDBC-bibliotek og migreringer
 
-`libs/jdbc` samler oppsett av tilkoblingspool med HikariCP, databasesjekk og
-migreringer med Flyway. Appen oppretter poolen, kjører migreringene ved oppstart og
-lukker poolen når appen stopper. Kotliquery, spørringer og transaksjoner ligger
-utenfor libben.
+`libs/jdbc` samler oppsett av tilkoblingspool med HikariCP, databasesjekk,
+migreringer med Flyway og korutinebaserte Jdbi-transaksjoner. Appen oppretter
+poolen, kjører migreringene ved oppstart og lukker poolen når appen stopper.
+Kotliquery og appens spørringer ligger utenfor libben.
+
+## Felles transaksjonshåndtering
+
+Beregningsplattformen bruker ett suspenderende API: `JdbiTransactions`
+implementerer `Transactions`. Appen deler én instans mellom modulene.
+Kalleren setter transaksjonsgrensen med `transaction`, og repositoriene henter
+aktivt `Handle` med `Transactions.currentTransaction()`, uten å få det som
+parameter. De gamle `TransactionProvider`-klassene og `BlockingTransactions`
+er fjernet.
+
+Repositorier og lytterkjeder som bruker databasen, er suspenderende.
+De eksisterende grensene for database- og MQ-transaksjoner er beholdt.
+Synkrone JMS-callbacker bruker `runBlocking` ved inngangen og venter på at
+behandlingen fullføres før callbacken returnerer. Det er en grense mot
+JMS-biblioteket, ikke en alternativ transaksjonsimplementasjon.
+Trekk bruker fortsatt sin separate Kotliquery-løsning.
 
 ## Ta libben i bruk
 
@@ -40,43 +56,145 @@ Send samme `DataSource` videre til tjenestene som trenger den. Ikke opprett en
 egen pool per modul. Databasesjekken `dataSource.isHealthy()` låner en forbindelse,
 validerer den og leverer den tilbake til poolen.
 
-## Transaksjoner i beregningsplattform
+## Korutinebaserte transaksjoner
 
-`TransactionProvider` ligger i hovedappen, ikke i `libs/jdbc`. Hovedappen oppretter
-én instans fra den delte datakilden og injiserer transaksjonsfunksjoner i modulene:
+`libs.jdbc.Transactions` tilbyr transaksjoner som følger korutinekonteksten
+gjennom suspensjon og sekvensielle trådbytter:
 
 ```kotlin
-fun migrate(schema: String, location: String) {
-    dataSource.migrate(schema = schema) {
-        locations(location)
+interface Transactions {
+    suspend fun <T> transaction(block: suspend () -> T): T
+
+    companion object {
+        suspend fun currentTransaction(): Handle
+        suspend fun setRollbackOnly()
     }
 }
-
-val transactionProvider = TransactionProvider(dataSource)
-val oppdragsmottak = Oppdragsmottak(
-    meterRegistry = Metrics.prometheusMeterRegistry,
-    config = PropertiesConfig.configFor("oppdragsmottak"),
-    transaction = transactionProvider::transaction,
-    migrate = ::migrate,
-)
 ```
 
-Modulene kjenner Jdbis `Handle`, men ikke `TransactionProvider` eller `libs/jdbc`.
-De bruker `(Handle.() -> Unit) -> Unit` for både lesing og skriving.
-Oppdragsmottak samler XML-payloadene i transaksjonen og bygger tidslinjen etterpå.
-Modulene eksponerer
-`api(libs.jdbi.core)` i stedet for en avhengighet til `libs/jdbc`.
+Opprett `JdbiTransactions(dataSource)` med appens eksisterende `DataSource`.
+Instansen eier ingen executor eller tilkoblingspool og trenger ikke lukkes.
+Appen må stoppe konsumentene og la pågående arbeid avsluttes før poolen lukkes.
 
-Nestede kall på samme tråd deler handle og transaksjon. Flere modulkall må ligge
-i én ytre transaksjon for å committe eller rulle tilbake samlet. Et unntak som
-forlater den ytre blokken, ruller tilbake endringene og sendes videre til kalleren.
-Blokkene må ikke suspendere, bytte tråd eller la handle slippe ut.
+Den ytterste transaksjonen kjører i `withContext(Dispatchers.IO)`.
+Jdbis Kotlin-funksjon `inTransactionUnchecked` delegerer til `inTransaction`,
+som eier åpning og lukking av handle, start av transaksjonen, commit og
+rollback ved exceptions. «Unchecked» gjelder Java-typeparameteren for exceptions,
+ikke at feil ignoreres.
 
-Modulene kjører migreringene i sine `init`-blokker via den injiserte funksjonen
-`migrate: (schema: String, location: String) -> Unit`. De bestemmer selv skjema og
-mappe. Hovedappen kobler funksjonen til datakilden og Flyway. SQL-filene ligger
-fortsatt i modulene. Oppdragsmottak migrerer bare når
-`OPPDRAGSMOTTAK_DB_ENABLED` er aktivert.
+Inne i callbacken forbinder `runBlocking` Jdbi med den suspenderende blokken.
+Kallerens jobb og øvrige kontekst videreføres, men dispatcheren fjernes slik
+at blokken som standard bruker `runBlocking` sin lokale hendelsesløkke på
+IO-arbeideren. Dermed sendes ikke arbeidet tilbake til en dispatcher som
+venter på at callbacken skal returnere. Kansellering sjekkes før retur til Jdbi.
+JDBC-kallene og ventingen i `runBlocking` er fortsatt blokkerende.
+Hver ytre transaksjon opptar en IO-arbeider til den er ferdig. Løsningen er
+valgt for dagens moderate samtidighet, ikke for ubegrenset parallell behandling.
+
+Jdbis eksperimentelle `KotlinPlugin(enableCoroutineSupport = true)` og
+`inCoroutineContext` viderefører handle ved suspensjon og trådbytte.
+Applikasjonens egen kontekst holder bare eierskap, levetid og rollback-markør.
+
+### Transaksjonsgrense og statisk oppslag
+
+Provider-instansen trengs ved transaksjonsgrensen, ikke i repositoriene.
+`Transactions.currentTransaction()` er et statisk tilgjengelig oppslag via
+`companion object`. Funksjonen er suspenderende for å lese den kallende
+korutinens kontekst; den åpner ingen forbindelse.
+
+Eksemplet viser samme mønster som repositoriene i beregningsplattformen:
+
+```kotlin
+object EksempelRepository {
+    suspend fun hentDatabaseTid(): java.time.OffsetDateTime =
+        Transactions.currentTransaction()
+            .createQuery("SELECT CURRENT_TIMESTAMP")
+            .mapTo(java.time.OffsetDateTime::class.java)
+            .one()
+}
+
+suspend fun hentDatabaseTid(transactions: Transactions): java.time.OffsetDateTime =
+    transactions.transaction {
+        EksempelRepository.hentDatabaseTid()
+    }
+```
+
+Oppslaget krever ingen provider eller transaksjonsparametere gjennom
+tjenestekontraktene. Det kaster `TransactionUnavailableException` når
+transaksjonen mangler, er lukket, avsluttet eller ikke lenger aktiv.
+En bevart kontekst etter fullføring gir ikke tilgang til en gammel transaksjon.
+Oppslaget faller aldri tilbake til et trådlokalt håndtak.
+
+Hovedappens HTTP-feilhåndtering oversetter
+denne exceptionen til `503 Service Unavailable` med en generell melding uten
+SQL, stacktrace eller personopplysninger.
+
+### Levetid, nesting og feil
+
+Det ytterste `transaction`-kallet åpner en handle (Se Handle i JDBI) og starter én transaksjon.
+Normal fullføring gir én commit, med mindre transaksjonen er markert for
+rollback. Resultatet returneres etter rollback og lukking av handle.
+Ved rollback-markør kaller implementasjonen `handle.rollback()` før
+Jdbi-callbacken returnerer; Jdbi gjør da ingen commit.
+Nestede kall gjennom samme provider deler handle og transaksjonstilstand.
+De åpner ingen ny forbindelse og utfører ingen selvstendig commit.
+Nesting gjennom en annen provider avvises.
+
+Savepoints-støtte har enda ikke blitt introdusert fordi
+det ikke har vært nødvendig enda.
+
+Det er ansvaret til utvikler å sørge for at transaksjoner/handle/åpne JDBC-objekter
+ikke forsvinner ut av blokka definert av transaction-kallet som laget transaksjonen/handle.
+
+Exceptions som forlater den ytterste blokken, fører til
+rollback, og exception sendes videre. Kansellering behandles på samme måte
+og må ikke fanges som en vanlig forretningsfeil eller sendes til BOQ.
+
+Biblioteket forsøker ikke transaksjonsblokken på nytt automatisk ved kollisjoner. JDBI har
+støtte for slikt som kan introduseres når det blir nødvendig (`SerializableTransactionRunner`).
+
+### Rollback uten exception
+
+Bruk `Transactions.setRollbackOnly()` når en forretningsmessig avvisning skal rulle tilbake
+databaseendringer uten å kaste en exception:
+
+Metoden er statisk tilgjengelig via samme `companion object` som
+`currentTransaction()` og markerer transaksjonen i den kallende korutinens
+kontekst. Den krever ingen provider-instans. Manglende, avsluttet eller lukket
+transaksjon gir `TransactionUnavailableException`; kansellering sendes videre
+uendret, som ved `currentTransaction()`.
+
+```kotlin
+sealed interface Resultat {
+    data object Godkjent : Resultat
+    data object Avvist : Resultat
+}
+
+suspend fun behandle(
+    transactions: Transactions,
+    lagre: suspend () -> Unit,
+    godkjent: suspend () -> Boolean,
+): Resultat =
+    transactions.transaction {
+        lagre()
+        if (!godkjent()) {
+            Transactions.setRollbackOnly()
+            return@transaction Resultat.Avvist
+        }
+        Resultat.Godkjent
+    }
+```
+
+Markeringen av rollback avbryter ikke blokken og ruller ikke tilbake umiddelbart.
+Rollback skjer når den ytterste blokken returnerer. Markeringen deles
+av alle nestede kall, kan settes flere ganger og kan ikke fjernes. Den gjelder
+hele transaksjonen, også skriving som eventuelt skjer etter markeringen.
+
+Etter vellykket rollback og opprydding returneres blokkens vanlige,
+typede resultat.
+
+Exceptions som fanges inne i blokken, markerer ikke automatisk transaksjonen for rollback.
+La exception forlate blokken eller kall `Transactions.setRollbackOnly()`.
 
 ## Standardverdier
 
@@ -214,3 +332,22 @@ transaksjon.
 - [Oppstart i hovedappen](../apps/beregningsplattform/src/main/kotlin/no/nav/utbetaling/beregning/beregningsplattform/Application.kt)
 - [Oppstart i Trekk](../apps/trekk/src/main/kotlin/no/nav/utbetaling/beregning/trekk/Application.kt)
 - [Skattekort-migreringen](../apps/beregningsplattform/skattekort/src/main/resources/db/migration/skattekort/V1__init.sql)
+
+### Appendiks: Beslutning og vurderte alternativer for transaksjonshåndtering i JDBI
+
+Under introduksjon av transaksjonshåndtering for JDBI ble følgende alternativer vurdert når det ble tydelig
+at default oppsett av JDBI ville føre til at vi mistet transaksjonen under http-kall der vi brukte ktor sin
+http-klient:
+
+| Alternativ | Vurdering og utfall |
+|---|---|
+| Alle eksterne kall utenfor transaksjoner | For begrensende for ønsket flyt; ville kreve endret sekvensdiagram og mer outbox-trafikk. Ikke valgt. |
+| Sende transaksjonsobjekter eksplisitt | Tydelige avhengigheter, men mer parameterføring gjennom lagene. Ikke valgt; én stemme. |
+| Jdbis eksperimentelle korutinekontekst | Beholder Ktor og suspenderende kall uten transaksjonsobjekter gjennom tjenestekontraktene. Valgt; sju stemmer. |
+| Bytte Ktors HTTP-klient med en blokkerende klient | Ville ta applikasjonen videre bort fra en reaktiv modell. Ikke valgt. |
+| Forlate korutiner til fordel for tråd per forespørsel, for eksempel med Spring | Ville innebære et større rammeverks- og arkitekturbytte. Ikke valgt; to stemmer. |
+
+Teamet aksepterer risikoen ved eksperimentell Jdbi-støtte. Ved oppgraderinger må
+regresjonstestene fortsatt dekke isolasjon mellom uavhengige arbeidere,
+suspensjon, trådbytte, nesting, kansellering, eksplisitt tilbakeføring og
+opprydding ved feil, samt kompatibilitetsbroen og HTTP-feilhåndteringen.

@@ -1,10 +1,10 @@
 package no.nav.utbetaling.beregning.skattekort.intern
 
+import libs.jdbc.Transactions
 import libs.log.secureLog
-import org.jdbi.v3.core.Handle
 
 internal class SkattekortService(
-    private val transaction: (Handle.() -> Unit) -> Unit,
+    private val transactions: Transactions,
     private val skattekortKlient: SkattekortKlient,
 ) {
     suspend fun bestillSkattekort(request: SkattekortBestillingRequest) {

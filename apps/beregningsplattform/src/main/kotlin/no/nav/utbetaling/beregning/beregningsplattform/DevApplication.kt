@@ -2,6 +2,7 @@ package no.nav.utbetaling.beregning.beregningsplattform
 
 import java.time.ZoneId
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -15,6 +16,7 @@ import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
 import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
+import libs.jdbc.JdbiTransactions
 import libs.jdbc.isHealthy
 import libs.jdbc.migrate
 import libs.kotlinx.KotlinxJson
@@ -50,7 +52,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
         }
     }
 
-    val transactionProvider = TransactionProvider(dataSource)
+    val transactions = JdbiTransactions(dataSource)
 
     installNaisRoutes(applicationState, readynessCheck = {
         withContext(Dispatchers.IO) { dataSource.isHealthy() }
@@ -71,7 +73,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     // Modules
     val skattekort =
         Skattekort(
-            transaction = transactionProvider::transaction,
+            transactions = transactions,
             config = PropertiesConfig.configFor("skattekort"),
             azureTokenClient = azureTokenClient,
             migrate = ::migrate,
@@ -81,7 +83,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
         Oppdragsmottak(
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
-            transaction = transactionProvider::transaction,
+            transactions = transactions,
             migrate = ::migrate,
         )
 
@@ -91,7 +93,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
             beregningslyttere =
                 listOf(
                     object : Beregningslytter {
-                        override fun nyBeregning(beregning: Beregningsdata) {
+                        override suspend fun nyBeregning(beregning: Beregningsdata) {
                             Log.info("Mottatt ny beregning fra stormaskin")
                             val oppdrag =
                                 beregning.beregningsdetaljer.beregningsdetalj
@@ -100,6 +102,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
                             runCatching {
                                 oppdragsmottak.hentOppdragstidslinje(oppdrag, beregning.tidsPktReg.atZone(ZoneId.of("Europe/Oslo")).toInstant())
                             }.onFailure {
+                                if (it is CancellationException) throw it
                                 Log.error("Feil ved sammenlikning av oppdrag ${it.message}")
                             }.onSuccess { tidslinje ->
                                 Sammenlikningsflyt.sammenlikne(oppdrag, beregning, tidslinje)
@@ -108,6 +111,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
                     },
                 ),
             dataSource = dataSource,
+            transactions = transactions,
         )
 
     // Rest API's

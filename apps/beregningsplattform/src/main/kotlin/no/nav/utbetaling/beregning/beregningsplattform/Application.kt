@@ -9,6 +9,7 @@ import no.nav.utbetaling.beregning.beregningsplattform.config.Profile
 import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.applicationLifecycleConfig
 import no.nav.utbetaling.beregning.beregningsplattform.config.installMetrics
+import no.nav.utbetaling.beregning.beregningsplattform.config.installTransactionErrorHandler
 import no.nav.utbetaling.beregning.beregningsplattform.config.loadEnv
 
 fun main() {
@@ -20,6 +21,7 @@ private fun Application.beregningsplattform() {
     val applicationState = ApplicationState()
     applicationLifecycleConfig(applicationState)
     installMetrics()
+    installTransactionErrorHandler()
 
     when (PropertiesConfig.applicationProperties.profile) {
         Profile.PROD -> prodApplication(applicationState)

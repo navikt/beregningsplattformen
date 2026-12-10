@@ -13,9 +13,8 @@ dependencies {
     api(project(":libs:mq"))
     api(project(":libs:domene"))
     implementation(project(":libs:log"))
-    implementation(libs.jdbi.core)
-    implementation(libs.jdbi.kotlin)
-    implementation(project(":libs:jdbc"))
+    implementation(libs.kotlinx.coroutines.core)
+    api(project(":libs:jdbc"))
 
     testImplementation(libs.testcontainers.postgresql)
 }

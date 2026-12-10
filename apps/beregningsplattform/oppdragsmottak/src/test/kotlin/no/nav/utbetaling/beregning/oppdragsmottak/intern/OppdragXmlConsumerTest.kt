@@ -1,5 +1,8 @@
 package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
 import com.ibm.mq.jakarta.jms.MQQueue
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -11,6 +14,8 @@ import libs.mq.FakeMQ
 import libs.mq.MQ
 import libs.mq.TextMessageFake
 import libs.oppdrag.Oppdrag
+
+import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragslytter
 
 class OppdragXmlConsumerTest :
     FunSpec({
@@ -89,6 +94,96 @@ class OppdragXmlConsumerTest :
             mq.sendteMeldinger() shouldBe listOf("OPPDRAG_BOQ" to gyldigXml)
         }
 
+        test("kaster kansellering videre uten å sende til BOQ eller varsle neste lytter") {
+            val feil = CancellationException("Behandlingen ble kansellert")
+            val mq = FakeMQ()
+            var nesteLytterKalt = false
+            var bekreftet = false
+            val mqMedKvittering =
+                object : MQ by mq {
+                    override fun <T : Any> transacted(
+                        ctx: JMSContext,
+                        block: () -> T,
+                    ): T = block().also { bekreftet = true }
+                }
+            val consumer =
+                OppdragXmlConsumer(
+                    testConfig,
+                    listOf(
+                        InternOppdragslytter { _, _ ->
+                            delay(1)
+                            throw feil
+                        },
+                        InternOppdragslytter { _, _ -> nesteLytterKalt = true },
+                    ),
+                    mqFactory = { mqMedKvittering },
+                )
+
+            consumer.use {
+                shouldThrow<CancellationException> { mq.motta(gyldigXml) } shouldBe feil
+            }
+
+            nesteLytterKalt shouldBe false
+            bekreftet shouldBe false
+            mq.sendteMeldinger() shouldBe emptyList()
+        }
+
+        test("venter på suspenderende offentlige lyttere i opprinnelig rekkefølge") {
+            val mq = FakeMQ()
+            val hendelser = mutableListOf<String>()
+            val mqMedKvittering =
+                object : MQ by mq {
+                    override fun <T : Any> transacted(
+                        ctx: JMSContext,
+                        block: () -> T,
+                    ): T = block().also { hendelser.add("bekreftet") }
+                }
+            val lytter =
+                object : Oppdragslytter {
+                    override suspend fun nyttOppdrag(oppdrag: Oppdrag) {
+                        hendelser.add("før suspensjon")
+                        delay(1)
+                        hendelser.add("etter suspensjon")
+                    }
+                }
+            val consumer =
+                OppdragXmlConsumer(
+                    testConfig,
+                    listOf(
+                        lytter.somIntern(),
+                        InternOppdragslytter { _, _ -> hendelser.add("neste lytter") },
+                    ),
+                    mqFactory = { mqMedKvittering },
+                )
+
+            consumer.use { mq.motta(gyldigXml) }
+
+            hendelser shouldBe listOf("før suspensjon", "etter suspensjon", "neste lytter", "bekreftet")
+            mq.sendteMeldinger() shouldBe emptyList()
+        }
+
+        test("sender til BOQ ved feil etter suspensjon uten å varsle neste lytter") {
+            val mq = FakeMQ()
+            var nesteLytterKalt = false
+            val consumer =
+                OppdragXmlConsumer(
+                    testConfig,
+                    listOf(
+                        InternOppdragslytter { _, _ ->
+                            delay(1)
+                            error("Lytteren feilet etter suspensjon")
+                        },
+                        InternOppdragslytter { _, _ -> nesteLytterKalt = true },
+                    ),
+                    mqFactory = { mq },
+                )
+
+            consumer.use { mq.motta(gyldigXml) }
+
+            nesteLytterKalt shouldBe false
+            mq.sendteMeldinger() shouldBe listOf("OPPDRAG_BOQ" to gyldigXml)
+        }
+
         test("kaster feilen videre når meldingen ikke kan sendes til BOQ") {
             val feil = IllegalStateException("BOQ er utilgjengelig")
             val mq = FakeMQ()
@@ -106,7 +201,7 @@ class OppdragXmlConsumerTest :
         }
     })
 
-private val testConfig =
+internal val testConfig =
     mapOf(
         "OPPDRAGSMOTTAK_MQ_HOST" to "localhost",
         "OPPDRAGSMOTTAK_MQ_PORT" to "1414",
@@ -117,14 +212,14 @@ private val testConfig =
         "OPPDRAGSMOTTAK_MQ_QUEUE" to "OPPDRAG",
     )
 
-private fun FakeMQ.motta(xml: String) {
+internal fun FakeMQ.motta(xml: String) {
     context.consumers.values
         .single()
         .messageListener
         .onMessage(TextMessageFake(xml))
 }
 
-private fun FakeMQ.sendteMeldinger(): List<Pair<String, String>> =
+internal fun FakeMQ.sendteMeldinger(): List<Pair<String, String>> =
     context.sent.flatMap { (destination, messages) ->
         messages.map { (destination as MQQueue).baseQueueName to (it as TextMessage).text }
     }

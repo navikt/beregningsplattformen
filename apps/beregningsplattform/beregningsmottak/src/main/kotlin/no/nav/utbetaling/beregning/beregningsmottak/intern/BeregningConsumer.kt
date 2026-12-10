@@ -2,6 +2,9 @@ package no.nav.utbetaling.beregning.beregningsmottak.intern
 
 import java.time.Instant
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
 import libs.kotlinx.KotlinxJson
@@ -48,49 +51,51 @@ internal class BeregningConsumer(
         consumer.close()
     }
 
-    private fun onMessage(message: TextMessage) {
-        // TODO: Bevistabell?
-        val jmsMessage = message.text
+    private fun onMessage(message: TextMessage): Unit =
+        runBlocking {
+            // TODO: Bevistabell?
+            val jmsMessage = message.text
 
-        runCatching {
-            val stormaskinberegningMelding = KotlinxJson.decodeFromString<StormaskinberegningsMelding>(jmsMessage)
-            when {
-                stormaskinberegningMelding.lockRequest != null ->
-                    lockProducer.sendLockStatus(
-                        message.jmsReplyTo ?: error("Mangler reply-kø."),
-                        message.jmsMessageID,
-                        KotlinxJson.encodeToString(
-                            LockResponse(
-                                lockId = 1234567890L, // TODO: Hardkodet fordi vi ikke har noen DB for låser ennå
-                                status = LockStatusCode.OK,
+            runCatching {
+                val stormaskinberegningMelding = KotlinxJson.decodeFromString<StormaskinberegningsMelding>(jmsMessage)
+                when {
+                    stormaskinberegningMelding.lockRequest != null ->
+                        lockProducer.sendLockStatus(
+                            message.jmsReplyTo ?: error("Mangler reply-kø."),
+                            message.jmsMessageID,
+                            KotlinxJson.encodeToString(
+                                LockResponse(
+                                    lockId = 1234567890L, // TODO: Hardkodet fordi vi ikke har noen DB for låser ennå
+                                    status = LockStatusCode.OK,
+                                ),
                             ),
-                        ),
-                    )
+                        )
 
-                stormaskinberegningMelding.unlockId != null ->
-                    lockProducer.sendLockStatus(
-                        message.jmsReplyTo ?: error("Mangler reply-kø."),
-                        message.jmsMessageID,
-                        KotlinxJson.encodeToString(
-                            LockResponse(
-                                lockId = stormaskinberegningMelding.unlockId,
-                                status = LockStatusCode.OK,
+                    stormaskinberegningMelding.unlockId != null ->
+                        lockProducer.sendLockStatus(
+                            message.jmsReplyTo ?: error("Mangler reply-kø."),
+                            message.jmsMessageID,
+                            KotlinxJson.encodeToString(
+                                LockResponse(
+                                    lockId = stormaskinberegningMelding.unlockId,
+                                    status = LockStatusCode.OK,
+                                ),
                             ),
-                        ),
-                    )
-            }
-            stormaskinberegningMelding
-        }.onFailure {
-            Log.error("Beregningsmottak feilet ${it.message}")
-            persisteringsLytter.nyStormaskinberegningsmeldingFeil(message.text, it.message ?: "Ukjent feil", message.jmsMessageID, Instant.ofEpochMilli(message.jmsTimestamp))
-        }.onSuccess {
-            Log.info("Beregningsdata motatt")
-            persisteringsLytter.nyStormaskinberegningsmelding(message.text, it.beregninger ?: emptyList(), message.jmsMessageID, Instant.ofEpochMilli(message.jmsTimestamp))
-            it.beregninger?.forEach { beregningsdata ->
-                beregningslyttere.forEach {
-                    it.nyBeregning(beregningsdata)
+                        )
+                }
+                stormaskinberegningMelding
+            }.onFailure {
+                if (it is CancellationException) throw it
+                Log.error("Beregningsmottak feilet ${it.message}")
+                persisteringsLytter.nyStormaskinberegningsmeldingFeil(message.text, it.message ?: "Ukjent feil", message.jmsMessageID, Instant.ofEpochMilli(message.jmsTimestamp))
+            }.onSuccess {
+                Log.info("Beregningsdata motatt")
+                persisteringsLytter.nyStormaskinberegningsmelding(message.text, it.beregninger ?: emptyList(), message.jmsMessageID, Instant.ofEpochMilli(message.jmsTimestamp))
+                it.beregninger?.forEach { beregningsdata ->
+                    beregningslyttere.forEach {
+                        it.nyBeregning(beregningsdata)
+                    }
                 }
             }
         }
-    }
 }

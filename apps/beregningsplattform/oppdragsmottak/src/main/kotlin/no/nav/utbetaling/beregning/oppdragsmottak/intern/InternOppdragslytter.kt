@@ -7,7 +7,7 @@ import libs.oppdrag.Oppdrag
 import no.nav.utbetaling.beregning.oppdragsmottak.Oppdragslytter
 
 internal fun interface InternOppdragslytter {
-    fun nyttOppdrag(
+    suspend fun nyttOppdrag(
         innsending: Innsending,
         oppdrag: Oppdrag,
     )

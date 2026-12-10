@@ -13,6 +13,7 @@ import domene.skattekort.ForskuddstrekkType
 import domene.skattekort.Skattekort
 import domene.skattekort.SkattekortId
 import domene.skattekort.Tilleggsopplysning
+import libs.jdbc.Transactions
 import libs.kotlinx.KotlinxJson
 import org.jdbi.v3.core.Handle
 
@@ -52,8 +53,7 @@ internal object SkattekortRepository {
         ORDER BY id ASC
         """.trimIndent()
 
-    fun lagre(
-        handle: Handle,
+    suspend fun lagre(
         skattekort: Skattekort,
         bruker: String,
     ): SkattekortId {
@@ -62,6 +62,7 @@ internal object SkattekortRepository {
         require(bruker.isNotBlank()) { "Bruker kan ikke være blank" }
         require(skattekort.inntektsaar in 1900..9999) { "Inntektsår må være mellom 1900 og 9999" }
 
+        val handle = Transactions.currentTransaction()
         val skattekortId =
             handle
                 .createUpdate(skattekortSql)
@@ -97,10 +98,10 @@ internal object SkattekortRepository {
         return skattekortId
     }
 
-    fun les(
-        handle: Handle,
+    suspend fun les(
         id: SkattekortId,
     ): Skattekort? {
+        val handle = Transactions.currentTransaction()
         return handle
             .createQuery(lesSkattekortSql)
             .bind("id", id.id)
@@ -110,8 +111,7 @@ internal object SkattekortRepository {
             ?.let { handle.medForskuddstrekk(it) }
     }
 
-    fun les(
-        handle: Handle,
+    suspend fun les(
         personident: String,
         inntektsaar: Int,
     ): List<Skattekort> {
@@ -120,6 +120,7 @@ internal object SkattekortRepository {
         }
         require(inntektsaar in 1900..9999) { "Inntektsår må være mellom 1900 og 9999" }
 
+        val handle = Transactions.currentTransaction()
         return handle
             .createQuery(lesSkattekortForPersonOgAarSql)
             .bind("personident", personident)

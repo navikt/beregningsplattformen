@@ -3,11 +3,11 @@ package no.nav.utbetaling.beregning.oppdragsmottak
 import java.time.Instant
 
 import io.micrometer.core.instrument.MeterRegistry
+import libs.jdbc.Transactions
 import libs.log.Log
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
 import libs.oppdrag.Oppdragstidslinje
-import org.jdbi.v3.core.Handle
 
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.DatabaseLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
@@ -19,7 +19,7 @@ class Oppdragsmottak(
     meterRegistry: MeterRegistry,
     config: Map<String, String> = System.getenv(),
     oppdragslyttere: List<Oppdragslytter> = emptyList(),
-    private val transaction: ((Handle.() -> Unit) -> Unit)?,
+    private val transactions: Transactions?,
     migrate: ((schema: String, location: String) -> Unit)?,
 ) {
     init {
@@ -33,7 +33,7 @@ class Oppdragsmottak(
     private val interneOppdragslyttere =
         listOfNotNull(
             MetricsLytter(meterRegistry),
-            transaction?.let(::DatabaseLytter),
+            transactions?.let(::DatabaseLytter),
         ) + oppdragslyttere.map(Oppdragslytter::somIntern)
 
     private val oppdragXmlConsumer =
@@ -42,15 +42,15 @@ class Oppdragsmottak(
             oppdragslyttere = interneOppdragslyttere,
         )
 
-    fun hentOppdragstidslinje(
+    suspend fun hentOppdragstidslinje(
         oppdragId: Set<OppdragId>,
         beregningstidspunkt: Instant,
     ): Oppdragstidslinje {
-        val transaction = transaction ?: return Oppdragstidslinje()
-        val payloads = mutableListOf<String>()
-        transaction {
-            payloads.addAll(OppdragsmottakRepository.finnOppdrag(this, oppdragId, beregningstidspunkt))
-        }
+        val transactions = transactions ?: return Oppdragstidslinje()
+        val payloads =
+            transactions.transaction {
+                OppdragsmottakRepository.finnOppdrag(oppdragId, beregningstidspunkt)
+            }
         val oppdrag = Oppdrag.fraXml(*payloads.toTypedArray())
         return when (oppdrag) {
             is Oppdrag.Simulering -> throw IllegalStateException("Simulering ikke akseptert her")

@@ -7,6 +7,10 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.TimeZone
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
+
 import com.zaxxer.hikari.HikariDataSource
 import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkId
@@ -21,6 +25,9 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import libs.jdbc.JdbiTransactions
+import libs.jdbc.TransactionUnavailableException
+import libs.jdbc.Transactions
 import org.flywaydb.core.Flyway
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.statement.UnableToExecuteStatementException
@@ -85,6 +92,7 @@ class SkattekortRepositoryTest :
         val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
         var dataSource: HikariDataSource? = null
         lateinit var jdbi: Jdbi
+        lateinit var transactions: JdbiTransactions
 
         beforeSpec {
             postgres.start()
@@ -103,6 +111,7 @@ class SkattekortRepositoryTest :
                 .load()
                 .migrate()
             jdbi = Jdbi.create(database)
+            transactions = JdbiTransactions(database)
         }
 
         afterSpec {
@@ -135,22 +144,49 @@ class SkattekortRepositoryTest :
                 handle.createQuery("SELECT count(*) FROM $tabell").mapTo(Long::class.java).one()
             }
 
-        fun lagre(
+        suspend fun lagre(
             skattekort: Skattekort,
             bruker: String = "z123456",
-        ): SkattekortId = jdbi.inTransaction<SkattekortId, Exception> { SkattekortRepository.lagre(it, skattekort, bruker) }
+        ): SkattekortId = transactions.transaction { SkattekortRepository.lagre(skattekort, bruker) }
 
         fun utc(tid: LocalDateTime): java.time.Instant = tid.atOffset(ZoneOffset.UTC).toInstant()
 
         fun utenIder(skattekort: Skattekort): Skattekort =
             skattekort.copy(id = null, forskuddsTrekk = skattekort.forskuddsTrekk.map { it.copy(id = null) })
 
-        fun les(id: SkattekortId): Skattekort? = jdbi.inTransaction<Skattekort?, Exception> { SkattekortRepository.les(it, id) }
+        suspend fun les(id: SkattekortId): Skattekort? = transactions.transaction { SkattekortRepository.les(id) }
 
-        fun les(
+        suspend fun les(
             personident: String,
             inntektsaar: Int,
-        ): List<Skattekort> = jdbi.inTransaction<List<Skattekort>, Exception> { SkattekortRepository.les(it, personident, inntektsaar) }
+        ): List<Skattekort> = transactions.transaction { SkattekortRepository.les(personident, inntektsaar) }
+
+        test("krever aktiv korutinetransaksjon for lagring og begge lesemetoder") {
+            shouldThrow<TransactionUnavailableException> { SkattekortRepository.lagre(skattekort(), "z123456") }
+            shouldThrow<TransactionUnavailableException> { SkattekortRepository.les(SkattekortId(1)) }
+            shouldThrow<TransactionUnavailableException> { SkattekortRepository.les("01020304050", 2026) }
+            antall("skattekort.skattekort") shouldBe 0L
+            antall("skattekort.forskuddstrekk") shouldBe 0L
+        }
+
+        test("deler transaksjonen gjennom suspensjon og dispatcherbytte uten å committe selv") {
+            val resultat =
+                transactions.transaction {
+                    val id = SkattekortRepository.lagre(skattekort(), "z123456")
+                    yield()
+                    withContext(Dispatchers.Default) {
+                        SkattekortRepository.les(id)!!.id shouldBe id
+                        SkattekortRepository.les("01020304050", 2026).single().id shouldBe id
+                    }
+                    antall("skattekort.skattekort") shouldBe 0L
+                    Transactions.setRollbackOnly()
+                    "avvist"
+                }
+
+            resultat shouldBe "avvist"
+            antall("skattekort.skattekort") shouldBe 0L
+            antall("skattekort.forskuddstrekk") shouldBe 0L
+        }
 
         test("lagrer alle felter på skattekort og forskuddstrekk i rekkefølge") {
             val input = skattekort()
@@ -348,9 +384,10 @@ class SkattekortRepositoryTest :
                     skattekort(inntektsaar = 1899) to "z123456",
                     skattekort(inntektsaar = 10000) to "z123456",
                 )
-            jdbi.useTransaction<Exception> { handle ->
+            transactions.transaction {
+                val handle = Transactions.currentTransaction()
                 ugyldige.forEach { (kort, bruker) ->
-                    shouldThrow<IllegalArgumentException> { SkattekortRepository.lagre(handle, kort, bruker) }
+                    shouldThrow<IllegalArgumentException> { SkattekortRepository.lagre(kort, bruker) }
                     handle.createQuery("SELECT count(*) FROM skattekort.skattekort").mapTo(Long::class.java).one() shouldBe 0L
                     handle.createQuery("SELECT count(*) FROM skattekort.forskuddstrekk").mapTo(Long::class.java).one() shouldBe 0L
                 }
@@ -435,7 +472,7 @@ class SkattekortRepositoryTest :
         test("duplikat av type og trekkode ruller tilbake hele transaksjonen til kalleren") {
             val duplikat = barn().let { listOf(it[0], it[0]) }
             shouldThrow<UnableToExecuteStatementException> {
-                jdbi.useTransaction<Exception> { handle -> SkattekortRepository.lagre(handle, skattekort(forskuddsTrekk = duplikat), "z123456") }
+                transactions.transaction { SkattekortRepository.lagre(skattekort(forskuddsTrekk = duplikat), "z123456") }
             }
             antall("skattekort.skattekort") shouldBe 0L
             antall("skattekort.forskuddstrekk") shouldBe 0L
@@ -443,8 +480,8 @@ class SkattekortRepositoryTest :
 
         test("kallerens unntak etter vellykket lagring ruller tilbake alle rader") {
             shouldThrow<IllegalStateException> {
-                jdbi.useTransaction<Exception> { handle ->
-                    SkattekortRepository.lagre(handle, skattekort(), "z123456")
+                transactions.transaction {
+                    SkattekortRepository.lagre(skattekort(), "z123456")
                     throw IllegalStateException("kaller feilet")
                 }
             }
@@ -458,14 +495,14 @@ class SkattekortRepositoryTest :
                 TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Honolulu"))
                 val input = skattekort()
                 val id =
-                    jdbi.inTransaction<SkattekortId, Exception> { handle ->
-                        handle.execute("SET LOCAL TIME ZONE 'Europe/Oslo'")
-                        SkattekortRepository.lagre(handle, input, "z123456")
+                    transactions.transaction {
+                        Transactions.currentTransaction().execute("SET LOCAL TIME ZONE 'Europe/Oslo'")
+                        SkattekortRepository.lagre(input, "z123456")
                     }
                 val lest =
-                    jdbi.inTransaction<Skattekort?, Exception> { handle ->
-                        handle.execute("SET LOCAL TIME ZONE 'Asia/Tokyo'")
-                        SkattekortRepository.les(handle, id)
+                    transactions.transaction {
+                        Transactions.currentTransaction().execute("SET LOCAL TIME ZONE 'Asia/Tokyo'")
+                        SkattekortRepository.les(id)
                     }!!
 
                 utenIder(lest) shouldBe input

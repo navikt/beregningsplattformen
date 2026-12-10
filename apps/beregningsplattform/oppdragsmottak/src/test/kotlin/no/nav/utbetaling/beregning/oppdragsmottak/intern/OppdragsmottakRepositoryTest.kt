@@ -2,24 +2,29 @@ package no.nav.utbetaling.beregning.oppdragsmottak.intern
 
 import java.time.Instant
 
+import kotlinx.coroutines.delay
+
 import com.zaxxer.hikari.HikariDataSource
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import libs.jdbc.JdbiTransactions
+import libs.jdbc.Transactions
+import libs.mq.FakeMQ
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
 import org.flywaydb.core.Flyway
-import org.jdbi.v3.core.Jdbi
 import org.testcontainers.containers.PostgreSQLContainer
 
 class OppdragsmottakRepositoryTest :
     FunSpec({
         val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
         var dataSource: HikariDataSource? = null
-        lateinit var jdbi: Jdbi
+        lateinit var transactions: JdbiTransactions
 
         beforeSpec {
             postgres.start()
@@ -37,7 +42,7 @@ class OppdragsmottakRepositoryTest :
                 .locations("classpath:db/migration/oppdragmottak")
                 .load()
                 .migrate()
-            jdbi = Jdbi.create(database)
+            transactions = JdbiTransactions(database)
         }
 
         afterSpec {
@@ -49,8 +54,8 @@ class OppdragsmottakRepositoryTest :
         }
 
         beforeEach {
-            jdbi.useHandle<Exception> { handle ->
-                handle.execute(
+            transactions.transaction {
+                Transactions.currentTransaction().execute(
                     "TRUNCATE TABLE oppdragsmottak.avvist, oppdragsmottak.akseptert, oppdragsmottak.bevistabell",
                 )
             }
@@ -67,13 +72,12 @@ class OppdragsmottakRepositoryTest :
                     .second.values
                     .first()
 
-            jdbi.useHandle<Exception> { handle ->
-                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, "tøysete-id", Instant.now()))
-                OppdragsmottakRepository.lagreAkseptert(handle, oppdragsversjon.fagområde, oppdragsversjon.fagsystemId, bevisId)
+            transactions.transaction {
+                val bevisId = OppdragsmottakRepository.lagreBevis(Innsending(payload, "tøysete-id", Instant.now()))
+                OppdragsmottakRepository.lagreAkseptert(oppdragsversjon.fagområde, oppdragsversjon.fagsystemId, bevisId)
                 val beregningstidspunkt = Instant.now()
 
                 OppdragsmottakRepository.finnOppdrag(
-                    handle,
                     setOf(OppdragId(oppdragsversjon.fagområde, oppdragsversjon.fagsystemId)),
                     beregningstidspunkt,
                 ) shouldBe listOf(payload)
@@ -85,15 +89,15 @@ class OppdragsmottakRepositoryTest :
             val fagområde = Fagområde("AAP")
             val fagsystemId = FagsystemId("testoppdrag")
 
-            jdbi.useHandle<Exception> { handle ->
-                fun lagre(
+            transactions.transaction {
+                suspend fun lagre(
                     payload: String,
                     eksternt: Instant = tidspunkt,
                     fag: Fagområde = fagområde,
                     id: FagsystemId = fagsystemId,
                 ) {
-                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, null, eksternt))
-                    OppdragsmottakRepository.lagreAkseptert(handle, fag, id, bevisId)
+                    val bevisId = OppdragsmottakRepository.lagreBevis(Innsending(payload, null, eksternt))
+                    OppdragsmottakRepository.lagreAkseptert(fag, id, bevisId)
                 }
 
                 lagre("<oppdrag>tidligere</oppdrag>", eksternt = tidspunkt.minusSeconds(1))
@@ -102,7 +106,7 @@ class OppdragsmottakRepositoryTest :
                 lagre("<oppdrag>annet fagområde</oppdrag>", fag = Fagområde("PEN"))
                 lagre("<oppdrag>annet fagsystem</oppdrag>", id = FagsystemId("annet-testoppdrag"))
 
-                OppdragsmottakRepository.finnOppdrag(handle, setOf(OppdragId(fagområde, fagsystemId)), tidspunkt) shouldContainExactlyInAnyOrder
+                OppdragsmottakRepository.finnOppdrag(setOf(OppdragId(fagområde, fagsystemId)), tidspunkt) shouldContainExactlyInAnyOrder
                     listOf("<oppdrag>tidligere</oppdrag>", "<oppdrag>samme tidspunkt</oppdrag>")
             }
         }
@@ -112,14 +116,14 @@ class OppdragsmottakRepositoryTest :
             val første = OppdragId(Fagområde("AAP"), FagsystemId("første-oppdrag"))
             val andre = OppdragId(Fagområde("PEN"), FagsystemId("andre-oppdrag"))
 
-            jdbi.useHandle<Exception> { handle ->
-                fun lagre(
+            transactions.transaction {
+                suspend fun lagre(
                     payload: String,
                     id: OppdragId,
                     eksternt: Instant = tidspunkt,
                 ) {
-                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, null, eksternt))
-                    OppdragsmottakRepository.lagreAkseptert(handle, id.fagområde, id.fagsystemId, bevisId)
+                    val bevisId = OppdragsmottakRepository.lagreBevis(Innsending(payload, null, eksternt))
+                    OppdragsmottakRepository.lagreAkseptert(id.fagområde, id.fagsystemId, bevisId)
                 }
 
                 lagre("<oppdrag>første</oppdrag>", første, tidspunkt.minusSeconds(1))
@@ -128,17 +132,16 @@ class OppdragsmottakRepositoryTest :
                 lagre("<oppdrag>andre senere</oppdrag>", andre, tidspunkt.plusSeconds(1))
                 lagre("<oppdrag>første krysskombinasjon</oppdrag>", OppdragId(første.fagområde, andre.fagsystemId))
                 lagre("<oppdrag>andre krysskombinasjon</oppdrag>", OppdragId(andre.fagområde, første.fagsystemId))
-                OppdragsmottakRepository.lagreBevis(handle, Innsending("<oppdrag>ikke akseptert</oppdrag>", null, tidspunkt))
+                OppdragsmottakRepository.lagreBevis(Innsending("<oppdrag>ikke akseptert</oppdrag>", null, tidspunkt))
 
-                OppdragsmottakRepository.finnOppdrag(handle, setOf(første, andre), tidspunkt) shouldContainExactlyInAnyOrder
+                OppdragsmottakRepository.finnOppdrag(setOf(første, andre), tidspunkt) shouldContainExactlyInAnyOrder
                     listOf("<oppdrag>første</oppdrag>", "<oppdrag>andre</oppdrag>")
             }
         }
 
         test("returnerer tom liste når ingen oppdrags-ID-er finnes") {
-            jdbi.useHandle<Exception> { handle ->
+            transactions.transaction {
                 OppdragsmottakRepository.finnOppdrag(
-                    handle,
                     setOf(OppdragId(Fagområde("AAP"), FagsystemId("ukjent"))),
                     Instant.now(),
                 ) shouldBe emptyList()
@@ -146,26 +149,115 @@ class OppdragsmottakRepositoryTest :
         }
 
         test("returnerer tom liste for et tomt sett med oppdrags-ID-er") {
-            jdbi.useHandle<Exception> { handle ->
+            transactions.transaction {
                 val tidspunkt = Instant.parse("2026-01-15T12:00:00Z")
-                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending("<oppdrag/>", null, tidspunkt))
-                OppdragsmottakRepository.lagreAkseptert(handle, Fagområde("AAP"), FagsystemId("testoppdrag"), bevisId)
+                val bevisId = OppdragsmottakRepository.lagreBevis(Innsending("<oppdrag/>", null, tidspunkt))
+                OppdragsmottakRepository.lagreAkseptert(Fagområde("AAP"), FagsystemId("testoppdrag"), bevisId)
 
-                OppdragsmottakRepository.finnOppdrag(handle, emptySet(), tidspunkt) shouldBe emptyList()
+                OppdragsmottakRepository.finnOppdrag(emptySet(), tidspunkt) shouldBe emptyList()
             }
         }
 
         test("lagrer avvisning knyttet til beviset") {
-            jdbi.useHandle<Exception> { handle ->
-                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending("<ugyldig/>", null, Instant.now()))
+            transactions.transaction {
+                val bevisId = OppdragsmottakRepository.lagreBevis(Innsending("<ugyldig/>", null, Instant.now()))
 
-                OppdragsmottakRepository.lagreFeil(handle, "Ugyldig oppdrag", bevisId)
+                OppdragsmottakRepository.lagreFeil("Ugyldig oppdrag", bevisId)
 
-                handle
+                Transactions.currentTransaction()
                     .createQuery("SELECT feilmelding FROM oppdragsmottak.avvist WHERE bevistabell_id = :id")
                     .bind("id", bevisId)
                     .mapTo(String::class.java)
                     .one() shouldBe "Ugyldig oppdrag"
+            }
+        }
+
+        test("repository krever en aktiv transaksjon") {
+            shouldThrow<IllegalStateException> {
+                OppdragsmottakRepository.lagreBevis(Innsending("<oppdrag/>", null, Instant.now()))
+            }
+            shouldThrow<IllegalStateException> {
+                OppdragsmottakRepository.lagreFeil("Ugyldig oppdrag", 1)
+            }
+            shouldThrow<IllegalStateException> {
+                OppdragsmottakRepository.lagreAkseptert(Fagområde("AAP"), FagsystemId("testoppdrag"), 1)
+            }
+            shouldThrow<IllegalStateException> {
+                OppdragsmottakRepository.finnOppdrag(emptySet(), Instant.now())
+            }
+        }
+
+        test("ruller tilbake både bevis og aksept ved feil og bevarer den opprinnelige feilen") {
+            val feil = IllegalArgumentException("Behandlingen feilet")
+            val id = OppdragId(Fagområde("AAP"), FagsystemId("testoppdrag"))
+
+            shouldThrow<IllegalArgumentException> {
+                transactions.transaction {
+                    val bevisId = OppdragsmottakRepository.lagreBevis(Innsending("<oppdrag/>", null, Instant.now()))
+                    OppdragsmottakRepository.lagreAkseptert(id.fagområde, id.fagsystemId, bevisId)
+                    throw feil
+                }
+            } shouldBe feil
+
+            transactions.transaction {
+                OppdragsmottakRepository.finnOppdrag(setOf(id), Instant.now()) shouldBe emptyList()
+                Transactions
+                    .currentTransaction()
+                    .createQuery("SELECT count(*) FROM oppdragsmottak.bevistabell")
+                    .mapTo(Long::class.java)
+                    .one() shouldBe 0L
+            }
+        }
+
+        test("databaselytteren fullfører transaksjonen før neste lytter feiler") {
+            val payload = checkNotNull(javaClass.getResource("/NyttOppdragDP.xml")).readText()
+            val oppdrag = Oppdrag.fraXml(payload).shouldBeInstanceOf<Oppdrag.Utbetaling>()
+            val oppdragsversjon = oppdrag.oppdragstidslinje.first().second.values.first()
+            val mq = FakeMQ()
+            val consumer =
+                OppdragXmlConsumer(
+                    testConfig,
+                    listOf(
+                        DatabaseLytter(transactions),
+                        InternOppdragslytter { _, _ ->
+                            delay(1)
+                            error("Neste lytter feilet")
+                        },
+                    ),
+                    mqFactory = { mq },
+                )
+
+            consumer.use { mq.motta(payload) }
+
+            mq.sendteMeldinger() shouldBe listOf("OPPDRAG_BOQ" to payload)
+            transactions.transaction {
+                OppdragsmottakRepository.finnOppdrag(
+                    setOf(OppdragId(oppdragsversjon.fagområde, oppdragsversjon.fagsystemId)),
+                    Instant.now(),
+                ) shouldBe listOf(payload)
+            }
+        }
+
+        test("databaselytteren lagrer avviste oppdrag før meldingen sendes til BOQ") {
+            val payload = "<oppdrag>"
+            val mq = FakeMQ()
+            val consumer =
+                OppdragXmlConsumer(
+                    testConfig,
+                    listOf(DatabaseLytter(transactions)),
+                    mqFactory = { mq },
+                )
+
+            consumer.use { mq.motta(payload) }
+
+            mq.sendteMeldinger() shouldBe listOf("OPPDRAG_BOQ" to payload)
+            transactions.transaction {
+                Transactions
+                    .currentTransaction()
+                    .createQuery(
+                        "SELECT payload FROM oppdragsmottak.bevistabell b JOIN oppdragsmottak.avvist a ON b.id = a.bevistabell_id",
+                    ).mapTo(String::class.java)
+                    .list() shouldBe listOf(payload)
             }
         }
     })

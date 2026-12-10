@@ -16,6 +16,7 @@ import io.ktor.server.application.hooks.CallFailed
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.request.path
 import io.ktor.server.response.respondText
+import libs.jdbc.TransactionUnavailableException
 import libs.kotlinx.KotlinxJson
 import libs.log.appLog
 
@@ -24,6 +25,11 @@ internal val SkattekortErrorHandler =
         on(CallFailed) { call, cause ->
             when (cause) {
                 is CancellationException -> throw cause
+                is TransactionUnavailableException ->
+                    call.respondApiError(
+                        status = HttpStatusCode.ServiceUnavailable,
+                        message = "Tjenesten er midlertidig utilgjengelig. Prøv igjen senere.",
+                    )
                 is SkattekortUtilgjengeligException -> {
                     appLog.warn("Kunne ikke kontakte skattekorttjenesten")
                     call.respondApiError(

@@ -2,18 +2,18 @@ package no.nav.utbetaling.beregning.skattekort
 
 import io.ktor.client.plugins.logging.LogLevel
 import libs.http.HttpClientFactory
+import libs.jdbc.Transactions
 import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.httpLog
 import libs.tokenclient.AzureTokenClient
-import org.jdbi.v3.core.Handle
 
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortKlient
 import no.nav.utbetaling.beregning.skattekort.intern.SkattekortService
 import no.nav.utbetaling.beregning.skattekort.intern.configFor
 
 class Skattekort(
-    transaction: (Handle.() -> Unit) -> Unit,
+    transactions: Transactions,
     config: Map<String, String> = System.getenv(),
     azureTokenClient: AzureTokenClient,
     migrate: (schema: String, location: String) -> Unit,
@@ -31,7 +31,7 @@ class Skattekort(
 
     internal val service =
         SkattekortService(
-            transaction = transaction,
+            transactions = transactions,
             skattekortKlient =
                 SkattekortKlient(
                     skattekortUrl = skattekortUrl,
