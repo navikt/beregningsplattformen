@@ -73,7 +73,7 @@ sealed interface Oppdrag {
                 runCatching { oppdrag110() }.getOrElse { feil ->
                     return UgyldigOppdrag(feil, emptyList())
                 }
-            val metrikker = listOfNotNull(InnsendteFeltMetrikker.fra(oppdrag110.keys), DatoMetrikker.fra(oppdrag110.values))
+            val metrikker = listOfNotNull(InnsendteFeltMetrikker.fra(oppdrag110.keys)) + DatoMetrikker.fra(oppdrag110.values)
 
             val aksjonskoder =
                 oppdrag110.values
@@ -89,8 +89,8 @@ sealed interface Oppdrag {
                 }
 
             return when (aksjonskoder.single()) {
-                Aksjonskode.Utbetaling -> Utbetaling(oppdragstidslinje, metrikker + listOfNotNull(DatoMetrikker.fra(oppdrag110.values, oppdragstidslinje)))
-                Aksjonskode.Simulering -> Simulering(oppdragstidslinje, metrikker + listOfNotNull(DatoMetrikker.fra(oppdrag110.values, oppdragstidslinje)))
+                Aksjonskode.Utbetaling -> Utbetaling(oppdragstidslinje, metrikker + DatoMetrikker.fra(oppdrag110.values, oppdragstidslinje))
+                Aksjonskode.Simulering -> Simulering(oppdragstidslinje, metrikker + DatoMetrikker.fra(oppdrag110.values, oppdragstidslinje))
             }
         }
     }

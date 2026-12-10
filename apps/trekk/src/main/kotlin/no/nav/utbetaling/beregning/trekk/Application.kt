@@ -12,7 +12,6 @@ import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
-import io.ktor.server.routing.routing
 import libs.jdbc.Jdbc
 import libs.jdbc.isHealthy
 import libs.jdbc.migrate
@@ -25,9 +24,8 @@ import no.nav.utbetaling.beregning.trekk.config.ApplicationState
 import no.nav.utbetaling.beregning.trekk.config.PropertiesConfig
 import no.nav.utbetaling.beregning.trekk.config.applicationLifecycleConfig
 import no.nav.utbetaling.beregning.trekk.config.commonConfig
-import no.nav.utbetaling.beregning.trekk.config.internalNaisRoutes
 import no.nav.utbetaling.beregning.trekk.config.loadEnv
-import no.nav.utbetaling.beregning.trekk.config.securityConfig
+import no.nav.utbetaling.beregning.trekk.config.routingConfig
 import no.nav.utbetaling.beregning.trekk.mq.TrekkConsumer
 
 fun main() {
@@ -38,16 +36,15 @@ private fun Application.trekk() {
     PropertiesConfig.load(environment.config.loadEnv())
     val applicationState = ApplicationState()
     val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
+    val trekkService = TrekkService(dataSource)
 
     applicationLifecycleConfig(applicationState)
-    commonConfig()
-    securityConfig(PropertiesConfig.azureAdProperties)
-    routing {
-        internalNaisRoutes(
-            applicationState,
-            readynessCheck = { applicationState.ready && withContext(Dispatchers.IO) { dataSource.isHealthy() } },
-        )
-    }
+    commonConfig(PropertiesConfig.azureAdProperties.toTokenValidationConfig())
+    routingConfig(
+        trekkService,
+        applicationState,
+        readynessCheck = { applicationState.ready && withContext(Dispatchers.IO) { dataSource.isHealthy() } },
+    )
 
     Log.info("=== Kjører database migrasjoner ===")
     dataSource.migrate()
@@ -67,7 +64,7 @@ private fun Application.trekk() {
 
     val trekkConsumer =
         TrekkConsumer(
-            trekkService = TrekkService(dataSource),
+            trekkService = trekkService,
             mq = mqConfig,
             listenerQueue = MQQueue(PropertiesConfig.mqProperties.trekkQueue),
             errorQueue = MQQueue(PropertiesConfig.mqProperties.trekkfeilQueue),

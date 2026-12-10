@@ -7,8 +7,8 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.kotest:kotest-runner-junit5:6.2.7")
-    testImplementation("io.kotest:kotest-assertions-core:6.2.7")
+    testImplementation(libs.kotest.runner.junit5)
+    testImplementation(libs.kotest.assertions.core)
 }
 
 tasks.test {

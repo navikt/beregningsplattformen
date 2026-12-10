@@ -49,6 +49,11 @@ spec:
       rules:
         - application: azure-token-generator
           namespace: nais
+        - application: beregningsplattform-beregningsplattform
+          namespace: beregningsplattform
+          permissions:
+            roles:
+              - "trekk-read"
     outbound:
       rules:
         - application: logging
@@ -62,7 +67,7 @@ spec:
       - type: POSTGRES_18
         diskAutoresize: true
         pointInTimeRecovery: true
-        tier: db-f1-micro
+        tier: db-custom-1-3840
         databases:
           - name: beregningsplattformen-trekk
             envVarPrefix: DB

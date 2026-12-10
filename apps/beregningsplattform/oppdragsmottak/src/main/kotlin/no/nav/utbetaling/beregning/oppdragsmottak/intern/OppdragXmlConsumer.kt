@@ -3,6 +3,7 @@ package no.nav.utbetaling.beregning.oppdragsmottak.intern
 import java.time.Instant
 
 import com.ibm.mq.jakarta.jms.MQQueue
+import jakarta.jms.JMSContext
 import jakarta.jms.TextMessage
 import libs.log.Log
 import libs.log.secureLog
@@ -43,7 +44,10 @@ internal class OppdragXmlConsumer(
         Log.info("Oppdragsmottak avsluttet lytting på kø: $queueName")
     }
 
-    private fun onMessage(message: TextMessage) {
+    private fun onMessage(
+        message: TextMessage,
+        context: JMSContext,
+    ) {
         val xml = message.text
 
         runCatching {
@@ -63,9 +67,9 @@ internal class OppdragXmlConsumer(
             }
         }.onFailure {
             Log.error("Oppdragsmottak feilet. Sender meldingen til BOQ")
-            errorProducer.produce(xml)
+            errorProducer.produce(xml, context)
             secureLog.error(
-                "Oppdrag sendt til BOQ. Meldings-ID: {}, feiltype: {}, feilmelding: {}, XML: {}",
+                "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, feiltype: {}, feilmelding: {}, XML: {}",
                 message.jmsMessageID,
                 it.javaClass.name,
                 it.message,

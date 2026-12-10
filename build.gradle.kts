@@ -7,12 +7,10 @@ import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 
 plugins {
     id("paavirkede-moduler")
-    kotlin("jvm") version "2.4.21" apply false
-    kotlin("plugin.serialization") version "2.4.21" apply false
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0" apply false
+    alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.ktlint) apply false
 }
-
-val kotestVersion = "6.2.7"
 
 subprojects {
     plugins.withId("org.jlleitschuh.gradle.ktlint") {
@@ -34,8 +32,8 @@ subprojects {
         }
 
         dependencies {
-            add("testImplementation", "io.kotest:kotest-assertions-core-jvm:$kotestVersion")
-            add("testImplementation", "io.kotest:kotest-runner-junit5:$kotestVersion")
+            add("testImplementation", libs.kotest.assertions.core)
+            add("testImplementation", libs.kotest.runner.junit5)
         }
     }
 

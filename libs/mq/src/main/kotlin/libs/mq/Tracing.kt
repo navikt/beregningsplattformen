@@ -13,9 +13,6 @@ import io.opentelemetry.context.propagation.TextMapGetter
 import io.opentelemetry.context.propagation.TextMapPropagator
 import io.opentelemetry.context.propagation.TextMapSetter
 import jakarta.jms.Message
-import libs.log.logger
-
-val traceLog = logger("trace")
 
 /**
  * Leser og skriver W3C trace context (traceparent/tracestate) som JMS string properties.

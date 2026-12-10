@@ -4,6 +4,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.hjelpefunksjoner.Filhjelper
+import libs.oppdrag.hjelpefunksjoner.linje
+import libs.oppdrag.hjelpefunksjoner.oppdrag110
+import libs.tid.januar
 
 class MetrikkerTest :
     FunSpec({
@@ -124,10 +127,40 @@ class MetrikkerTest :
                 listOf(
                     forventetJsonMetrikk,
                     datometrikk("Innsending"),
+                    datometrikk("Linje"),
                     datometrikk("Oppdrag"),
                     forventetXmlMetrikk,
                     datometrikk("Innsending"),
+                    datometrikk("Linje"),
                     datometrikk("Oppdrag"),
                 )
+        }
+
+        test("datoKlassifikFom på siste dag i kjeden gir Slutt for Innsending, men Start for Linje") {
+            val oppdrag =
+                oppdrag110(
+                    linjer =
+                        listOf(
+                            linje(delytelseId = "A", fom = 1.januar, tom = 31.januar, datoKlassifikFom = 1.januar),
+                            linje(delytelseId = "B", refDelytelseId = "A", fom = 31.januar, tom = 31.januar, datoKlassifikFom = 31.januar),
+                        ),
+                )
+
+            // Innsendingen er gyldig, DatoKlassifikFomRegel slår ikke til
+            FraXmlFormat.opprett(oppdrag)
+
+            val forekomster =
+                DatoMetrikker
+                    .fra(listOf(oppdrag))
+                    .flatMap { it.forekomster }
+                    .map { it.tags }
+                    .filter { it["datofelt"] == "datoKlassifikFom" }
+
+            fun verdier(periodetype: String) = forekomster.filter { it["periodetype"] == periodetype }.map { it["verdi"] }
+
+            // B erstatter A fra 31. januar, så kjedeperioden er 1.–31. januar og B starter på siste dag
+            verdier("Innsending") shouldBe listOf("Start", "Slutt")
+            // Målt mot linjens egen periode starter begge linjene på fom
+            verdier("Linje") shouldBe listOf("Start", "Start")
         }
     })

@@ -9,15 +9,12 @@ import io.kotest.core.listeners.BeforeSpecListener
 import io.kotest.core.spec.Spec
 import io.kotest.core.test.TestCase
 import io.kotest.engine.test.TestResult
-import kotliquery.TransactionalSession
-import kotliquery.queryOf
-import kotliquery.sessionOf
-import kotliquery.using
 import libs.jdbc.migrate
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.containers.wait.strategy.Wait
 
 import no.nav.utbetaling.beregning.trekk.config.PropertiesConfig
+import no.nav.utbetaling.beregning.trekk.utils.SqlUtils.transaction
 
 object PostgresListener : BeforeSpecListener, AfterEachListener {
     private val testConfig = PropertiesConfig.config
@@ -50,22 +47,17 @@ object PostgresListener : BeforeSpecListener, AfterEachListener {
         testCase: TestCase,
         result: TestResult,
     ) {
-        dataSource.transaction { session ->
+        dataSource.transaction { handle ->
             val tables = mutableListOf<String>()
-            session.list(
-                queryOf("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'flyway_schema_history'"),
-            ) { rs -> tables += rs.string("tablename") }
+            tables +=
+                handle
+                    .createQuery("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'flyway_schema_history'")
+                    .map { resultSet, _ -> resultSet.getString("tablename") }
+                    .list()
 
             if (tables.isNotEmpty()) {
-                session.execute(queryOf("TRUNCATE TABLE ${tables.joinToString(", ")} RESTART IDENTITY CASCADE"))
+                handle.createUpdate("TRUNCATE TABLE ${tables.joinToString(", ")} RESTART IDENTITY CASCADE").execute()
             }
         }
     }
 }
-
-private fun <A> DataSource.transaction(operation: (TransactionalSession) -> A): A =
-    using(sessionOf(this, returnGeneratedKey = true)) { session ->
-        session.transaction { tx ->
-            operation(tx)
-        }
-    }

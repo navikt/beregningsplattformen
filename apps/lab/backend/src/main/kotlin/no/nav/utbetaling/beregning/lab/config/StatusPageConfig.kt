@@ -12,7 +12,7 @@ import io.ktor.server.plugins.statuspages.StatusPagesConfig
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
-import libs.log.secureLog
+import libs.log.sensitiveLogger
 
 fun StatusPagesConfig.statusPageConfig() {
     exception<RequestValidationException> { call, cause ->
@@ -40,18 +40,20 @@ private suspend fun ApplicationCall.logOgResponder(
     logOgResponder(status, createApiError(status, message, this), cause)
 }
 
+private val apiErrorLogger = sensitiveLogger("apps.lab.backend.api.error")
+
 private suspend fun ApplicationCall.logOgResponder(
     status: HttpStatusCode,
     apiError: ApiError,
     cause: Throwable,
 ) {
     if (status.value >= 500) {
-        secureLog.error(
+        apiErrorLogger.error(
             "HTTP-forespørsel feilet: status=${status.value}, metode=${request.httpMethod.value}, path=${request.path()}",
             cause,
         )
     } else {
-        secureLog.warn(
+        apiErrorLogger.warn(
             "HTTP-forespørsel avvist: status=${status.value}, metode=${request.httpMethod.value}, path=${request.path()}",
             cause,
         )

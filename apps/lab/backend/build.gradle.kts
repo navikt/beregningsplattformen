@@ -8,7 +8,7 @@ plugins {
 group = "no.nav.utbetaling.beregning"
 
 dependencies {
-    implementation(project(":libs:auth"))
+    implementation(project(":libs:authentication"))
     implementation(project(":libs:domene"))
     implementation(project(":libs:beregningsflyt"))
     implementation(project(":libs:http"))
@@ -26,6 +26,7 @@ dependencies {
     // Micrometer
     implementation(libs.micrometer.registry.prometheus)
 
+    testImplementation(testFixtures(project(":libs:log")))
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.mock.oauth2.server)
 }

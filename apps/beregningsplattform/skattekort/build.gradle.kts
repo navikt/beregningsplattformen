@@ -25,4 +25,8 @@ dependencies {
     testImplementation(libs.ktor.server.netty)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.mockk)
+    testImplementation(libs.hikaricp)
+    testImplementation(libs.flyway.core)
+    testRuntimeOnly(libs.postgresql)
+    testRuntimeOnly(libs.flyway.postgresql)
 }

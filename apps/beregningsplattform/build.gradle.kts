@@ -14,7 +14,7 @@ dependencies {
     implementation(project(":apps:beregningsplattform:skattekort"))
 
     // Libs
-    implementation(project(":libs:auth"))
+    implementation(project(":libs:authentication"))
     implementation(project(":libs:token-client"))
     implementation(project(":libs:oppdrag"))
     implementation(project(":libs:log"))
@@ -24,20 +24,15 @@ dependencies {
     implementation(libs.jdbi.kotlin)
     implementation(project(":libs:kotlinx"))
     implementation(libs.ktor.server.content.negotiation)
-
-    testImplementation(libs.kotliquery)
+    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.metrics.micrometer)
+    implementation(libs.micrometer.registry.prometheus)
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotest.extensions.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.mockk)
     testImplementation(libs.mock.oauth2.server)
-    // Ktor
-    implementation(libs.ktor.server.netty)
-    implementation(libs.ktor.server.metrics.micrometer)
-
-    // Micrometer
-    implementation(libs.micrometer.registry.prometheus)
 }
 
 application {

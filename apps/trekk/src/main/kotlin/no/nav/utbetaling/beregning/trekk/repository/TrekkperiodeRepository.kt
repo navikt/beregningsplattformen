@@ -1,7 +1,6 @@
 package no.nav.utbetaling.beregning.trekk.repository
 
-import kotliquery.TransactionalSession
-import kotliquery.queryOf
+import org.jdbi.v3.core.Handle
 
 import no.nav.utbetaling.beregning.trekk.domain.Trekkperiode
 import no.nav.utbetaling.beregning.trekk.domain.TrekkvedtakId
@@ -10,11 +9,11 @@ import no.nav.utbetaling.beregning.trekk.utils.oppdragTidssone
 class TrekkperiodeRepository {
     fun insertTrekkperiode(
         trekkperiode: Trekkperiode,
-        session: TransactionalSession,
+        handle: Handle,
     ): Long =
         checkNotNull(
-            session.updateAndReturnGeneratedKey(
-                queryOf(
+            handle
+                .createUpdate(
                     """
                     INSERT INTO trekkperiode (
                     trekkvedtak_id,
@@ -26,19 +25,21 @@ class TrekkperiodeRepository {
                     tidspkt_reg)
                     VALUES (:trekkvedtakId, :datoFom, :datoTom, :sats, :trekksatstype, :bruker, :tidspktReg)
                     """.trimIndent(),
-                    trekkperiode.parametre(),
-                ),
-            ),
+                ).bindMap(trekkperiode.parametre())
+                .executeAndReturnGeneratedKeys("id")
+                .mapTo(Long::class.javaObjectType)
+                .findOne()
+                .orElse(null),
         ) { "Trekkperioden ble ikke opprettet" }
 
     fun updateTrekkperiode(
         trekkvedtakId: TrekkvedtakId,
         trekkperiode: Trekkperiode,
-        session: TransactionalSession,
+        handle: Handle,
     ) {
         val antall =
-            session.update(
-                queryOf(
+            handle
+                .createUpdate(
                     """
                     UPDATE trekkperiode
                     SET
@@ -50,20 +51,19 @@ class TrekkperiodeRepository {
                     WHERE trekkvedtak_id = :trekkvedtakId
                     AND dato_fom = :datoFom
                     """.trimIndent(),
-                    trekkperiode.parametre() + ("trekkvedtakId" to trekkvedtakId.id),
-                ),
-            )
+                ).bindMap(trekkperiode.parametre() + ("trekkvedtakId" to trekkvedtakId.id))
+                .execute()
         check(antall == 1) { "Forventet å oppdatere én trekkperiode, oppdaterte $antall" }
     }
 
     fun deleteByTrekkvedtakIdAndPeriode(
         trekkvedtakId: TrekkvedtakId,
         periode: Trekkperiode,
-        session: TransactionalSession,
+        handle: Handle,
     ) {
         val antall =
-            session.update(
-                queryOf(
+            handle
+                .createUpdate(
                     """
                     DELETE
                     FROM trekkperiode
@@ -71,13 +71,13 @@ class TrekkperiodeRepository {
                     AND dato_fom = :datoFom
                     AND dato_tom IS NOT DISTINCT FROM :datoTom
                     """.trimIndent(),
+                ).bindMap(
                     mapOf(
                         "trekkvedtakId" to trekkvedtakId.id,
                         "datoFom" to periode.datoFom,
                         "datoTom" to periode.datoTom,
                     ),
-                ),
-            )
+                ).execute()
         check(antall == 1) { "Forventet å slette én trekkperiode, slettet $antall" }
     }
 

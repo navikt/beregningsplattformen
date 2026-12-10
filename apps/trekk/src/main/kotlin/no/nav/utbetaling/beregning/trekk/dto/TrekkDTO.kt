@@ -48,6 +48,7 @@ data class Periode(
     val feilRegPeriode: String, // "J" eller "N"
     val brukerIdPeriode: String,
     val tidsPktRegPeriode: LocalDateTimeJson,
+    val lopenrPeriode: Long? = null,
 )
 
 @Serializable
