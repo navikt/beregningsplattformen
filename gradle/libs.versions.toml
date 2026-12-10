@@ -45,6 +45,12 @@ nimbus-jose-jwt = "10.11"
 kover-plugin = "0.9.11"
 ktlint-plugin = "14.2.0"
 
+# Versjoner for midlertidige sikkerhetsoverstyringer
+commons-compress = "1.28.0"
+freemarker = "2.3.35"
+lz4-java = "1.11.4"
+snappy-java = "1.1.10.9"
+
 [libraries]
 # Kotlin
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
@@ -113,6 +119,18 @@ mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 mock-oauth2-server = { module = "no.nav.security:mock-oauth2-server", version.ref = "mock-oauth2-server" }
 testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
 nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus-jose-jwt" }
+
+# Midlertidige sikkerhetsoverstyringer
+# Commons Compress via Testcontainers. Fjern regelen når Testcontainers krever minst 1.26.0 (GHSA-4g9r-vxhx-9pgx, GHSA-4265-ccf5-phj5).
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+# FreeMarker via Kover i :libs:beregning. Fjern regelen når Kover trekker inn minst 2.3.35 (GHSA-27j2-h3m2-8237).
+freemarker = { module = "org.freemarker:freemarker", version.ref = "freemarker" }
+# Jackson via Logstash Logback Encoder i :libs:log (GHSA-6v53-7c9g-w56r).
+jackson3-bom = { module = "tools.jackson:jackson-bom", version.ref = "jackson3" }
+# LZ4 via Kotest Testcontainers i testene for :apps:beregningsplattform (GHSA-xx22-p4ch-683r).
+lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
+# Snappy via Kafka i Kotest Testcontainers. Fjern regelen når Kafka trekker inn minst 1.1.10.9 (GHSA-gwq9-9ffj-mvrv, GHSA-xqrx-qh46-34m7, GHSA-q233-g92q-qxp6).
+snappy-java = { module = "org.xerial.snappy:snappy-java", version.ref = "snappy-java" }
 
 [bundles]
 jackson = [
