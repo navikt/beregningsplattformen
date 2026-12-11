@@ -31,7 +31,7 @@ import no.nav.utbetaling.beregning.trekk.Metrics
 
 fun Application.commonConfig(azureConfig: TokenValidationConfig) {
     install(Authentication) {
-        jwt(AuthenticationProviderNames.AZURE, azureConfig, openLogger("auth-provider"))
+        jwt(AuthenticationProviderNames.AZURE, azureConfig, openLogger("apps.trekk.api.authentication"))
     }
     install(ContentNegotiation) {
         json(KotlinxJson)

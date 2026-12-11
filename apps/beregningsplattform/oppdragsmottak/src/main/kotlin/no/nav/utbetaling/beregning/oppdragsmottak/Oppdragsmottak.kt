@@ -3,7 +3,7 @@ package no.nav.utbetaling.beregning.oppdragsmottak
 import java.time.Instant
 
 import io.micrometer.core.instrument.MeterRegistry
-import libs.log.Log
+import libs.log.open
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
 import libs.oppdrag.Oppdragstidslinje
@@ -26,9 +26,9 @@ class Oppdragsmottak(
 ) {
     init {
         migrate?.let {
-            Log.info("Kjører migreringer for oppdragsmottak")
+            open.info("Kjører migreringer for oppdragsmottak")
             it("oppdragsmottak", "classpath:db/migration/oppdragmottak")
-            Log.info("Migreringer for oppdragsmottak er fullført")
+            open.info("Migreringer for oppdragsmottak er fullført")
         }
     }
 
