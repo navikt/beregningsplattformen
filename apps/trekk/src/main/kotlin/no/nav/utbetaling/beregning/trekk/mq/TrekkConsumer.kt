@@ -3,7 +3,6 @@ package no.nav.utbetaling.beregning.trekk.mq
 import java.sql.SQLException
 
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.Destination
@@ -11,6 +10,7 @@ import jakarta.jms.JMSContext
 import jakarta.jms.Message
 import jakarta.jms.Queue
 import jakarta.jms.TextMessage
+import libs.kotlinx.KotlinxJson
 import libs.log.Log
 import libs.log.secureLog
 import libs.mq.DefaultMQConsumer
@@ -60,7 +60,7 @@ class TrekkConsumer(
                 throw exception
             }
         try {
-            val trekkWrapper = Json.decodeFromString<TrekkDTO>(jmsMessage)
+            val trekkWrapper = KotlinxJson.decodeFromString<TrekkDTO>(jmsMessage)
             val trekk = trekkWrapper.trekk ?: throw IllegalArgumentException("Trekkdata mangler i meldingen")
             trekkService.lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId)
             Metrics.trekkOkCounter.inc()

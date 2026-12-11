@@ -25,6 +25,8 @@ import libs.mq.TransactionalTestMQ
 
 import no.nav.utbetaling.beregning.trekk.Metrics
 import no.nav.utbetaling.beregning.trekk.TrekkService
+import no.nav.utbetaling.beregning.trekk.domain.SatsType
+import no.nav.utbetaling.beregning.trekk.domain.Trekkstatus
 import no.nav.utbetaling.beregning.trekk.dto.Fagomraade
 import no.nav.utbetaling.beregning.trekk.dto.Fagomraader
 import no.nav.utbetaling.beregning.trekk.dto.Periode
@@ -96,37 +98,17 @@ internal class TrekkConsumerTest :
             oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
         }
 
-        test("behandler periode med løpenummer og committer mottakstransaksjonen") {
-            val meldingMedLopenrPeriode =
-                gyldigMelding.replace(
-                    "\"periodeFomDato\": \"2026-11-01\",",
-                    "\"periodeFomDato\": \"2026-11-01\",\n            \"lopenrPeriode\": 1,",
-                )
-            val melding = oppsett.melding(meldingMedLopenrPeriode)
-            val forventet = requireNotNull(Json.decodeFromString<TrekkDTO>(meldingMedLopenrPeriode).trekk)
-
-            forventet.perioder.periode
-                .single()
-                .lopenrPeriode shouldBe 1L
-            oppsett.leverMelding(melding)
-
-            verifyOrder {
-                oppsett.service.lagreTrekkvedtakBevis(meldingMedLopenrPeriode, "ID:incoming")
-                oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L)
-                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
-            }
-            verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(meldingMedLopenrPeriode, "ID:incoming") }
-            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L) }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
-            verify(exactly = 0) { melding.acknowledge() }
-            oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
-        }
-
         listOf(
             "ugyldig JSON" to "ugyldig json",
             "melding uten trekkfelt" to "{}",
             "melding med null i trekkfeltet" to """{"trekk":null}""",
             "melding uten obligatoriske trekkfeltverdier" to """{"trekk":{}}""",
+            "feil type på kjent felt" to
+                gyldigMelding.replace(
+                    "\"trekkvedtakId\": 42,",
+                    "\"trekkvedtakId\": {},",
+                ),
+            "melding uten obligatorisk felt" to gyldigMelding.replace("\"kodeTrekktype\": \"TEST\",", ""),
         ).forEach { (beskrivelse, innhold) ->
             test("$beskrivelse sendes til BOQ i samme transaksjon som mottaket") {
                 val melding = oppsett.melding(innhold)
@@ -276,6 +258,34 @@ internal class TrekkConsumerTest :
 internal class TrekkConsumerIntegrasjonTest :
     FunSpec({
         extensions(PostgresListener)
+
+        test("lagrer melding med ukjente felt på alle nivåer") {
+            val datakilde = PostgresListener.dataSource
+            val oppsett = ConsumerFixture(TrekkService(datakilde))
+            val innhold = meldingMedUkjenteFelt
+            oppsett.consumer.use {
+                oppsett.leverMelding(oppsett.melding(innhold))
+
+                val vedtak = datakilde.transaction { TrekkvedtakRepository().findByEksternTrekkId(1234L, it) }.shouldNotBeNull()
+                vedtak.trekkstatus shouldBe Trekkstatus.LOPE
+                vedtak.gyldigTom shouldBe LocalDate.of(9999, 12, 31)
+                vedtak.trekkperioder.single().let { lagretPeriode ->
+                    lagretPeriode.datoTom shouldBe LocalDate.of(9999, 12, 31)
+                    lagretPeriode.sats shouldBe BigDecimal("3000.00")
+                    lagretPeriode.satstype shouldBe SatsType.M
+                }
+                vedtak.fagomraader.single().fagomraadeKode shouldBe "AAP"
+                datakilde.transaction { tx ->
+                    tx
+                        .createQuery("SELECT trekkvedtak, trekkvedtak_id FROM trekkvedtak_historikk")
+                        .map { resultSet, _ ->
+                            resultSet.getString("trekkvedtak") to resultSet.getObject("trekkvedtak_id", Long::class.javaObjectType)
+                        }.one() shouldBe (innhold to vedtak.id.shouldNotBeNull().id)
+                }
+                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
+                oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
+            }
+        }
 
         val trekk = requireNotNull(Json.decodeFromString<TrekkDTO>(gyldigMelding).trekk)
         val periode = trekk.perioder.periode.single()
@@ -442,6 +452,50 @@ private val gyldigMelding =
             "feilRegPeriode": "N",
             "brukerIdPeriode": "periodebruker",
             "tidsPktRegPeriode": "2026-11-27T12:00:00"
+          }]
+        }
+      }
+    }
+    """.trimIndent()
+
+private val meldingMedUkjenteFelt =
+    """
+    {
+      "ukjentRotfelt": "verdi",
+      "trekk": {
+        "trekkvedtakId": 1234,
+        "ukjentTrekkfelt": {"verdi": true},
+        "kodeTrekktype": "TRK1",
+        "kreditorIdTss": "00000000001",
+        "debitorId": "00000000002",
+        "kodeTrekkAlternativ": "LOPM",
+        "datoPriFom": "2026-12-10",
+        "datoGyldigTom": "9999-12-31",
+        "trekkstatus": "LOPE",
+        "enhet": "9999",
+        "kilde": "OB04",
+        "brukerId": "testbruker",
+        "tidsPktReg": "2026-12-10T12:00:00.123",
+        "perioder": {
+          "ukjentPerioderfelt": false,
+          "periode": [{
+            "periodeFomDato": "2026-09-01",
+            "ukjentPeriodefelt": null,
+            "lopenrPeriode": 9999,
+            "periodeTomDato": "9999-12-31",
+            "sats": 3000.00,
+            "feilRegPeriode": "N",
+            "brukerIdPeriode": "testbruker",
+            "tidsPktRegPeriode": "2026-12-10T12:00:01.234"
+          }]
+        },
+        "fagomraader": {
+          "ukjentFagomraaderfelt": [1, 2],
+          "fagomraade": [{
+            "kodeFagomraade": "AAP",
+            "lopenrFagomraade": 9999,
+            "feilRegFagomraade": "N",
+            "tidsPktRegFagomraade": "2026-12-10T12:00:02.345"
           }]
         }
       }
