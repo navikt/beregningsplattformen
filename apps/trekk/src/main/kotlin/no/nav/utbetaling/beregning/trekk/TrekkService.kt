@@ -4,7 +4,7 @@ import java.time.Clock
 import java.time.LocalDate
 import javax.sql.DataSource
 
-import libs.log.Log
+import libs.log.open
 import org.jdbi.v3.core.Handle
 
 import no.nav.utbetaling.beregning.trekk.api.TrekkFagomraadeResponse
@@ -84,7 +84,7 @@ class TrekkService(
                 }
             trekkvedtakHistorikkRepository.updateTrekkvedtakHistorikkWithTrekkvedtakId(trekkBevisId, trekkvedtakId, session)
         }
-        Log.info("Trekkvedtak med OS-trekkId ${validertTrekk.trekk.trekkvedtakId} lagret")
+        open.info("Trekkvedtak med OS-trekkId ${validertTrekk.trekk.trekkvedtakId} lagret")
     }
 
     private fun lagTrekkvedtak(
@@ -92,7 +92,7 @@ class TrekkService(
         tx: Handle,
     ): TrekkvedtakId {
         val nyttTrekkvedtak = validertTrekk.trekk
-        Log.info("Oppretter nytt trekkvedtak for OS-trekkId: ${nyttTrekkvedtak.trekkvedtakId}")
+        open.info("Oppretter nytt trekkvedtak for OS-trekkId: ${nyttTrekkvedtak.trekkvedtakId}")
         val trekkId =
             checkNotNull(trekkvedtakRepository.insertTrekkvedtak(nyttTrekkvedtak.toTrekkVedtak(), tx)) {
                 "Kunne ikke opprette trekkvedtak for OS-trekkId: ${nyttTrekkvedtak.trekkvedtakId}"
@@ -111,7 +111,7 @@ class TrekkService(
         tx: Handle,
     ): TrekkvedtakId {
         val endretTrekkvedtak = validertTrekk.trekk
-        Log.info("Oppdaterer trekkvedtak for OS-trekkId: ${endretTrekkvedtak.trekkvedtakId}")
+        open.info("Oppdaterer trekkvedtak for OS-trekkId: ${endretTrekkvedtak.trekkvedtakId}")
         val trekkvedtakId = checkNotNull(eksisterendeTrekkvedtak.id)
         val endringsplan = endringsplanlegger.planlegg(endretTrekkvedtak, eksisterendeTrekkvedtak)
 
@@ -121,7 +121,7 @@ class TrekkService(
 
         val reberegningKvalifisert = ReberegnEvaluator.erReberegningKvalifisert(eksisterendeTrekkvedtak, validertTrekk)
         if (reberegningKvalifisert) {
-            Log.info("Reberegning av trekkvedtak med OS-trekkId ${endretTrekkvedtak.trekkvedtakId} kan være nødvendig.")
+            open.info("Reberegning av trekkvedtak med OS-trekkId ${endretTrekkvedtak.trekkvedtakId} kan være nødvendig.")
             trekkvedtakRepository.updateTrekkvedtakReberegningstidspkt(trekkvedtakId, tx)
         }
         return trekkvedtakId

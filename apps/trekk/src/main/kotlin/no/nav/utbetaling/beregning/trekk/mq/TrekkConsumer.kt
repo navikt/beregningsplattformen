@@ -11,8 +11,8 @@ import jakarta.jms.Message
 import jakarta.jms.Queue
 import jakarta.jms.TextMessage
 import libs.kotlinx.KotlinxJson
-import libs.log.Log
-import libs.log.secureLog
+import libs.log.open
+import libs.log.sensitive
 import libs.mq.DefaultMQConsumer
 import libs.mq.DefaultMQProducer
 import libs.mq.MQ
@@ -45,18 +45,18 @@ class TrekkConsumer(
         val jmsMessage =
             runCatching { message.getBody(String::class.java) }
                 .getOrElse { exception ->
-                    Log.error("Kunne ikke lese beregningsdata. ${message.logContext()}. Feil:", exception)
-                    secureLog.error("Parsing av trekkvedtaksmelding fra OppdragZ feilet: $message")
+                    open.error("Kunne ikke lese beregningsdata. ${message.logContext()}. Feil:", exception)
+                    sensitive.error("Parsing av trekkvedtaksmelding fra OppdragZ feilet: $message")
                     throw exception
                 }
         val meldingsId = checkNotNull(message.jmsMessageID) { "JMS-meldingen mangler meldings-ID" }
         val trekkBevisId =
             try {
-                secureLog.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
+                sensitive.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
                 trekkService.lagreTrekkvedtakBevis(jmsMessage, meldingsId)
             } catch (exception: Exception) {
-                Log.error("Kunne ikke lagre bevis for trekkmeldingen $meldingsId", exception)
-                secureLog.error("Lagring av bevis for mottatt trekkmelding fra OppdragZ feilet: $jmsMessage")
+                open.error("Kunne ikke lagre bevis for trekkmeldingen $meldingsId", exception)
+                sensitive.error("Lagring av bevis for mottatt trekkmelding fra OppdragZ feilet: $jmsMessage")
                 throw exception
             }
         try {
@@ -69,8 +69,8 @@ class TrekkConsumer(
                 exception is SerializationException ||
                     exception is IllegalArgumentException ||
                     (exception is SQLException && exception.sqlState?.startsWith("22") == true)
-            Log.error("Prosessering av trekkmeldingen $meldingsId feilet", exception)
-            secureLog.error("Mottatt trekkvedtak fra OppdragZ feilet: $jmsMessage")
+            open.error("Prosessering av trekkmeldingen $meldingsId feilet", exception)
+            sensitive.error("Mottatt trekkvedtak fra OppdragZ feilet: $jmsMessage")
             if (!ugyldigMelding) throw exception
             errorProducer.produce(jmsMessage, context)
             Metrics.trekkFeiletCounter.inc()
