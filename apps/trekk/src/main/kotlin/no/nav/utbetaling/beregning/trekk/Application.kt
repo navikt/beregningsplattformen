@@ -10,12 +10,15 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
+import io.ktor.server.application.log
+import io.ktor.server.engine.applicationEnvironment
+import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import libs.jdbc.Jdbc
 import libs.jdbc.isHealthy
 import libs.jdbc.migrate
-import libs.log.Log
+import libs.log.openLogger
 import libs.mq.DefaultMQ
 import libs.mq.MQConfig
 
@@ -29,7 +32,12 @@ import no.nav.utbetaling.beregning.trekk.config.routingConfig
 import no.nav.utbetaling.beregning.trekk.mq.TrekkConsumer
 
 fun main() {
-    embeddedServer(Netty, port = 8080, module = Application::trekk).start(true)
+    embeddedServer(
+        factory = Netty,
+        environment = applicationEnvironment { log = openLogger("apps.trekk.application") },
+        configure = { connector { port = 8080 } },
+        module = Application::trekk,
+    ).start(true)
 }
 
 private fun Application.trekk() {
@@ -46,9 +54,9 @@ private fun Application.trekk() {
         readynessCheck = { applicationState.ready && withContext(Dispatchers.IO) { dataSource.isHealthy() } },
     )
 
-    Log.info("=== Kjører database migrasjoner ===")
+    log.info("=== Kjører database migrasjoner ===")
     dataSource.migrate()
-    Log.info("=== Database migrasjoner fullført ===")
+    log.info("=== Database migrasjoner fullført ===")
 
     val mqConfig =
         DefaultMQ(
@@ -71,14 +79,14 @@ private fun Application.trekk() {
         )
 
     monitor.subscribe(ApplicationStarted) {
-        Log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
+        log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
         trekkConsumer.start()
-        Log.info("Trekk startet og lytter på kø: ${PropertiesConfig.mqProperties.trekkQueue}")
+        log.info("Trekk startet og lytter på kø: ${PropertiesConfig.mqProperties.trekkQueue}")
     }
     monitor.subscribe(ApplicationStopping) {
-        Log.info("Trekk applikasjonen stopper")
+        log.info("Trekk applikasjonen stopper")
         trekkConsumer.close()
-        Log.info("MQ-konsument avsluttet lytting på kø: ${PropertiesConfig.mqProperties.trekkQueue}")
+        log.info("MQ-konsument avsluttet lytting på kø: ${PropertiesConfig.mqProperties.trekkQueue}")
     }
 }
 

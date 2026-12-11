@@ -25,13 +25,13 @@ import libs.authentication.AuthenticationProviderNames
 import libs.authentication.TokenValidationConfig
 import libs.authentication.jwt
 import libs.kotlinx.KotlinxJson
-import libs.log.authLog
+import libs.log.openLogger
 
 import no.nav.utbetaling.beregning.trekk.Metrics
 
 fun Application.commonConfig(azureConfig: TokenValidationConfig) {
     install(Authentication) {
-        jwt(AuthenticationProviderNames.AZURE, azureConfig, authLog)
+        jwt(AuthenticationProviderNames.AZURE, azureConfig, openLogger("auth-provider"))
     }
     install(ContentNegotiation) {
         json(KotlinxJson)
