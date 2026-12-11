@@ -30,8 +30,8 @@ internal data class Trekkperiodedel(
 
 internal data class Beregningsopplysninger(
     val oppdragopplysninger: Map<Oppdragsidentifikator, List<Opplysninger>>,
-    private val skatteperiode: Any, // TODO: Hadde det vært mulig å legge inn skattereglene som er grunnen til at vi splitter opp?
-    private val år: Year? = null,
+    private val skatteperiode: Any? = null, // TODO: Hadde det vært mulig å legge inn skattereglene som er grunnen til at vi splitter opp?
+    private val år: Year,
     val tidligereYtelsesberegninger: List<Beregning> = emptyList(),
     private val trekkperiodedel: List<Trekkperiodedel> = emptyList(),
 )
@@ -46,14 +46,14 @@ internal fun beregningstidslinje(
     // TODO finne splittpunkter basert på skattekontekst se beregningsfordeler.
     tidslinje
         .begrensetTil(beregningsperiode)
-        .leftJoin(skattekortOppdeling(beregningstidspunkt)) { _, oppdragsopplysninger, skatteperiode ->
-            Beregningsopplysninger(oppdragsopplysninger, skatteperiode ?: Any())
-        }.leftJoin(årsoppdeling(beregningsperiode)) { _, beregningsopplysninger, år ->
-            beregningsopplysninger.copy(år = checkNotNull(år))
+        .leftJoin(årsoppdeling(beregningsperiode)) { _, oppdragsopplysninger, år ->
+            Beregningsopplysninger(oppdragsopplysninger, år = checkNotNull(år))
         }.leftJoin(trekktidslinje(trekk, beregningsperiode)) { _, beregningsopplysnigner, trekkperiodedeler ->
             beregningsopplysnigner.copy(trekkperiodedel = trekkperiodedeler ?: emptyList())
         }.leftJoin(tidligereYtelsesberegninger(relaterteBeregninger)) { _, beregningsopplysninger, tidligereYtelsesberegnigner ->
             beregningsopplysninger.copy(tidligereYtelsesberegninger = tidligereYtelsesberegnigner ?: emptyList())
+        }.leftJoin(skattekortOppdeling(beregningstidspunkt)) { _, beregningsopplysninger, skatteperiode ->
+            beregningsopplysninger.copy(skatteperiode = skatteperiode ?: Any())
         }
 
 private fun trekktidslinje(
