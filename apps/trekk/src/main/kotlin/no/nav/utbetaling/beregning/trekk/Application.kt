@@ -68,6 +68,7 @@ private fun Application.trekk() {
                 username = PropertiesConfig.mqProperties.username,
                 password = PropertiesConfig.mqProperties.password,
             ),
+            logger = log,
         )
 
     val trekkConsumer =

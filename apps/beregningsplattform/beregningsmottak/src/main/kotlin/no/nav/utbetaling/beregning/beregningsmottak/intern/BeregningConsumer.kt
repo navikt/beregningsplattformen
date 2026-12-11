@@ -33,10 +33,10 @@ internal class BeregningConsumer(
             password = config.configFor("BEREGNINGSMOTTAK_MQ_PASSWORD"),
         )
 
-    private val mq = DefaultMQ(mqConfig)
+    private val mq = DefaultMQ(mqConfig, open)
     private val queuenavn = config.configFor("BEREGNINGSMOTTAK_MQ_QUEUE")
-    private val consumer = DefaultMQConsumer(mq, MQQueue(queuenavn), ::onMessage)
-    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queuenavn}_BOQ"))
+    private val consumer = DefaultMQConsumer(mq, MQQueue(queuenavn), open, ::onMessage)
+    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queuenavn}_BOQ"), open)
     private val lockProducer = StormaskinLockProducer(mq)
 
     fun start() {

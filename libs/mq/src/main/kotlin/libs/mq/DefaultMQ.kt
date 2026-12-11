@@ -12,7 +12,6 @@ import com.ibm.msg.client.jakarta.jms.JmsConstants
 import com.ibm.msg.client.jakarta.wmq.WMQConstants
 import io.opentelemetry.api.trace.SpanBuilder
 import io.opentelemetry.api.trace.SpanKind
-import io.opentelemetry.api.trace.StatusCode
 import jakarta.jms.ExceptionListener
 import jakarta.jms.JMSConsumer
 import jakarta.jms.JMSContext
@@ -21,7 +20,7 @@ import jakarta.jms.JMSProducer
 import jakarta.jms.Message
 import jakarta.jms.MessageListener
 import jakarta.jms.TextMessage
-import libs.log.Log
+import org.slf4j.Logger
 
 interface MQProducer {
     fun produce(
@@ -33,12 +32,13 @@ interface MQProducer {
 class DefaultMQProducer(
     private val mq: MQ,
     private val queue: MQQueue,
+    private val logger: Logger,
 ) : MQProducer {
     override fun produce(
         message: String,
         config: JMSProducer.() -> Unit,
     ): String {
-        Log.info("Producing message on $queue")
+        logger.info("Producing message on ${queue.baseQueueName}")
         return mq.transaction { ctx ->
             ctx.clientID = UUID.randomUUID().toString()
             produce(message, ctx, config)
@@ -79,13 +79,15 @@ interface MQConsumer :
 open class DefaultMQConsumer(
     private val mq: MQ,
     private val queue: MQQueue,
+    private val logger: Logger,
     private val onMessage: (TextMessage, JMSContext) -> Unit,
 ) : MQConsumer {
     constructor(
         mq: MQ,
         queue: MQQueue,
+        logger: Logger,
         onMessage: (TextMessage) -> Unit,
-    ) : this(mq, queue, { message, _ -> onMessage(message) })
+    ) : this(mq, queue, logger, { message, _ -> onMessage(message) })
 
     private var context = createContext()
     private var consumer = createConsumer()
@@ -102,7 +104,7 @@ open class DefaultMQConsumer(
         }
 
     private fun consume(message: Message) {
-        Log.info("Consuming message on ${queue.baseQueueName}")
+        logger.info("Consuming message on ${queue.baseQueueName}")
         val receivingContext = context
         mq.transacted(receivingContext) {
             require(message is TextMessage) {
@@ -112,15 +114,9 @@ open class DefaultMQConsumer(
                 queue.baseQueueName,
                 { builder -> receiveSpan(builder, message) },
             ) { span ->
-                try {
-                    span.addEvent("message received")
-                    onMessage(message, receivingContext)
-                    span.addEvent("message processed")
-                } catch (e: Exception) {
-                    span.recordException(e)
-                    span.setStatus(StatusCode.ERROR)
-                    throw e
-                }
+                span.addEvent("message received")
+                onMessage(message, receivingContext)
+                span.addEvent("message processed")
             }
         }
     }
@@ -139,7 +135,7 @@ open class DefaultMQConsumer(
             .setParent(Tracing.extract(message))
 
     override fun onException(exception: JMSException) {
-        Log.error("MQ ${queue.baseQueueName} failed, reconnecting...", exception)
+        logger.error("MQ ${queue.baseQueueName} failed, reconnecting...", exception)
         reconnect()
     }
 
@@ -150,19 +146,19 @@ open class DefaultMQConsumer(
         while (true) {
             attempt++
             val backoff = minOf(10.seconds * attempt, maxBackoff)
-            Log.info("Reconnect attempt $attempt for ${queue.baseQueueName}, backoff $backoff")
+            logger.info("Reconnect attempt $attempt for ${queue.baseQueueName}, backoff $backoff")
             Thread.sleep(backoff.inWholeMilliseconds)
             try {
                 runCatching { close() }.onFailure {
-                    Log.error("Failed to close MQ ${queue.baseQueueName} before reconnecting", it)
+                    logger.error("Failed to close MQ ${queue.baseQueueName} before reconnecting", it)
                 }
                 context = createContext()
                 consumer = createConsumer()
                 start()
-                Log.info("Successfully reconnected MQ ${queue.baseQueueName} after $attempt attempts")
+                logger.info("Successfully reconnected MQ ${queue.baseQueueName} after $attempt attempts")
                 return
             } catch (e: Exception) {
-                Log.error("MQ reconnect ${queue.baseQueueName} failed, reconnecting...", e)
+                logger.error("MQ reconnect ${queue.baseQueueName} failed, reconnecting...", e)
             }
         }
     }
@@ -193,6 +189,7 @@ interface MQ {
 
 class DefaultMQ(
     private val config: MQConfig,
+    private val logger: Logger,
 ) : MQ {
     private val factory: MQConnectionFactory =
         MQConnectionFactory().apply {
@@ -216,7 +213,7 @@ class DefaultMQ(
             )
 
     override fun depth(queue: MQQueue): Int {
-        Log.debug("Checking queue depth for ${queue.baseQueueName}")
+        logger.debug("Checking queue depth for ${queue.baseQueueName}")
         return transaction { ctx ->
             ctx.createBrowser(queue).use { browse ->
                 browse.enumeration.toList().size
@@ -228,22 +225,22 @@ class DefaultMQ(
         ctx: JMSContext,
         block: () -> T,
     ): T {
-        Log.debug("MQ transaction created", "$ctx")
+        logger.debug("MQ transaction created")
 
         return try {
             val result = block()
 
             ctx.commit()
-            Log.debug("MQ transaction committed", "$ctx")
+            logger.debug("MQ transaction committed")
             result
         } catch (failure: Throwable) {
             try {
                 ctx.rollback()
             } catch (rollbackFailure: Throwable) {
                 if (rollbackFailure !== failure) failure.addSuppressed(rollbackFailure)
-                Log.error("MQ transaction rollback failed", "$ctx", rollbackFailure)
+                logger.error("MQ transaction rollback failed", rollbackFailure)
             }
-            Log.error("MQ transaction failed, please check secureLogs or backout queue", "$ctx", failure)
+            logger.error("MQ transaction failed", failure)
             throw failure
         }
     }
