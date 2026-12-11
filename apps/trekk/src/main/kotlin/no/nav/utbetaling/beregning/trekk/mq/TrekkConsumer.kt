@@ -21,6 +21,8 @@ import no.nav.utbetaling.beregning.trekk.Metrics
 import no.nav.utbetaling.beregning.trekk.TrekkService
 import no.nav.utbetaling.beregning.trekk.dto.TrekkDTO
 
+private val trekkJson = Json { ignoreUnknownKeys = true }
+
 class TrekkConsumer(
     private val trekkService: TrekkService,
     mq: MQ,
@@ -60,7 +62,7 @@ class TrekkConsumer(
                 throw exception
             }
         try {
-            val trekkWrapper = Json.decodeFromString<TrekkDTO>(jmsMessage)
+            val trekkWrapper = trekkJson.decodeFromString<TrekkDTO>(jmsMessage)
             val trekk = trekkWrapper.trekk ?: throw IllegalArgumentException("Trekkdata mangler i meldingen")
             trekkService.lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId)
             Metrics.trekkOkCounter.inc()
