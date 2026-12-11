@@ -15,7 +15,10 @@ val oppdragTidssone: ZoneId = ZoneId.of("Europe/Oslo")
 fun ResultSet.oppdragTidspunkt(kolonne: String): LocalDateTime = getObject(kolonne, OffsetDateTime::class.java).atZoneSameInstant(oppdragTidssone).toLocalDateTime()
 
 object SqlUtils {
-    fun <A> DataSource.transaction(operation: (Handle) -> A): A = TransactionProvider(this).transaction(operation)
+    fun <A> DataSource.transaction(
+        readOnly: Boolean,
+        operation: (Handle) -> A,
+    ): A = TransactionProvider(this).transaction(readOnly = readOnly, operation = operation)
 }
 
 interface IdValueClass {

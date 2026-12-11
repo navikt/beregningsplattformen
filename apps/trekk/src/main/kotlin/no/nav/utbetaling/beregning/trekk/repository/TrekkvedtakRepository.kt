@@ -23,74 +23,84 @@ class TrekkvedtakRepository {
         dato: LocalDate,
         handle: Handle,
     ): List<Trekkvedtak> {
-        val vedtak = linkedMapOf<Long, Trekkvedtak>()
-        val perioder = mutableMapOf<Long, LinkedHashMap<Long, Trekkperiode>>()
-        val fagomraader = mutableMapOf<Long, LinkedHashMap<Long, TrekkFagomraade>>()
-// som om det blir penere å splitte i 3 spørringer.
-        handle
-            .createQuery(
-                """
-                SELECT tv.*,
-                       tp.id AS oppslag_periode_id,
-                       tp.dato_fom AS oppslag_periode_dato_fom,
-                       tp.dato_tom AS oppslag_periode_dato_tom,
-                       tp.sats AS oppslag_periode_sats,
-                       tp.satstype AS oppslag_periode_satstype,
-                       tp.bruker AS oppslag_periode_bruker,
-                       tp.tidspkt_reg AS oppslag_periode_tidspkt_reg,
-                       tif.id AS oppslag_fagomraade_id,
-                       tif.fagomraade_kode AS oppslag_fagomraade_kode,
-                       tif.tidspkt_reg AS oppslag_fagomraade_tidspkt_reg
-                FROM trekkvedtak tv
-                JOIN trekkperiode tp ON tp.trekkvedtak_id = tv.id
-                LEFT JOIN trekk_i_fagomraade tif ON tif.trekkvedtak_id = tv.id
-                WHERE tv.debitor_id = :debitorId
-                  AND tv.trekkstatus = 'LOPE'
-                  AND (tv.gyldig_tom IS NULL OR tv.gyldig_tom >= :dato)
-                  AND tp.dato_fom <= :dato
-                  AND (tp.dato_tom IS NULL OR tp.dato_tom >= :dato)
-                ORDER BY tv.id, tp.id, tif.id
-                """.trimIndent(),
-            ).bindMap(mapOf("debitorId" to debitorId, "dato" to dato))
-            .map { row, _ ->
-                val trekkvedtak = row.tilTrekkvedtak()
-                val trekkvedtakId = checkNotNull(trekkvedtak.id).id
-                vedtak.putIfAbsent(trekkvedtakId, trekkvedtak)
+        val vedtak = hentGjeldendeVedtakForDebitor(debitorId, dato, handle)
+        if (vedtak.isEmpty()) return emptyList()
 
-                val periode = row.tilOppslagTrekkperiode(trekkvedtakId)
-                perioder.getOrPut(trekkvedtakId) { linkedMapOf() }.putIfAbsent(checkNotNull(periode.id).id, periode)
+        val vedtaksIder = vedtak.map { checkNotNull(it.id).id }
+        val perioder = hentGjeldendeTrekkperioder(vedtaksIder, dato, handle).groupBy { it.trekkvedtakId }
+        val fagomraader = hentTrekkFagomraader(vedtaksIder, handle).groupBy { it.trekkvedtakId }
 
-                row.getObject("oppslag_fagomraade_id", Long::class.javaObjectType)?.let { fagomraadeId ->
-                    fagomraader
-                        .getOrPut(trekkvedtakId) { linkedMapOf() }
-                        .putIfAbsent(fagomraadeId, row.tilOppslagTrekkFagomraade(trekkvedtakId, fagomraadeId))
-                }
-                Unit
-            }.list()
-
-        return vedtak.map { (id, trekkvedtak) ->
-            trekkvedtak.copy(
-                trekkperioder = perioder[id]?.values?.toList().orEmpty(),
-                fagomraader = fagomraader[id]?.values?.toList().orEmpty(),
-            )
+        return vedtak.mapNotNull { trekkvedtak ->
+            val id = checkNotNull(trekkvedtak.id).id
+            val gjeldendePerioder = perioder[id].orEmpty()
+            if (gjeldendePerioder.isEmpty()) {
+                null
+            } else {
+                trekkvedtak.copy(
+                    trekkperioder = gjeldendePerioder,
+                    fagomraader = fagomraader[id].orEmpty(),
+                )
+            }
         }
     }
 
-    fun existsByOsId(
-        eksternTrekkId: Long,
-        session: Handle,
-    ): Boolean =
-        session
+    private fun hentGjeldendeVedtakForDebitor(
+        debitorId: String,
+        dato: LocalDate,
+        handle: Handle,
+    ): List<Trekkvedtak> =
+        handle
             .createQuery(
                 """
-                SELECT 1
+                SELECT id, ekstern_trekk_id, trekktype, trekkalternativ, kreditor_tss_id,
+                       kreditor_trekk_id, kreditor_ref, belop_saldo, kreditor_kid,
+                       gyldig_tom, ansv_enhet, debitor_id, dato_pri_fom, kilde,
+                       trekkstatus, bruker, tidspkt_reg, mottatt, tidspkt_reberegn_kvalifisert
                 FROM trekkvedtak
-                WHERE ekstern_trekk_id = :eksternTrekkId
+                WHERE debitor_id = :debitorId
+                  AND trekkstatus = 'LOPE'
+                  AND (gyldig_tom IS NULL OR gyldig_tom >= :dato)
+                ORDER BY id
                 """.trimIndent(),
-            ).bind("eksternTrekkId", eksternTrekkId)
-            .mapTo(Int::class.javaObjectType)
-            .findOne()
-            .isPresent
+            ).bindMap(mapOf("debitorId" to debitorId, "dato" to dato))
+            .map { row, _ -> row.tilTrekkvedtak() }
+            .list()
+
+    private fun hentGjeldendeTrekkperioder(
+        vedtaksIder: List<Long>,
+        dato: LocalDate,
+        handle: Handle,
+    ): List<Trekkperiode> =
+        handle
+            .createQuery(
+                """
+                SELECT id, trekkvedtak_id, dato_fom, dato_tom, sats, satstype, bruker, tidspkt_reg
+                FROM trekkperiode
+                WHERE trekkvedtak_id IN (<vedtaksIder>)
+                  AND dato_fom <= :dato
+                  AND (dato_tom IS NULL OR dato_tom >= :dato)
+                ORDER BY id
+                """.trimIndent(),
+            ).bind("dato", dato)
+            .bindList("vedtaksIder", vedtaksIder)
+            .map { row, _ -> row.tilTrekkperiode() }
+            .list()
+
+    private fun hentTrekkFagomraader(
+        vedtaksIder: List<Long>,
+        handle: Handle,
+    ): List<TrekkFagomraade> =
+        handle
+            .createQuery(
+                """
+                SELECT id, trekkvedtak_id, fagomraade_kode, tidspkt_reg
+                FROM trekk_i_fagomraade
+                WHERE trekkvedtak_id IN (<vedtaksIder>)
+                ORDER BY id
+                """.trimIndent(),
+            ).bindList("vedtaksIder", vedtaksIder)
+            .map { row, _ -> row.tilTrekkFagomraade() }
+            .list()
 
     fun findByEksternTrekkId(
         eksternTrekkId: Long,
@@ -269,29 +279,6 @@ class TrekkvedtakRepository {
             satstype = SatsType.valueOf(getString("satstype")),
             bruker = getString("bruker"),
             tidspktReg = oppdragTidspunkt("tidspkt_reg"),
-        )
-
-    private fun ResultSet.tilOppslagTrekkperiode(trekkvedtakId: Long): Trekkperiode =
-        Trekkperiode(
-            id = TrekkperiodeId(getLong("oppslag_periode_id")),
-            trekkvedtakId = trekkvedtakId,
-            datoFom = getObject("oppslag_periode_dato_fom", LocalDate::class.java),
-            datoTom = getObject("oppslag_periode_dato_tom", LocalDate::class.java),
-            sats = getBigDecimal("oppslag_periode_sats"),
-            satstype = SatsType.valueOf(getString("oppslag_periode_satstype")),
-            bruker = getString("oppslag_periode_bruker"),
-            tidspktReg = oppdragTidspunkt("oppslag_periode_tidspkt_reg"),
-        )
-
-    private fun ResultSet.tilOppslagTrekkFagomraade(
-        trekkvedtakId: Long,
-        fagomraadeId: Long,
-    ): TrekkFagomraade =
-        TrekkFagomraade(
-            id = TrekkFagomraadeId(fagomraadeId),
-            trekkvedtakId = trekkvedtakId,
-            fagomraadeKode = getString("oppslag_fagomraade_kode"),
-            tidspktReg = oppdragTidspunkt("oppslag_fagomraade_tidspkt_reg"),
         )
 
     private fun ResultSet.tilTrekkFagomraade(): TrekkFagomraade =

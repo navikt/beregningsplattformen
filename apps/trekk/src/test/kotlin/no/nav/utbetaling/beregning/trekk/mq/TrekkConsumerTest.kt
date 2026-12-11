@@ -292,7 +292,7 @@ internal class TrekkConsumerIntegrasjonTest :
                 oppsett.consumer.use {
                     oppsett.leverMelding(oppsett.melding(innhold))
 
-                    datakilde.transaction { tx ->
+                    datakilde.transaction(readOnly = false) { tx ->
                         tx
                             .createQuery("SELECT trekkvedtak, trekkvedtak_id FROM trekkvedtak_historikk")
                             .map { resultSet, _ ->
@@ -320,17 +320,17 @@ internal class TrekkConsumerIntegrasjonTest :
                 oppsett.mq.commitFailure = JMSRuntimeException("Commit feilet")
 
                 shouldThrow<JMSRuntimeException> { oppsett.leverMelding(melding) }
-                val lagret = datakilde.transaction { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
+                val lagret = datakilde.transaction(readOnly = false) { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
                 lagret.trekkperioder.single().sats shouldBe BigDecimal("100.00")
                 lagret.fagomraader.single().fagomraadeKode shouldBe "AAP"
                 oppsett.mq.commitFailure = null
 
                 oppsett.leverMelding(melding)
 
-                val behandletVedtak = datakilde.transaction { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
+                val behandletVedtak = datakilde.transaction(readOnly = false) { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
                 behandletVedtak.mottatt.shouldNotBeNull().isAfter(lagret.mottatt.shouldNotBeNull()) shouldBe true
                 behandletVedtak.copy(mottatt = lagret.mottatt) shouldBe lagret
-                datakilde.transaction { transaksjon ->
+                datakilde.transaction(readOnly = false) { transaksjon ->
                     transaksjon
                         .createQuery("SELECT COUNT(*) AS antall FROM trekkvedtak_historikk")
                         .map { resultSet, _ -> resultSet.getInt("antall") }
@@ -355,7 +355,7 @@ internal class TrekkConsumerIntegrasjonTest :
             oppsett.consumer.use {
                 oppsett.leverMelding(oppsett.melding(innhold))
 
-                datakilde.transaction { transaksjon ->
+                datakilde.transaction(readOnly = false) { transaksjon ->
                     transaksjon
                         .createQuery("SELECT trekkvedtak, jms_melding_id FROM trekkvedtak_historikk")
                         .map { resultSet, _ -> resultSet.getString("trekkvedtak") to resultSet.getString("jms_melding_id") }
