@@ -18,6 +18,7 @@ jobs:
       pull-requests: write
     uses: navikt/beregningsplattform-gha-workflows/.github/workflows/dependabot-automerge.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
     with:
+      merge-method: squash
       required-labels: javascript
     secrets:
       APP_ID: ${{ vars.APP_ID }}
