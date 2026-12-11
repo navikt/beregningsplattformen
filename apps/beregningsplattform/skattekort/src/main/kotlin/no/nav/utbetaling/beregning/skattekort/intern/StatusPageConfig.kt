@@ -6,7 +6,6 @@ import java.util.concurrent.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -17,7 +16,8 @@ import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.request.path
 import io.ktor.server.response.respondText
 import libs.kotlinx.KotlinxJson
-import libs.log.appLog
+import libs.log.open
+import libs.log.sensitive
 
 internal val SkattekortErrorHandler =
     createRouteScopedPlugin("SkattekortErrorHandler") {
@@ -25,21 +25,22 @@ internal val SkattekortErrorHandler =
             when (cause) {
                 is CancellationException -> throw cause
                 is SkattekortUtilgjengeligException -> {
-                    appLog.warn("Kunne ikke kontakte skattekorttjenesten")
+                    open.warn("Kunne ikke kontakte skattekorttjenesten")
                     call.respondApiError(
                         status = HttpStatusCode.ServiceUnavailable,
                         message = "Kunne ikke kontakte skattekorttjenesten. Prøv igjen senere.",
                     )
                 }
                 is BadRequestException, is IllegalArgumentException, is DateTimeException -> {
-                    appLog.warn("Avviste skattekort med ugyldig format eller innhold")
+                    open.warn("Avviste skattekort med ugyldig format eller innhold")
                     call.respondApiError(
                         status = HttpStatusCode.BadRequest,
                         message = "Avviste skattekort med ugyldig format eller innhold",
                     )
                 }
                 else -> {
-                    appLog.error("En teknisk feil har oppstått")
+                    open.error("En teknisk feil har oppstått")
+                    sensitive.error("En teknisk feil har oppstått", cause)
                     call.respondApiError(
                         status = HttpStatusCode.InternalServerError,
                         message = "En teknisk feil har oppstått. Ta kontakt med utviklerne",

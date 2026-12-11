@@ -5,8 +5,8 @@ import java.time.Instant
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.JMSContext
 import jakarta.jms.TextMessage
-import libs.log.Log
-import libs.log.secureLog
+import libs.log.open
+import libs.log.sensitive
 import libs.mq.DefaultMQ
 import libs.mq.DefaultMQConsumer
 import libs.mq.DefaultMQProducer
@@ -37,12 +37,12 @@ internal class OppdragXmlConsumer(
 
     fun start() {
         consumer.start()
-        Log.info("Oppdragsmottak startet og lytter på kø: $queueName")
+        open.info("Oppdragsmottak startet og lytter på kø: $queueName")
     }
 
     override fun close() {
         consumer.close()
-        Log.info("Oppdragsmottak avsluttet lytting på kø: $queueName")
+        open.info("Oppdragsmottak avsluttet lytting på kø: $queueName")
     }
 
     private fun onMessage(
@@ -59,9 +59,9 @@ internal class OppdragXmlConsumer(
         runCatching {
             bevislagrer.lagreBevis(innsending)
         }.onFailure { feil ->
-            Log.error("Lagring av oppdragsbevis feilet. Sender meldingen til BOQ")
+            open.error("Lagring av oppdragsbevis feilet. Sender meldingen til BOQ")
             errorProducer.produce(innsending.xml, context)
-            secureLog.error(
+            sensitive.error(
                 "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, XML: {}",
                 message.jmsMessageID,
                 innsending.xml,
@@ -70,8 +70,8 @@ internal class OppdragXmlConsumer(
         }.onSuccess { bevisId ->
             val oppdrag = Oppdrag.fraXml(innsending.xml)
             runCatching { bevislagrer.lagreOppdrag(bevisId, oppdrag) }.onFailure { feil ->
-                Log.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
-                secureLog.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
+                open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
+                sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
             }
             oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
         }

@@ -24,7 +24,7 @@ import libs.authentication.AuthenticationProviderNames
 import libs.authentication.TokenValidationConfig
 import libs.authentication.jwt
 import libs.kotlinx.KotlinxJson
-import libs.log.authLog
+import libs.log.openLogger
 
 import no.nav.utbetaling.beregning.beregningsplattform.metrics.Metrics
 
@@ -50,7 +50,7 @@ internal fun Application.installContentNegotiation() {
 
 internal fun Application.installAzureAuthentication(tokenValidationConfig: TokenValidationConfig) {
     install(Authentication) {
-        jwt(AuthenticationProviderNames.AZURE, tokenValidationConfig, authLog)
+        jwt(AuthenticationProviderNames.AZURE, tokenValidationConfig, openLogger("auth-provider"))
     }
 }
 

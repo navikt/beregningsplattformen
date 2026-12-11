@@ -8,7 +8,7 @@ import libs.beregning.DelberegningType
 import libs.beregning.fordeler.SkatteKontekst
 import libs.beregningsflyt.Beregningsflyt
 import libs.beregningsflyt.Beregningsgrunnlag
-import libs.log.Log
+import libs.log.open
 import libs.oppdrag.OppdragId
 import libs.oppdrag.Oppdragstidslinje
 import libs.tid.Periode
@@ -22,11 +22,11 @@ object Sammenlikningsflyt {
         tidslinje: Oppdragstidslinje,
     ) {
         if (tidslinje.isEmpty()) {
-            Log.info("Fant ikke oppdrag som matcher stormaskinberegning på $oppdrag")
+            open.info("Fant ikke oppdrag som matcher stormaskinberegning på $oppdrag")
             return
         }
 
-        val fom = beregning.beregningsdetaljer.beregningsdetalj.minOfOrNull { it.fomDato } ?: return Log.info("Fant ikke fomDato på beregning $beregning tilhørende $oppdrag")
+        val fom = beregning.beregningsdetaljer.beregningsdetalj.minOfOrNull { it.fomDato } ?: return open.info("Fant ikke fomDato på beregning $beregning tilhørende $oppdrag")
         val tom = beregning.beregningsdetaljer.beregningsdetalj.maxOf { it.tomDato }
 
         val grunnlag =
@@ -67,9 +67,9 @@ object Sammenlikningsflyt {
         }
 
         if (stormaskinSum != sum) {
-            Log.info("Mismatch between stormaskinSum and sum: stormaskinSum=$stormaskinSum, sum=$sum på beregning av $oppdrag ")
+            open.info("Mismatch between stormaskinSum and sum: stormaskinSum=$stormaskinSum, sum=$sum på beregning av $oppdrag ")
         } else {
-            Log.info("Vi regnet faktisk riktig på $oppdrag!")
+            open.info("Vi regnet faktisk riktig på $oppdrag!")
         }
     }
 }

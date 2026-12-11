@@ -13,13 +13,13 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
+import io.ktor.server.application.log
 import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
 import libs.jdbc.isHealthy
 import libs.jdbc.migrate
 import libs.kotlinx.KotlinxJson
-import libs.log.Log
-import libs.log.authLog
+import libs.log.openLogger
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.OppdragId
@@ -60,12 +60,13 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     val azureConfig = PropertiesConfig.azureAdProperties.toTokenValidationConfig()
     installAzureAuthentication(azureConfig)
 
-    val authHttpKlient = HttpClientFactory.new(KotlinxJson, authLog)
+    val authClientLogger = openLogger("auth-client")
+    val authHttpKlient = HttpClientFactory.new(KotlinxJson, authClientLogger)
     val azureTokenClient =
         AzureTokenClient(
             config = PropertiesConfig.azureAdProperties.toAzureTokenClientConfig(),
             httpClient = authHttpKlient,
-            logger = authLog,
+            logger = authClientLogger,
         )
 
     // Modules
@@ -92,7 +93,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
                 listOf(
                     object : Beregningslytter {
                         override fun nyBeregning(beregning: Beregningsdata) {
-                            Log.info("Mottatt ny beregning fra stormaskin")
+                            log.info("Mottatt ny beregning fra stormaskin")
                             val oppdrag =
                                 beregning.beregningsdetaljer.beregningsdetalj
                                     .map { OppdragId(Fagområde(it.kodeFagomraade), FagsystemId(it.fagsystemId)) }
@@ -100,7 +101,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
                             runCatching {
                                 oppdragsmottak.hentOppdragstidslinje(oppdrag, beregning.tidsPktReg.atZone(ZoneId.of("Europe/Oslo")).toInstant())
                             }.onFailure {
-                                Log.error("Feil ved sammenlikning av oppdrag ${it.message}")
+                                log.error("Feil ved sammenlikning av oppdrag ${it.message}")
                             }.onSuccess { tidslinje ->
                                 Sammenlikningsflyt.sammenlikne(oppdrag, beregning, tidslinje)
                             }
@@ -115,12 +116,12 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     routingConfig(skattekort)
 
     monitor.subscribe(ApplicationStarted) {
-        Log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
+        log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
         oppdragsmottak.start()
         beregningsmottak.start()
     }
     monitor.subscribe(ApplicationStopping) {
-        Log.info("Beregningsplattform applikasjonen stopper")
+        log.info("Beregningsplattform applikasjonen stopper")
         oppdragsmottak.stop()
         beregningsmottak.stop()
         skattekort.close()
