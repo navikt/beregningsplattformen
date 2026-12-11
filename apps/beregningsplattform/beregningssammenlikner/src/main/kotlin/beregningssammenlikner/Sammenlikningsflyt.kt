@@ -9,6 +9,7 @@ import libs.beregning.fordeler.SkatteKontekst
 import libs.beregningsflyt.Beregningsflyt
 import libs.beregningsflyt.Beregningsgrunnlag
 import libs.log.open
+import libs.log.sensitive
 import libs.oppdrag.OppdragId
 import libs.oppdrag.Oppdragstidslinje
 import libs.tid.Periode
@@ -26,7 +27,7 @@ object Sammenlikningsflyt {
             return
         }
 
-        val fom = beregning.beregningsdetaljer.beregningsdetalj.minOfOrNull { it.fomDato } ?: return open.info("Fant ikke fomDato på beregning $beregning tilhørende $oppdrag")
+        val fom = beregning.beregningsdetaljer.beregningsdetalj.minOfOrNull { it.fomDato } ?: return sensitive.info("Fant ikke fomDato på beregning $beregning tilhørende $oppdrag")
         val tom = beregning.beregningsdetaljer.beregningsdetalj.maxOf { it.tomDato }
 
         val grunnlag =
