@@ -1,6 +1,6 @@
 package no.nav.utbetaling.beregning.skattekort.intern
 
-import libs.log.secureLog
+import libs.log.sensitive
 import org.jdbi.v3.core.Handle
 
 internal class SkattekortService(
@@ -17,11 +17,11 @@ internal class SkattekortService(
         // TODO: Hent lagrede skattekort på personident via repository-et.
         val skattekort = skattekortBestillingResponse.toSkattekort()
         // TODO: Lagre det mappede skattekortet.
-        secureLog.info(
+        sensitive.info(
             "Mottat skattekort for ${skattekort.personident} for år ${skattekort.inntektsaar} med opplysninger: $skattekort",
         )
 
-        secureLog.info("Mottok skattekort for ${skattekort.personident} for år ${skattekort.inntektsaar} fra ${skattekort.kilde}")
+        sensitive.info("Mottok skattekort for ${skattekort.personident} for år ${skattekort.inntektsaar} fra ${skattekort.kilde}")
     }
 
     private fun validerPersonidentOgAar(

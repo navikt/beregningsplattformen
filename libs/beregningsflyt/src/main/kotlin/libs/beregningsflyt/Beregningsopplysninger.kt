@@ -30,8 +30,9 @@ internal data class Trekkperiodedel(
 
 internal data class Beregningsopplysninger(
     val oppdragopplysninger: Map<Oppdragsidentifikator, List<Opplysninger>>,
-    private val skatteperiode: Any, // TODO: Hadde det vært mulig å legge inn skattereglene som er grunnen til at vi splitter opp?
-    private val år: Year? = null,
+    @Deprecated("Denne bør fjernes når vi får innført og tatt i bruk rett skatteoppdeling")
+    private val desemberJanuarSplit: Any? = null,
+    private val år: Year,
     val tidligereYtelsesberegninger: List<Beregning> = emptyList(),
     private val trekkperiodedel: List<Trekkperiodedel> = emptyList(),
 )
@@ -46,14 +47,14 @@ internal fun beregningstidslinje(
     // TODO finne splittpunkter basert på skattekontekst se beregningsfordeler.
     tidslinje
         .begrensetTil(beregningsperiode)
-        .leftJoin(skattekortOppdeling(beregningstidspunkt)) { _, oppdragsopplysninger, skatteperiode ->
-            Beregningsopplysninger(oppdragsopplysninger, skatteperiode ?: Any())
-        }.leftJoin(årsoppdeling(beregningsperiode)) { _, beregningsopplysninger, år ->
-            beregningsopplysninger.copy(år = checkNotNull(år))
+        .leftJoin(årsoppdeling(beregningsperiode)) { _, oppdragsopplysninger, år ->
+            Beregningsopplysninger(oppdragsopplysninger, år = checkNotNull(år))
         }.leftJoin(trekktidslinje(trekk, beregningsperiode)) { _, beregningsopplysnigner, trekkperiodedeler ->
             beregningsopplysnigner.copy(trekkperiodedel = trekkperiodedeler ?: emptyList())
         }.leftJoin(tidligereYtelsesberegninger(relaterteBeregninger)) { _, beregningsopplysninger, tidligereYtelsesberegnigner ->
             beregningsopplysninger.copy(tidligereYtelsesberegninger = tidligereYtelsesberegnigner ?: emptyList())
+        }.leftJoin(desemberJanuarSplit(beregningstidspunkt)) { _, beregningsopplysninger, desemberJanuarSplit ->
+            beregningsopplysninger.copy(desemberJanuarSplit = desemberJanuarSplit ?: Any())
         }
 
 private fun trekktidslinje(
@@ -111,7 +112,8 @@ private fun tidligereYtelsesberegninger(relaterteBeregninger: List<Beregning>): 
         }.build()
 }
 
-private fun skattekortOppdeling(beregningsDato: LocalDateTime) =
+@Deprecated("Denne bør fjernes når vi får innført og tatt i bruk rett skatteoppdeling")
+private fun desemberJanuarSplit(beregningsDato: LocalDateTime) =
     Tidslinje
         .Builder<Any>()
         // Om perioden inneholder desember i fjor er det viktig at den perioden blir splittet opp

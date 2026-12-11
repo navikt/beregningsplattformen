@@ -1,5 +1,7 @@
 package libs.mq
 
+import java.util.concurrent.LinkedBlockingQueue
+
 import com.ibm.mq.jakarta.jms.MQQueue
 import io.kotest.core.spec.style.FunSpec
 import io.opentelemetry.api.trace.Span
@@ -8,9 +10,16 @@ import io.opentelemetry.api.trace.TraceFlags
 import io.opentelemetry.api.trace.TraceState
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
 import io.opentelemetry.context.Context
+import jakarta.jms.JMSContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.slf4j.event.Level
+import org.slf4j.event.SubstituteLoggingEvent
+import org.slf4j.helpers.NOPLogger
+import org.slf4j.helpers.SubstituteLogger
 
 private val w3c = W3CTraceContextPropagator.getInstance()
 
@@ -19,10 +28,31 @@ internal class DefaultMQTest :
         val mq = FakeMQ()
         val replyQueue = MQQueue("reply")
         val consumer = FakeConsumerService(mq, replyQueue)
-        val producer = DefaultMQProducer(mq, replyQueue)
+        val producer = DefaultMQProducer(mq, replyQueue, NOPLogger.NOP_LOGGER)
 
         afterEach {
             consumer.close()
+        }
+
+        test("transaksjonsfeil sender unntaket separat fra loggmeldingen") {
+            val events = LinkedBlockingQueue<SubstituteLoggingEvent>()
+            val logger = SubstituteLogger("test.mq", events, false)
+            val defaultMQ = DefaultMQ(MQConfig("localhost", 1414, "TEST", "TEST", "test", "test"), logger)
+            val context =
+                object : JMSContext by JMSContextFake() {
+                    override fun rollback() {}
+                }
+            val failure = IllegalStateException("Sensitiv detalj")
+
+            val thrown =
+                assertThrows(IllegalStateException::class.java) {
+                    defaultMQ.transacted(context) { throw failure }
+                }
+
+            val event = events.single { it.level == Level.ERROR }
+            assertEquals("MQ transaction failed", event.message)
+            assertSame(failure, event.throwable)
+            assertSame(failure, thrown)
         }
 
         test("extract leser W3C traceparent fra egenskapene på JMS-meldingen") {

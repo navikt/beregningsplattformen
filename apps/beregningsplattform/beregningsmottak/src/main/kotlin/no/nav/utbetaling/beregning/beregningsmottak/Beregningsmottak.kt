@@ -3,7 +3,7 @@ package no.nav.utbetaling.beregning.beregningsmottak
 import javax.sql.DataSource
 
 import libs.jdbc.migrate
-import libs.log.Log
+import libs.log.open
 
 import no.nav.utbetaling.beregning.beregningsmottak.intern.BeregningConsumer
 import no.nav.utbetaling.beregning.beregningsmottak.intern.PersisteringsLytter
@@ -17,11 +17,11 @@ class Beregningsmottak(
     private val transactionProvider = TransactionProvider(dataSource)
 
     init {
-        Log.info("Kjører migreringer for beregningsmottak")
+        open.info("Kjører migreringer for beregningsmottak")
         dataSource.migrate(schema = "beregningsmottak") {
             locations("classpath:db/migration/beregningsmottak")
         }
-        Log.info("Migreringer for beregningsmottak er fullført")
+        open.info("Migreringer for beregningsmottak er fullført")
     }
 
     private val beregningConsumer = BeregningConsumer(config, beregningslyttere, PersisteringsLytter(transactionProvider::transaction))

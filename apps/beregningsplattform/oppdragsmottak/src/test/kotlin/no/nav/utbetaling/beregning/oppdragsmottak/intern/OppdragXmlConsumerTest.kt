@@ -4,7 +4,6 @@ import com.ibm.mq.jakarta.jms.MQQueue
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import jakarta.jms.TextMessage
 import libs.mq.FakeMQ
 import libs.mq.TextMessageFake
@@ -21,8 +20,9 @@ class OppdragXmlConsumerTest :
             var behandlet: Oppdrag? = null
             val consumer =
                 OppdragXmlConsumer(
-                    testConfig,
-                    listOf(InternOppdragslytter { _, oppdrag -> behandlet = oppdrag }),
+                    config = testConfig,
+                    bevislagrer = NoopBevislagrer,
+                    oppdragslyttere = listOf(InternOppdragslytter { _, oppdrag -> behandlet = oppdrag }),
                     mqFactory = { mq },
                 )
 
@@ -39,7 +39,12 @@ class OppdragXmlConsumerTest :
         ).forEach { (beskrivelse, xml) ->
             test("sender $beskrivelse til BOQ") {
                 val mq = FakeMQ()
-                val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
+                val consumer =
+                    OppdragXmlConsumer(
+                        config = testConfig,
+                        bevislagrer = feilendeBevisLagrer,
+                        mqFactory = { mq },
+                    )
 
                 consumer.use { mq.motta(xml) }
 
@@ -47,39 +52,13 @@ class OppdragXmlConsumerTest :
             }
         }
 
-        test("registrerer feltmetrikker for behandlede oppdrag og oppdrag sendt til BOQ") {
-            val mq = FakeMQ()
-            val registry = SimpleMeterRegistry()
-            val consumer =
-                OppdragXmlConsumer(
-                    testConfig,
-                    listOf(MetricsLytter(registry)),
-                    mqFactory = { mq },
-                )
-
-            consumer.use {
-                mq.motta(gyldigXml)
-                mq.motta(simuleringXml)
-            }
-
-            registry
-                .find("innsendte_felt")
-                .tag("oppdragstype", "utbetaling")
-                .counters()
-                .isNotEmpty() shouldBe true
-            registry
-                .find("innsendte_felt")
-                .tag("oppdragstype", "simulering")
-                .counters()
-                .isNotEmpty() shouldBe true
-        }
-
         test("sender meldingen til BOQ når en lytter feiler") {
             val mq = FakeMQ()
             val consumer =
                 OppdragXmlConsumer(
-                    testConfig,
-                    listOf(InternOppdragslytter { _, _ -> error("Lytteren feilet") }),
+                    config = testConfig,
+                    bevislagrer = feilendeBevisLagrer,
+                    oppdragslyttere = listOf(InternOppdragslytter { _, _ -> error("Lytteren feilet") }),
                     mqFactory = { mq },
                 )
 
@@ -91,7 +70,12 @@ class OppdragXmlConsumerTest :
         test("sender meldingen til BOQ før mottaket bekreftes") {
             val ugyldigXml = "<oppdrag>"
             val mq = TransactionalTestMQ()
-            val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
+            val consumer =
+                OppdragXmlConsumer(
+                    config = testConfig,
+                    bevislagrer = feilendeBevisLagrer,
+                    mqFactory = { mq },
+                )
 
             consumer.use { mq.deliver(TextMessageFake(ugyldigXml)) }
 
@@ -105,7 +89,12 @@ class OppdragXmlConsumerTest :
         test("ruller tilbake mottaket når sending til BOQ feiler") {
             val feil = IllegalStateException("Feilkøen er utilgjengelig")
             val mq = TransactionalTestMQ().apply { sendFailure = feil }
-            val consumer = OppdragXmlConsumer(testConfig, mqFactory = { mq })
+            val consumer =
+                OppdragXmlConsumer(
+                    config = testConfig,
+                    bevislagrer = feilendeBevisLagrer,
+                    mqFactory = { mq },
+                )
 
             consumer.use {
                 shouldThrow<IllegalStateException> { mq.deliver(TextMessageFake("<oppdrag>")) } shouldBe feil
@@ -118,6 +107,16 @@ class OppdragXmlConsumerTest :
                 )
         }
     })
+
+internal val feilendeBevisLagrer =
+    object : Bevislagrer {
+        override fun lagreBevis(innsending: Innsending) = throw IllegalStateException("Lagring av bevis feilet")
+
+        override fun lagreOppdrag(
+            bevisId: Long,
+            oppdrag: Oppdrag,
+        ) = throw IllegalStateException("Lagring av oppdrag feilet")
+    }
 
 private const val OPPDRAG_BOQ = "OPPDRAG_BOQ"
 

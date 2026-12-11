@@ -5,8 +5,9 @@ import java.time.Instant
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.JMSContext
 import jakarta.jms.TextMessage
-import libs.log.Log
-import libs.log.secureLog
+import libs.log.open
+import libs.log.openLogger
+import libs.log.sensitive
 import libs.mq.DefaultMQ
 import libs.mq.DefaultMQConsumer
 import libs.mq.DefaultMQProducer
@@ -16,8 +17,9 @@ import libs.oppdrag.Oppdrag
 
 internal class OppdragXmlConsumer(
     config: Map<String, String>,
+    private val bevislagrer: Bevislagrer,
     private val oppdragslyttere: List<InternOppdragslytter> = emptyList(),
-    mqFactory: (MQConfig) -> MQ = ::DefaultMQ,
+    mqFactory: (MQConfig) -> MQ = { DefaultMQ(it, openLogger(OppdragXmlConsumer::class)) },
 ) : AutoCloseable {
     private val mqConfig =
         MQConfig(
@@ -31,50 +33,48 @@ internal class OppdragXmlConsumer(
 
     private val mq = mqFactory(mqConfig)
     private val queueName = config.configFor("OPPDRAGSMOTTAK_MQ_QUEUE")
-    private val consumer = DefaultMQConsumer(mq, MQQueue(queueName), ::onMessage)
-    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queueName}_BOQ"))
+    private val consumer = DefaultMQConsumer(mq, MQQueue(queueName), open, ::onMessage)
+    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queueName}_BOQ"), open)
 
     fun start() {
         consumer.start()
-        Log.info("Oppdragsmottak startet og lytter på kø: $queueName")
+        open.info("Oppdragsmottak startet og lytter på kø: $queueName")
     }
 
     override fun close() {
         consumer.close()
-        Log.info("Oppdragsmottak avsluttet lytting på kø: $queueName")
+        open.info("Oppdragsmottak avsluttet lytting på kø: $queueName")
     }
 
     private fun onMessage(
         message: TextMessage,
         context: JMSContext,
     ) {
-        val xml = message.text
+        val innsending =
+            Innsending(
+                xml = message.text,
+                id = message.jmsMessageID,
+                tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
+            )
 
         runCatching {
-            val innsending =
-                Innsending(
-                    xml = xml,
-                    id = message.jmsMessageID,
-                    tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
-                )
-            val oppdrag = Oppdrag.fraXml(innsending.xml)
-            oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
-            when (oppdrag) {
-                is Oppdrag.UgyldigOppdrag -> throw oppdrag.feil
-                is Oppdrag.UgyldigKombinasjon -> throw oppdrag.feil
-                is Oppdrag.Simulering -> error("Kan ikke motta simulering via MQ")
-                is Oppdrag.Utbetaling -> Unit
-            }
-        }.onFailure {
-            Log.error("Oppdragsmottak feilet. Sender meldingen til BOQ")
-            errorProducer.produce(xml, context)
-            secureLog.error(
-                "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, feiltype: {}, feilmelding: {}, XML: {}",
+            bevislagrer.lagreBevis(innsending)
+        }.onFailure { feil ->
+            open.error("Lagring av oppdragsbevis feilet. Sender meldingen til BOQ")
+            errorProducer.produce(innsending.xml, context)
+            sensitive.error(
+                "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, XML: {}",
                 message.jmsMessageID,
-                it.javaClass.name,
-                it.message,
-                xml,
+                innsending.xml,
+                feil,
             )
+        }.onSuccess { bevisId ->
+            val oppdrag = Oppdrag.fraXml(innsending.xml)
+            runCatching { bevislagrer.lagreOppdrag(bevisId, oppdrag) }.onFailure { feil ->
+                open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
+                sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
+            }
+            oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
         }
     }
 }

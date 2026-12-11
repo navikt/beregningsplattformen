@@ -9,8 +9,8 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import libs.log.appLog
-import libs.log.secureLog
+import libs.log.open
+import libs.log.sensitive
 import libs.tokenclient.AzureToken
 import libs.tokenclient.AzureTokenClient
 import libs.tokenclient.TokenProviderUnavailable
@@ -42,12 +42,12 @@ internal class SkattekortKlient(
             }
 
         if (!respons.status.isSuccess()) {
-            appLog.warn("Bestilling av skattekort feilet med status: ${respons.status.value}")
+            open.warn("Bestilling av skattekort feilet med status: ${respons.status.value}")
             throw IllegalStateException("Feil ved bestilling av skattekort: HTTP ${respons.status.value}")
         }
 
-        appLog.info("Bestilling av skattekort vellykket med status: ${respons.status.value}")
-        secureLog.info("Bestilte skattekort for ${request.personIdent} for år ${request.aar}")
+        open.info("Bestilling av skattekort vellykket med status: ${respons.status.value}")
+        sensitive.info("Bestilte skattekort for ${request.personIdent} for år ${request.aar}")
     }
 }
 

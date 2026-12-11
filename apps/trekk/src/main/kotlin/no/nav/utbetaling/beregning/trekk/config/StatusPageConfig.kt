@@ -20,7 +20,8 @@ import io.ktor.server.request.path
 import io.ktor.server.response.respondText
 import libs.authorization.AuthorizationException
 import libs.kotlinx.KotlinxJson
-import libs.log.Log
+import libs.log.open
+import libs.log.sensitive
 
 fun Application.statusPageConfig() {
     install(StatusPages) {
@@ -43,7 +44,8 @@ fun Application.statusPageConfig() {
                         "Forespørselen må sendes som JSON",
                     )
                 else -> {
-                    Log.error("En teknisk feil har oppstått")
+                    open.error("En teknisk feil har oppstått. Sjekk Team Logs")
+                    sensitive.error("En teknisk feil har oppstått", cause)
                     call.respondApiError(
                         HttpStatusCode.InternalServerError,
                         "En teknisk feil har oppstått",

@@ -29,6 +29,32 @@ internal class TrekkOppslagTest :
     FunSpec({
         extensions(PostgresListener)
 
+        test("returnerer tom liste når debitoren ikke har vedtak") {
+            val dataSource = PostgresListener.dataSource
+            val service = TrekkService(dataSource, clock = Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneId.of("Europe/Oslo")))
+
+            service.hentTrekkForBruker("syntetisk-fodselsnummer-uten-vedtak") shouldBe emptyList()
+        }
+
+        test("beholder gjeldende vedtak med periode uten fagområder") {
+            val dataSource = PostgresListener.dataSource
+            val idag = LocalDate.of(2026, 12, 1)
+            val service = TrekkService(dataSource, clock = Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneId.of("Europe/Oslo")))
+            val bruker = "syntetisk-fodselsnummer-uten-fagomraader"
+
+            dataSource.lagreOppslagVedtak(
+                eksternTrekkId = 89999,
+                debitorId = bruker,
+                perioder = listOf(TestTrekkperiode(idag, null)),
+            )
+
+            val vedtak = service.hentTrekkForBruker(bruker)
+
+            vedtak.map { it.eksternTrekkId } shouldContainExactly listOf(89999)
+            vedtak.single().trekkperioder shouldBe listOf(TrekkperiodeResponse(idag, null, BigDecimal("100.00"), "M"))
+            vedtak.single().fagomraader shouldBe emptyList()
+        }
+
         test("henter alle gjeldende vedtak for brukeren med aktive perioder") {
             val dataSource = PostgresListener.dataSource
             val idag = LocalDate.of(2026, 12, 1)
@@ -42,6 +68,7 @@ internal class TrekkOppslagTest :
                 perioder =
                     listOf(
                         TestTrekkperiode(idag, idag),
+                        TestTrekkperiode(idag.minusDays(1), idag),
                         TestTrekkperiode(idag.minusDays(2), idag.minusDays(1)),
                         TestTrekkperiode(idag.plusDays(1), null),
                     ),
@@ -87,7 +114,11 @@ internal class TrekkOppslagTest :
 
             vedtak.map { it.eksternTrekkId } shouldContainExactly listOf(90001, 90002)
             vedtak[0].gyldigTom shouldBe idag
-            vedtak[0].trekkperioder shouldBe listOf(TrekkperiodeResponse(idag, idag, BigDecimal("100.00"), "M"))
+            vedtak[0].trekkperioder shouldContainExactly
+                listOf(
+                    TrekkperiodeResponse(idag, idag, BigDecimal("100.00"), "M"),
+                    TrekkperiodeResponse(idag.minusDays(1), idag, BigDecimal("100.00"), "M"),
+                )
             vedtak[0].fagomraader shouldContainExactly listOf(TrekkFagomraadeResponse("AAP"), TrekkFagomraadeResponse("PEN"))
             vedtak[1].gyldigTom shouldBe null
             vedtak[1].trekkperioder.map { it.datoFom } shouldContainExactly listOf(idag.minusDays(1), idag)
@@ -108,7 +139,7 @@ private fun DataSource.lagreOppslagVedtak(
     perioder: List<TestTrekkperiode> = emptyList(),
     fagomraader: List<String> = emptyList(),
 ) {
-    transaction { session ->
+    transaction(readOnly = false) { session ->
         val vedtakId =
             checkNotNull(
                 TrekkvedtakRepository().insertTrekkvedtak(

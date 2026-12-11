@@ -56,7 +56,6 @@ internal class TrekkServiceTest :
                         ),
                     fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(kodeFagomraade = "PEN", feilRegFagomraade = "J"))),
                 )
-
             val plan = TrekkvedtakEndringsplanlegger().planlegg(mottatt)
 
             plan shouldBe
@@ -848,7 +847,7 @@ internal class TrekkServiceTest :
                     val annenService = TrekkService(annenTidssone)
                     annenService.lagEllerOppdaterTrekkvedtak(trekk, annenService.lagreTrekkvedtakBevis("bevis"))
 
-                    annenTidssone.transaction { tx ->
+                    annenTidssone.transaction(readOnly = false) { tx ->
                         listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").forEach { tabell ->
                             tx
                                 .createQuery("SELECT tidspkt_reg FROM $tabell")
@@ -911,10 +910,10 @@ private fun lagTrekk(): Trekk =
             ),
     )
 
-private fun DataSource.hentVedtak(trekk: Trekk): Trekkvedtak = transaction { TrekkvedtakRepository().findByEksternTrekkId(requireNotNull(trekk.trekkvedtakId), it) }.shouldNotBeNull()
+private fun DataSource.hentVedtak(trekk: Trekk): Trekkvedtak = transaction(readOnly = false) { TrekkvedtakRepository().findByEksternTrekkId(requireNotNull(trekk.trekkvedtakId), it) }.shouldNotBeNull()
 
 private fun DataSource.lagreGrunnlag(trekk: Trekk): Trekkvedtak {
-    transaction { tx ->
+    transaction(readOnly = false) { tx ->
         val id = checkNotNull(TrekkvedtakRepository().insertTrekkvedtak(trekk.toTrekkVedtak(), tx))
         val satstype = SatsType.valueOf(trekk.kodeTrekkAlternativ.takeLast(1))
         trekk.perioder.periode.forEach { TrekkperiodeRepository().insertTrekkperiode(it.toTrekkperiode(id, satstype), tx) }
@@ -929,7 +928,7 @@ private fun DataSource.lagreGrunnlag(trekk: Trekk): Trekkvedtak {
 }
 
 private fun DataSource.historikk(): List<String> =
-    transaction { tx ->
+    transaction(readOnly = false) { tx ->
         tx
             .createQuery("SELECT trekkvedtak FROM trekkvedtak_historikk ORDER BY id")
             .map { resultSet, _ -> resultSet.getString("trekkvedtak") }
@@ -937,7 +936,7 @@ private fun DataSource.historikk(): List<String> =
     }
 
 private fun DataSource.hentBeviskobling(bevisId: Long): Long? =
-    transaction { tx ->
+    transaction(readOnly = false) { tx ->
         tx
             .createQuery("SELECT trekkvedtak_id FROM trekkvedtak_historikk WHERE id = :id")
             .bind("id", bevisId)
@@ -947,7 +946,7 @@ private fun DataSource.hentBeviskobling(bevisId: Long): Long? =
     }
 
 private fun DataSource.antallRader(): List<Int> =
-    transaction { tx ->
+    transaction(readOnly = false) { tx ->
         listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").map { tabell ->
             tx
                 .createQuery("SELECT COUNT(*) AS antall FROM $tabell")

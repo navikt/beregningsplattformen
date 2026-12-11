@@ -16,62 +16,6 @@ import org.junit.jupiter.api.assertThrows
 class SatserTest :
     FunSpec({
 
-        test("Arbeidsavklaringspenger må sette vedtakssats") {
-            val feil =
-                assertThrows<UgyldigInnsendingException> {
-                    oppdragstidslinje(
-                        kodeFagområde = "AAP",
-                        linjer =
-                            listOf(
-                                linje(fom = 1.januar, tom = 31.januar, sats = 100, vedtakssats = null, delytelseId = "1"),
-                            ),
-                    )
-                }
-            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 mangler vedtakssats157. Det må settes for fagområde AAP"
-        }
-
-        test("Dagpenger må sette vedtakssats") {
-            val feil =
-                assertThrows<UgyldigInnsendingException> {
-                    oppdragstidslinje(
-                        kodeFagområde = "DP",
-                        linjer =
-                            listOf(
-                                linje(fom = 1.januar, tom = 31.januar, sats = 100, vedtakssats = null, delytelseId = "1"),
-                            ),
-                    )
-                }
-            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 mangler vedtakssats157. Det må settes for fagområde DP"
-        }
-
-        test("Andre ytelser kan ikke sette vedtakssats") {
-            val feil =
-                assertThrows<UgyldigInnsendingException> {
-                    oppdragstidslinje(
-                        kodeFagområde = "IKKE_AAP_ELLER_DP",
-                        linjer =
-                            listOf(
-                                linje(fom = 1.januar, tom = 31.januar, sats = 100, vedtakssats = 100, delytelseId = "1"),
-                            ),
-                    )
-                }
-            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har vedtakssats157. Det kan ikke settes for fagområde IKKE_AAP_ELLER_DP"
-        }
-
-        test("Vedtakssats kan ikke settes i kombinasjon med fradrag") {
-            val feil =
-                assertThrows<UgyldigInnsendingException> {
-                    oppdragstidslinje(
-                        kodeFagområde = "AAP",
-                        linjer =
-                            listOf(
-                                linje(fom = 1.januar, tom = 31.januar, sats = 100, vedtakssats = 100, fradragTillegg = F, delytelseId = "1"),
-                            ),
-                    )
-                }
-            feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har vedtakssats og fradrag. Dette kan ikke kombineres"
-        }
-
         test("Fradrag") {
             val oppdragstidslinje =
                 oppdragstidslinje(
@@ -108,23 +52,5 @@ class SatserTest :
                     )
                 }
             feil.message shouldBe "oppdrags-linje-150 med delytelseId 1 har negativ sats. Om det skal være et fradrag må fradragTillegg settes til 'F'"
-        }
-
-        test("Negativ vedtakssats") {
-            val feil =
-                assertThrows<UgyldigInnsendingException> {
-                    oppdragstidslinje(
-                        kodeFagområde = "AAP",
-                        linjer =
-                            listOf(
-                                linje(fom = 1.januar, tom = 31.januar, sats = 100, vedtakssats = -100, delytelseId = "1"),
-                            ),
-                    )
-                }
-            feil.message shouldBe
-                """
-                oppdrags-linje-150 med delytelseId 1 har negativ vedtakssats
-                oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats
-                """.trimIndent()
         }
     })

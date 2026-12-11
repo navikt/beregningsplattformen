@@ -13,9 +13,15 @@ internal class TransactionProvider(
 ) {
     private val jdbi = Jdbi.create(dataSource).installPlugin(KotlinPlugin())
 
-    fun <T> transaction(operation: (Handle) -> T): T =
+    fun <T> transaction(
+        readOnly: Boolean,
+        operation: (Handle) -> T,
+    ): T =
         try {
-            jdbi.inTransaction<T, Exception> { handle -> operation(handle) }
+            jdbi.withHandle<T, Exception> { handle ->
+                handle.setReadOnly(readOnly)
+                handle.inTransaction<T, Exception> { tx -> operation(tx) }
+            }
         } catch (exception: JdbiException) {
             throw exception.findSqlException() ?: exception
         }

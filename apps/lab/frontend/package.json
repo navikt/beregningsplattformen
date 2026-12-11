@@ -15,7 +15,7 @@
 		"pnpm:resolve": "node scripts/resolve-pnpm-version.mjs"
 	},
 	"dependencies": {
-		"@nais/apm": "0.7.3",
+		"@nais/apm": "0.7.5",
 		"@navikt/aksel-icons": "8.23.1",
 		"@navikt/ds-css": "8.23.1",
 		"@navikt/ds-react": "8.23.1",
@@ -23,26 +23,26 @@
 		"lz-string": "1.5.0",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
-		"react-router-dom": "7.18.6",
+		"react-router-dom": "7.18.7",
 		"swr": "2.5.1",
 		"zod": "4.6.7",
 		"zustand": "5.1.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.8",
+		"@biomejs/biome": "2.6.9",
 		"@navikt/aksel-stylelint": "8.23.1",
-		"@types/node": "26.6.6",
-		"@types/react": "19.3.0",
+		"@types/node": "26.6.11",
+		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "6.3.0",
 		"husky": "9.1.7",
-		"lint-staged": "17.6.2",
-		"msw": "3.0.7",
+		"lint-staged": "17.6.3",
+		"msw": "3.0.8",
 		"stylelint": "17.16.0",
 		"stylelint-config-standard": "40.0.0",
 		"typescript": "7.0.2",
-		"vite": "8.3.8",
-		"vitest": "5.1.1"
+		"vite": "8.4.0",
+		"vitest": "5.1.2"
 	},
 	"msw": {
 		"workerDirectory": [

@@ -3,7 +3,7 @@ package no.nav.utbetaling.beregning.beregningsplattform
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopping
-import libs.log.Log
+import io.ktor.server.application.log
 
 import no.nav.utbetaling.beregning.beregningsplattform.config.ApplicationState
 import no.nav.utbetaling.beregning.beregningsplattform.config.PropertiesConfig
@@ -24,11 +24,11 @@ internal fun Application.prodApplication(applicationState: ApplicationState) {
         )
 
     monitor.subscribe(ApplicationStarted) {
-        Log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
+        log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
         oppdragsmottak.start()
     }
     monitor.subscribe(ApplicationStopping) {
-        Log.info("Beregningsplattform applikasjonen stopper")
+        log.info("Beregningsplattform applikasjonen stopper")
         oppdragsmottak.stop()
     }
 }

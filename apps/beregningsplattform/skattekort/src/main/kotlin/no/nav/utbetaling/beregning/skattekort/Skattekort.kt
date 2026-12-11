@@ -3,8 +3,7 @@ package no.nav.utbetaling.beregning.skattekort
 import io.ktor.client.plugins.logging.LogLevel
 import libs.http.HttpClientFactory
 import libs.kotlinx.KotlinxJson
-import libs.log.Log
-import libs.log.httpLog
+import libs.log.open
 import libs.tokenclient.AzureTokenClient
 import org.jdbi.v3.core.Handle
 
@@ -22,12 +21,12 @@ class Skattekort(
     private val skattekortScope = config.configFor("SKATTEKORT_API_SCOPE")
 
     init {
-        Log.info("Kjører migreringer for skattekort")
+        open.info("Kjører migreringer for skattekort")
         migrate("skattekort", "classpath:db/migration/skattekort")
-        Log.info("Migreringer for skattekort er fullført")
+        open.info("Migreringer for skattekort er fullført")
     }
 
-    private val httpKlient = HttpClientFactory.new(KotlinxJson, httpLog, logLevel = LogLevel.NONE)
+    private val httpKlient = HttpClientFactory.new(KotlinxJson, logger = open, logLevel = LogLevel.NONE)
 
     internal val service =
         SkattekortService(

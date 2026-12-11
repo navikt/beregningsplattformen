@@ -89,7 +89,7 @@ object Tracing {
                 block(span)
             }
         } catch (e: Exception) {
-            span.setStatus(StatusCode.ERROR, "Error: ${e.message}")
+            span.setStatus(StatusCode.ERROR)
             throw e
         } finally {
             span.end()

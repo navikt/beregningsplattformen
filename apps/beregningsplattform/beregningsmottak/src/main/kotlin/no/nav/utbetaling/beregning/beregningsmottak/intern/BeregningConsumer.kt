@@ -5,7 +5,7 @@ import java.time.Instant
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.TextMessage
 import libs.kotlinx.KotlinxJson
-import libs.log.Log
+import libs.log.open
 import libs.mq.DefaultMQ
 import libs.mq.DefaultMQConsumer
 import libs.mq.DefaultMQProducer
@@ -33,14 +33,14 @@ internal class BeregningConsumer(
             password = config.configFor("BEREGNINGSMOTTAK_MQ_PASSWORD"),
         )
 
-    private val mq = DefaultMQ(mqConfig)
+    private val mq = DefaultMQ(mqConfig, open)
     private val queuenavn = config.configFor("BEREGNINGSMOTTAK_MQ_QUEUE")
-    private val consumer = DefaultMQConsumer(mq, MQQueue(queuenavn), ::onMessage)
-    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queuenavn}_BOQ"))
+    private val consumer = DefaultMQConsumer(mq, MQQueue(queuenavn), open, ::onMessage)
+    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queuenavn}_BOQ"), open)
     private val lockProducer = StormaskinLockProducer(mq)
 
     fun start() {
-        Log.info("Starter ikke beregningsmottak sin MQ-consumer ennå")
+        open.info("Starter ikke beregningsmottak sin MQ-consumer ennå")
         consumer.start()
     }
 
@@ -81,10 +81,10 @@ internal class BeregningConsumer(
             }
             stormaskinberegningMelding
         }.onFailure {
-            Log.error("Beregningsmottak feilet ${it.message}")
+            open.error("Beregningsmottak feilet", it)
             persisteringsLytter.nyStormaskinberegningsmeldingFeil(message.text, it.message ?: "Ukjent feil", message.jmsMessageID, Instant.ofEpochMilli(message.jmsTimestamp))
         }.onSuccess {
-            Log.info("Beregningsdata motatt")
+            open.info("Beregningsdata motatt")
             persisteringsLytter.nyStormaskinberegningsmelding(message.text, it.beregninger ?: emptyList(), message.jmsMessageID, Instant.ofEpochMilli(message.jmsTimestamp))
             it.beregninger?.forEach { beregningsdata ->
                 beregningslyttere.forEach {

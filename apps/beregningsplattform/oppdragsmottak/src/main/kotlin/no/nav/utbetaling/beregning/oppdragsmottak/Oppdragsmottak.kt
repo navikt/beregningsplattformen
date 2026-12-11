@@ -3,16 +3,18 @@ package no.nav.utbetaling.beregning.oppdragsmottak
 import java.time.Instant
 
 import io.micrometer.core.instrument.MeterRegistry
-import libs.log.Log
+import libs.log.open
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
 import libs.oppdrag.Oppdragstidslinje
 import org.jdbi.v3.core.Handle
 
-import no.nav.utbetaling.beregning.oppdragsmottak.intern.DatabaseLytter
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.DatabaseBevislagrer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.MetricsLytter
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.NoopBevislagrer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragXmlConsumer
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.OppdragsmottakRepository
+import no.nav.utbetaling.beregning.oppdragsmottak.intern.UgyldigOppdragLoggeLytter
 import no.nav.utbetaling.beregning.oppdragsmottak.intern.somIntern
 
 class Oppdragsmottak(
@@ -24,21 +26,22 @@ class Oppdragsmottak(
 ) {
     init {
         migrate?.let {
-            Log.info("Kjører migreringer for oppdragsmottak")
+            open.info("Kjører migreringer for oppdragsmottak")
             it("oppdragsmottak", "classpath:db/migration/oppdragmottak")
-            Log.info("Migreringer for oppdragsmottak er fullført")
+            open.info("Migreringer for oppdragsmottak er fullført")
         }
     }
 
     private val interneOppdragslyttere =
         listOfNotNull(
             MetricsLytter(meterRegistry),
-            transaction?.let(::DatabaseLytter),
+            UgyldigOppdragLoggeLytter,
         ) + oppdragslyttere.map(Oppdragslytter::somIntern)
 
     private val oppdragXmlConsumer =
         OppdragXmlConsumer(
             config = config,
+            bevislagrer = transaction?.let(::DatabaseBevislagrer) ?: NoopBevislagrer,
             oppdragslyttere = interneOppdragslyttere,
         )
 
