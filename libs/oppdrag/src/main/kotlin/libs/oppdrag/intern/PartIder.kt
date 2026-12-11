@@ -1,7 +1,7 @@
 package libs.oppdrag.intern
 
-import libs.oppdrag.Organisasjonsnummer
-import libs.oppdrag.Personidentifikator
+import domene.identifikator.Organisasjonsnummer
+import domene.identifikator.Personidentifikator
 import libs.oppdrag.SamhandlerId
 
 internal fun String.samhandlerId() = SamhandlerId(this).takeIf { this.matches(samhandlerRegex) }
