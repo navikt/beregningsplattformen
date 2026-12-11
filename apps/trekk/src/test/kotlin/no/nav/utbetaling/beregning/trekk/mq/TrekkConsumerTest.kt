@@ -266,7 +266,7 @@ internal class TrekkConsumerIntegrasjonTest :
             oppsett.consumer.use {
                 oppsett.leverMelding(oppsett.melding(innhold))
 
-                val vedtak = datakilde.transaction { TrekkvedtakRepository().findByEksternTrekkId(1234L, it) }.shouldNotBeNull()
+                val vedtak = datakilde.transaction(readOnly = true) { TrekkvedtakRepository().findByEksternTrekkId(1234L, it) }.shouldNotBeNull()
                 vedtak.trekkstatus shouldBe Trekkstatus.LOPE
                 vedtak.gyldigTom shouldBe LocalDate.of(9999, 12, 31)
                 vedtak.trekkperioder.single().let { lagretPeriode ->
@@ -275,7 +275,7 @@ internal class TrekkConsumerIntegrasjonTest :
                     lagretPeriode.satstype shouldBe SatsType.M
                 }
                 vedtak.fagomraader.single().fagomraadeKode shouldBe "AAP"
-                datakilde.transaction { tx ->
+                datakilde.transaction(readOnly = true) { tx ->
                     tx
                         .createQuery("SELECT trekkvedtak, trekkvedtak_id FROM trekkvedtak_historikk")
                         .map { resultSet, _ ->
