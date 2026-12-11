@@ -17,7 +17,7 @@ import no.nav.utbetaling.beregning.beregningsplattform.config.loadEnv
 fun main() {
     embeddedServer(
         factory = Netty,
-        environment = applicationEnvironment { log = openLogger("apps.besegningsplattform.application") },
+        environment = applicationEnvironment { log = openLogger("apps.beregningsplattform.application") },
         configure = { connector { port = 8080 } },
         module = Application::beregningsplattform,
     ).start(true)

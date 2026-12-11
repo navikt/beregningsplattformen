@@ -60,7 +60,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     val azureConfig = PropertiesConfig.azureAdProperties.toTokenValidationConfig()
     installAzureAuthentication(azureConfig)
 
-    val authClientLogger = openLogger("auth-client")
+    val authClientLogger = openLogger("apps.beregningsplattform.tokenclient")
     val authHttpKlient = HttpClientFactory.new(KotlinxJson, authClientLogger)
     val azureTokenClient =
         AzureTokenClient(

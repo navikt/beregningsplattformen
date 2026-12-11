@@ -50,7 +50,7 @@ internal fun Application.installContentNegotiation() {
 
 internal fun Application.installAzureAuthentication(tokenValidationConfig: TokenValidationConfig) {
     install(Authentication) {
-        jwt(AuthenticationProviderNames.AZURE, tokenValidationConfig, openLogger("auth-provider"))
+        jwt(AuthenticationProviderNames.AZURE, tokenValidationConfig, openLogger("apps.beregningsplattform.api.authentication"))
     }
 }
 
