@@ -52,7 +52,7 @@ class OutboxTransactionIsolationTest : FunSpec() {
     private val requestGate = AtomicReference<OutboxRequestGate?>()
 
     init {
-        test("(threadlocal) sekvensielle outbox-arbeidere bruker hver sin transaksjon og fullfører hver sin rad") {
+        test("(threadlocal, uten samtidighet) sekvensielle outbox-arbeidere bruker hver sin transaksjon og fullfører hver sin rad") {
             val jdbi =
                 Jdbi
                     .create(dataSource)
