@@ -7,6 +7,7 @@ import jakarta.jms.JMSContext
 import jakarta.jms.JMSProducer
 import jakarta.jms.Message
 import jakarta.jms.TextMessage
+import org.slf4j.helpers.NOPLogger
 
 class TransactionalTestMQ(
     private val observer: EventObserver? = null,
@@ -16,7 +17,7 @@ class TransactionalTestMQ(
     var sendFailure: RuntimeException? = null
     var commitFailure: RuntimeException? = null
 
-    private val defaultMQ = DefaultMQ(MQConfig("localhost", 1414, "TEST", "TEST", "test", "test"))
+    private val defaultMQ = DefaultMQ(MQConfig("localhost", 1414, "TEST", "TEST", "test", "test"), NOPLogger.NOP_LOGGER)
     private val consumer = JMSConsumerFake()
     private val receiveContext: JMSContext = TestContext()
     private var contextRequested = false

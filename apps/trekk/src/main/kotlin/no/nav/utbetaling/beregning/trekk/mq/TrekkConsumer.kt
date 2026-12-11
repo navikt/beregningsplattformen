@@ -27,8 +27,8 @@ class TrekkConsumer(
     listenerQueue: MQQueue,
     errorQueue: MQQueue,
 ) : AutoCloseable {
-    private val consumer = DefaultMQConsumer(mq, listenerQueue, ::onMessage)
-    private val errorProducer = DefaultMQProducer(mq, errorQueue)
+    private val consumer = DefaultMQConsumer(mq, listenerQueue, open, ::onMessage)
+    private val errorProducer = DefaultMQProducer(mq, errorQueue, open)
 
     fun start() {
         consumer.start()

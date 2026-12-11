@@ -6,6 +6,7 @@ import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.JMSContext
 import jakarta.jms.TextMessage
 import libs.log.open
+import libs.log.openLogger
 import libs.log.sensitive
 import libs.mq.DefaultMQ
 import libs.mq.DefaultMQConsumer
@@ -18,7 +19,7 @@ internal class OppdragXmlConsumer(
     config: Map<String, String>,
     private val bevislagrer: Bevislagrer,
     private val oppdragslyttere: List<InternOppdragslytter> = emptyList(),
-    mqFactory: (MQConfig) -> MQ = ::DefaultMQ,
+    mqFactory: (MQConfig) -> MQ = { DefaultMQ(it, openLogger(OppdragXmlConsumer::class)) },
 ) : AutoCloseable {
     private val mqConfig =
         MQConfig(
@@ -32,8 +33,8 @@ internal class OppdragXmlConsumer(
 
     private val mq = mqFactory(mqConfig)
     private val queueName = config.configFor("OPPDRAGSMOTTAK_MQ_QUEUE")
-    private val consumer = DefaultMQConsumer(mq, MQQueue(queueName), ::onMessage)
-    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queueName}_BOQ"))
+    private val consumer = DefaultMQConsumer(mq, MQQueue(queueName), open, ::onMessage)
+    private val errorProducer = DefaultMQProducer(mq, MQQueue("${queueName}_BOQ"), open)
 
     fun start() {
         consumer.start()
