@@ -5,6 +5,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -33,23 +36,73 @@ import io.ktor.client.request.post
 import io.ktor.http.HttpStatusCode
 import libs.jdbc.Jdbc
 import libs.jdbc.JdbcConfig
+import org.jdbi.v3.core.Handle
+import org.jdbi.v3.core.HandleScope
+import org.jdbi.v3.core.Jdbi
+import org.jdbi.v3.core.kotlin.KotlinPlugin
+import org.jdbi.v3.core.kotlin.inCoroutineContext
+import org.jdbi.v3.core.kotlin.inTransactionUnchecked
 import org.testcontainers.containers.PostgreSQLContainer
 
-import no.nav.utbetaling.beregning.beregningsplattform.TransactionProvider
+class OutboxTransactionIsolationTest : FunSpec() {
+    private val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
+    private val remoteService = WireMockServer(wireMockConfig().dynamicPort())
+    private lateinit var dataSource: HikariDataSource
+    private lateinit var httpClient: HttpClient
+    private val requestGate = AtomicReference<OutboxRequestGate?>()
 
-class OutboxTransactionIsolationTest :
-    FunSpec({
-        val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
-        val remoteService = WireMockServer(wireMockConfig().dynamicPort())
-        lateinit var dataSource: HikariDataSource
-        lateinit var provider: TransactionProvider
-        lateinit var httpClient: HttpClient
-        val requestGate = AtomicReference<OutboxRequestGate?>()
+    init {
+        test("(threadlocal) sekvensielle outbox-arbeidere bruker hver sin transaksjon og fullfører hver sin rad") {
+            val jdbi =
+                Jdbi
+                    .create(dataSource)
+                    .installPlugin(KotlinPlugin())
+                    .apply { handleScope = HandleScope.threadLocal() }
+            val first = processNextOutboxRow(jdbi, dataSource, httpClient, remoteService.baseUrl(), "A")
+            val second = processNextOutboxRow(jdbi, dataSource, httpClient, remoteService.baseUrl(), "B")
+
+            first.unitOfWorkId shouldBe 1
+            second.unitOfWorkId shouldBe 2
+            second.transactionId shouldNotBe first.transactionId
+            first.inheritedUnitOfWorkId shouldBe null
+            second.inheritedUnitOfWorkId shouldBe null
+            first.completionVisibleAfterReturn shouldBe true
+            second.completionVisibleAfterReturn shouldBe true
+            outboxCompletion(dataSource) shouldBe listOf(1 to true, 2 to true)
+            remoteService.verify(postRequestedFor(urlEqualTo("/units/1")).withHeader("X-Outbox-Worker", equalTo("A")))
+            remoteService.verify(postRequestedFor(urlEqualTo("/units/2")).withHeader("X-Outbox-Worker", equalTo("B")))
+        }
+
+        test("(threadlocal) outbox-arbeidere på samme tråd må ikke dele transaksjon mens HTTP-kallet suspenderer") {
+            val jdbi =
+                Jdbi
+                    .create(dataSource)
+                    .installPlugin(KotlinPlugin())
+                    .apply { handleScope = HandleScope.threadLocal() }
+
+            assertConcurrentOutboxIsolation(
+                jdbi = jdbi,
+                workerContext = EmptyCoroutineContext,
+                httpContext = { EmptyCoroutineContext },
+            )
+        }
+
+        test("(korutinescope) isolerer outbox-arbeidere på samme tråd mens HTTP-kallet suspenderer") {
+            val jdbi =
+                Jdbi
+                    .create(dataSource)
+                    .installPlugin(KotlinPlugin(enableCoroutineSupport = true))
+
+            assertConcurrentOutboxIsolation(
+                jdbi = jdbi,
+                workerContext = jdbi.inCoroutineContext(),
+                httpContext = { handle -> jdbi.inCoroutineContext(handle) },
+            )
+        }
 
         beforeSpec {
             postgres.start()
             dataSource = Jdbc.initialize(JdbcConfig(postgres.jdbcUrl, postgres.username, postgres.password))
-            provider = TransactionProvider(dataSource)
             dataSource.connection.use { connection ->
                 connection.createStatement().use { statement ->
                     statement.execute(
@@ -100,71 +153,75 @@ class OutboxTransactionIsolationTest :
                 }
             }
         }
+    }
 
-        test("sekvensielle outbox-arbeidere bruker hver sin transaksjon og fullfører hver sin rad") {
-            val first = processNextOutboxRow(provider, dataSource, httpClient, remoteService.baseUrl(), "A")
-            val second = processNextOutboxRow(provider, dataSource, httpClient, remoteService.baseUrl(), "B")
+    /**
+     * @param workerContext Konteksten som gis til hver arbeider med async. Jdbis korutinescope gir
+     * hver arbeider sitt eget scope uten et aktivt databasehåndtak, slik at arbeiderne starter hver sin
+     * transaksjon selv om de kjører på samme tråd. EmptyCoroutineContext legger ikke til et slikt
+     * scope, så den trådlokale konfigurasjonen kan gjenbruke den andre arbeiderens databasehåndtak.
+     * Nødvendig for å gjøre test-oppsettet.
+     * @param httpContext Lager konteksten til runBlocking rundt HTTP-kallet fra transaksjonens databasehåndtak.
+     * Jdbis korutinescope knytter databasehåndtaket til HTTP-korutinen og setter og gjenoppretter
+     * det trådlokale håndtaket når kjøringen veksler mellom korutinene. EmptyCoroutineContext legger
+     * ikke til denne håndteringen. Om vi skal tillate bruk av http-klienten eller andre blokkerende
+     * klienter er "runBlocking(httpContext(handle))" magien som får http-klienten til å ikke gå i
+     * beina på andre transaksjoner.
+     */
+    private suspend fun assertConcurrentOutboxIsolation(
+        jdbi: Jdbi,
+        workerContext: CoroutineContext,
+        httpContext: (Handle) -> CoroutineContext,
+    ) {
+        val gate = OutboxRequestGate()
+        requestGate.set(gate)
 
-            first.unitOfWorkId shouldBe 1
-            second.unitOfWorkId shouldBe 2
-            second.transactionId shouldNotBe first.transactionId
-            first.inheritedUnitOfWorkId shouldBe null
-            second.inheritedUnitOfWorkId shouldBe null
-            first.completionVisibleAfterReturn shouldBe true
-            second.completionVisibleAfterReturn shouldBe true
-            outboxCompletion(dataSource) shouldBe listOf(1 to true, 2 to true)
-            remoteService.verify(postRequestedFor(urlEqualTo("/units/1")).withHeader("X-Outbox-Worker", equalTo("A")))
-            remoteService.verify(postRequestedFor(urlEqualTo("/units/2")).withHeader("X-Outbox-Worker", equalTo("B")))
-        }
-
-        test("outbox-arbeider må ikke låne en annen arbeidsenhets transaksjon mens HTTP-kallet suspenderer") {
-            val gate = OutboxRequestGate()
-            requestGate.set(gate)
-
-            val (first, second) =
-                Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
-                    withContext(dispatcher) {
-                        runBlocking {
-                            val secondWorker =
-                                async {
-                                    gate.firstRequestReceived.await()
-                                    try {
-                                        processNextOutboxRow(provider, dataSource, httpClient, remoteService.baseUrl(), "B")
-                                    } finally {
-                                        gate.releaseFirstResponse.countDown()
-                                    }
+        val (first, second) =
+            Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
+                withContext(dispatcher) {
+                    runBlocking {
+                        val secondWorker =
+                            async(workerContext) {
+                                gate.firstRequestReceived.await()
+                                try {
+                                    processNextOutboxRow(jdbi, dataSource, httpClient, remoteService.baseUrl(), "B", httpContext)
+                                } finally {
+                                    gate.releaseFirstResponse.countDown()
                                 }
-                            val firstWorker =
-                                processNextOutboxRow(provider, dataSource, httpClient, remoteService.baseUrl(), "A")
-                            firstWorker to secondWorker.await()
-                        }
+                            }
+                        val firstWorker =
+                            async(workerContext) {
+                                processNextOutboxRow(jdbi, dataSource, httpClient, remoteService.baseUrl(), "A", httpContext)
+                            }
+                        firstWorker.await() to secondWorker.await()
                     }
                 }
+            }
 
-            remoteService.verify(2, postRequestedFor(urlMatching("/units/[0-9]+")))
-            first.threadId shouldBe second.threadId
+        remoteService.verify(2, postRequestedFor(urlMatching("/units/[0-9]+")))
+        first.threadId shouldBe second.threadId
 
-            assertSoftly {
-                withClue("Arbeiderne må hente ulike outbox-rader: A=$first, B=$second") {
-                    first.unitOfWorkId shouldBe 1
-                    second.unitOfWorkId shouldBe 2
-                }
-                withClue("Uavhengige arbeidere må bruke ulike PostgreSQL-transaksjoner") {
-                    second.transactionId shouldNotBe first.transactionId
-                }
-                withClue("Arbeider B må ikke arve en transaksjon merket med outbox-ID-en til arbeider A") {
-                    first.inheritedUnitOfWorkId shouldBe null
-                    second.inheritedUnitOfWorkId shouldBe null
-                }
-                withClue("Fullføringen til arbeider B må være committet før arbeider A fortsetter") {
-                    second.completionVisibleAfterReturn shouldBe true
-                }
-                withClue("Begge arbeidsenhetene i outbox må være fullført etter to vellykkede HTTP-kall") {
-                    outboxCompletion(dataSource) shouldBe listOf(1 to true, 2 to true)
-                }
+        assertSoftly {
+            withClue("Arbeiderne må hente ulike outbox-rader: A=$first, B=$second") {
+                first.unitOfWorkId shouldBe 1
+                second.unitOfWorkId shouldBe 2
+            }
+            withClue("Uavhengige arbeidere må bruke ulike PostgreSQL-transaksjoner") {
+                second.transactionId shouldNotBe first.transactionId
+            }
+            withClue("Arbeider B må ikke arve en transaksjon merket med outbox-ID-en til arbeider A") {
+                first.inheritedUnitOfWorkId shouldBe null
+                second.inheritedUnitOfWorkId shouldBe null
+            }
+            withClue("Fullføringen til arbeider B må være committet før arbeider A fortsetter") {
+                second.completionVisibleAfterReturn shouldBe true
+            }
+            withClue("Begge arbeidsenhetene i outbox må være fullført etter to vellykkede HTTP-kall") {
+                outboxCompletion(dataSource) shouldBe listOf(1 to true, 2 to true)
             }
         }
-    })
+    }
+}
 
 private class OutboxRequestGate {
     val firstRequestReceived = CompletableDeferred<Unit>()
@@ -180,36 +237,40 @@ private data class OutboxWorkResult(
     val completionVisibleAfterReturn: Boolean,
 )
 
-private suspend fun processNextOutboxRow(
-    provider: TransactionProvider,
+private fun processNextOutboxRow(
+    jdbi: Jdbi,
     dataSource: HikariDataSource,
     httpClient: HttpClient,
     remoteUrl: String,
     worker: String,
+    httpContext: (Handle) -> CoroutineContext = { EmptyCoroutineContext },
 ): OutboxWorkResult {
     val result =
-        provider.suspendTransaction {
+        jdbi.inTransactionUnchecked { handle ->
             val inheritedUnitOfWorkId =
-                createQuery("SELECT COALESCE(current_setting('test.outbox_unit_of_work', true), '')")
+                handle.createQuery("SELECT COALESCE(current_setting('test.outbox_unit_of_work', true), '')")
                     .mapTo(String::class.java)
                     .one()
                     .takeIf { it.isNotEmpty() }
             val unitOfWorkId =
-                createQuery(
+                handle.createQuery(
                     "SELECT id FROM coroutine_outbox WHERE NOT completed ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED",
                 ).mapTo(Int::class.java).one()
             if (inheritedUnitOfWorkId == null) {
-                createQuery("SELECT set_config('test.outbox_unit_of_work', :id, true)")
+                handle.createQuery("SELECT set_config('test.outbox_unit_of_work', :id, true)")
                     .bind("id", unitOfWorkId.toString())
                     .mapTo(String::class.java)
                     .one()
             }
-            val transactionId = createQuery("SELECT txid_current()").mapTo(Long::class.java).one()
+            val transactionId = handle.createQuery("SELECT txid_current()").mapTo(Long::class.java).one()
 
-            httpClient.post("$remoteUrl/units/$unitOfWorkId") {
-                header("X-Outbox-Worker", worker)
-            }.status shouldBe HttpStatusCode.OK
-            createUpdate("UPDATE coroutine_outbox SET completed = TRUE WHERE id = :id")
+            // Broen gjenbruker den ytre hendelsesløkken, slik at HTTP-ventingen slipper til den andre korutinen på samme tråd.
+            runBlocking(httpContext(handle)) {
+                httpClient.post("$remoteUrl/units/$unitOfWorkId") {
+                    header("X-Outbox-Worker", worker)
+                }.status shouldBe HttpStatusCode.OK
+            }
+            handle.createUpdate("UPDATE coroutine_outbox SET completed = TRUE WHERE id = :id")
                 .bind("id", unitOfWorkId)
                 .execute() shouldBe 1
             OutboxWorkResult(worker, unitOfWorkId, transactionId, inheritedUnitOfWorkId, Thread.currentThread().threadId(), false)
