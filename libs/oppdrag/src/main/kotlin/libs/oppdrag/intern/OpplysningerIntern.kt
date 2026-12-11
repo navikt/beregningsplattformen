@@ -2,24 +2,24 @@ package libs.oppdrag.intern
 
 import java.time.LocalDate
 
+import domene.identifikator.Gjelder
+import domene.identifikator.RefunderesTil
+import domene.identifikator.UtbetalesTil
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.BehandlendeEnhet
 import libs.oppdrag.Bostedsenhet
 import libs.oppdrag.BrukKjøreplan
 import libs.oppdrag.DelytelseId
-import libs.oppdrag.Gjelder
 import libs.oppdrag.Henvisning
 import libs.oppdrag.Kidnummer
 import libs.oppdrag.Ompostering
 import libs.oppdrag.Opplysning
-import libs.oppdrag.RefunderesTil
 import libs.oppdrag.SaksbehandlerId
 import libs.oppdrag.Sats
 import libs.oppdrag.Skyldner
 import libs.oppdrag.Status
 import libs.oppdrag.StønadId
 import libs.oppdrag.Søknadstype
-import libs.oppdrag.UtbetalesTil
 import libs.oppdrag.Utbetalingsfrekvens
 import libs.oppdrag.VedtakId
 import libs.oppdrag.YtelseKlassekode

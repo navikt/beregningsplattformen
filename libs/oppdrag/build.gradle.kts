@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":libs:domene"))
     api(project(":libs:tid"))
 
     implementation(libs.jackson3.module.kotlin)

@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+import domene.identifikator.Personidentifikator
 import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkType
 import domene.skattekort.Skattekort
@@ -19,7 +20,6 @@ import libs.log.open
 import libs.log.openLogger
 import libs.log.sensitive
 import libs.oppdrag.Oppdragstidslinje
-import libs.oppdrag.Personidentifikator
 import libs.tid.Periode
 import org.slf4j.MDC
 import org.slf4j.MarkerFactory

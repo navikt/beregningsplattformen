@@ -1,9 +1,9 @@
 package libs.oppdrag.intern
 
+import domene.identifikator.Personidentifikator
 import io.kotest.core.spec.style.FunSpec
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.Oppdragstidslinje
-import libs.oppdrag.Personidentifikator
 import libs.oppdrag.hjelpefunksjoner.linje
 import libs.oppdrag.hjelpefunksjoner.oppdragstidslinje
 import libs.oppdrag.hjelpefunksjoner.perPeriode

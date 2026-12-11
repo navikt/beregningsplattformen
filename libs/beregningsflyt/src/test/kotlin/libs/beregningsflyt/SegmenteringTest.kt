@@ -1,5 +1,6 @@
 package libs.beregningsflyt
 
+import domene.identifikator.Personidentifikator
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
@@ -7,7 +8,6 @@ import libs.beregningsflyt.testhjelpere.oppdragstidslinje
 import libs.beregningsflyt.testhjelpere.opplysninger
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.Kidnummer
-import libs.oppdrag.Personidentifikator
 import libs.tid.april
 import libs.tid.februar
 import libs.tid.januar

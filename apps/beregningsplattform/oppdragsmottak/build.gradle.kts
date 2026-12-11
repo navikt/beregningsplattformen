@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":libs:log"))
     api(libs.jdbi.core)
 
+    api(project(":libs:domene"))
     api(project(":libs:oppdrag"))
     testImplementation(testFixtures(project(":libs:mq")))
     testImplementation(libs.hikaricp)

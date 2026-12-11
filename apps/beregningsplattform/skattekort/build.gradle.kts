@@ -12,7 +12,7 @@ dependencies {
     api(libs.jdbi.core)
 
     // Libs
-    implementation(project(":libs:domene"))
+    api(project(":libs:domene"))
     // Bruker api fordi kode som oppretter Skattekort, må kunne sende inn en AzureTokenClient.
     api(project(":libs:token-client"))
     implementation(project(":libs:http"))
