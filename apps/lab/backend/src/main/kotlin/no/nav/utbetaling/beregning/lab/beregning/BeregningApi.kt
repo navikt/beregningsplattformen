@@ -15,15 +15,9 @@ import io.ktor.server.routing.route
 import libs.beregning.fordeler.SkatteKontekst
 import libs.beregningsflyt.Beregningsflyt
 import libs.beregningsflyt.Beregningsgrunnlag
-import libs.log.open
-import libs.log.openLogger
-import libs.log.sensitive
 import libs.oppdrag.Oppdragstidslinje
 import libs.oppdrag.Personidentifikator
 import libs.tid.Periode
-import org.slf4j.MDC
-import org.slf4j.MarkerFactory
-import org.slf4j.event.Level
 
 import no.nav.utbetaling.beregning.lab.beregning.Feilmelding.feilResponse
 
@@ -32,7 +26,6 @@ internal const val API_V1 = "/api/v1"
 internal fun Route.beregningApi() {
     route(API_V1) {
         post("beregn") {
-            TesteteLoggeklasse().logg()
             val beregningsRequest = call.receive<BeregningRequest>()
             val skattekort = beregningsRequest.skattekort
             val trekkvedtak = beregningsRequest.trekk.tilTrekkvedtak()
@@ -121,28 +114,4 @@ private fun SkattekortDTO.tilgjengeligFrikortbeloep(): BigDecimal =
 private fun Oppdragstidslinje.skattekortGjelder(): Personidentifikator? {
     val gjelder = flatMap { (_, opplysninger) -> opplysninger.values.map { it.gjelder?.opplysning } }.distinct()
     return (gjelder.singleOrNull() as? Personidentifikator)?.takeIf { it.identifikator.toLongOrNull() != null }
-}
-
-private class TesteteLoggeklasse {
-    fun logg() {
-        open.info("Dette er åpen logg")
-        open.info("Dette er åpen logg med feilen {}", "fyll", NullPointerException("hemmelig"))
-        sensitive.info("Dette er sensitiv logg")
-        val mdc = MDC.getCopyOfContextMap()
-        MDC.put("hemmelig", "hemmeligverdi")
-        MDC.put("annen", "annenverdi")
-        MDC.put("allowlisted", "jepp")
-        try {
-            openLogger("apps.lab.backend.test").info("Dette er åpen logg med mdc")
-        } finally {
-            MDC.setContextMap(mdc)
-        }
-
-        open
-            .atLevel(Level.INFO)
-            .addKeyValue("enfeil", NullPointerException("hemmelig"))
-            .addKeyValue("ennkey", "envalue")
-            .addMarker(MarkerFactory.getMarker("LAV_MARKER"))
-            .log("Jeg er en test")
-    }
 }
