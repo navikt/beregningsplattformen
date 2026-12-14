@@ -1,14 +1,17 @@
 # Trekk-komponenten
 
-[TrekkService](../apps/trekk/src/main/kotlin/no/nav/utbetaling/beregning/trekk/TrekkService.kt)
+[TrekkService](../apps/trekk/src/main/kotlin/apps/trekk/TrekkService.kt)
 lagrer trekkvedtak fra Oppdrag Z med perioder og fagområder. Trekkvedtaket opprettes eller oppdateres ut fra ekstern `trekkvedtakId`.
+Tjenesten tilbyr også oppslag i gjeldende trekk for en debitor. Den markerer behov for reberegning,
+men utfører ikke selve beregningen.
 
 ## Meldingsflyt og transaksjoner
 
-`TrekkConsumer` lagrer råmeldingen som bevis før JSON dekodes.
+[TrekkConsumer](../apps/trekk/src/main/kotlin/apps/trekk/mq/TrekkConsumer.kt)
+lagrer råmeldingen som bevis før den dekoder JSON.
 `lagreTrekkvedtakBevis` bruker en egen transaksjon og returnerer bevis-IDen.
-Samme JMS-meldingsID gir samme bevis-ID uten å overskrive råmeldingen.
-Ved ny levering forsøkes behandlingen på nytt.
+Samme JMS-meldings-ID gir samme bevis-ID uten å overskrive råmeldingen.
+Dette hindrer duplisering av bevis, men hopper ikke over behandlingen ved ny levering.
 
 ```mermaid
 sequenceDiagram
@@ -30,15 +33,56 @@ sequenceDiagram
     S-->>C: Ferdig
 ```
 
-Feil i trekkvedtaksbehandlingen gir rollback av vedtaksendringer og beviskobling,
-men det separat-lagrede beviset består. Konsumenten sender ugyldige meldinger
-til feilkøen. Andre feil kastes videre slik at MQ-behandlingen kan forsøkes igjen.
+Feil inne i trekkvedtakstransaksjonen gir rollback av vedtaksendringer og beviskobling.
+Beviset består fordi det allerede er lagret i en egen transaksjon.
+Valideringsfeil før vedtakstransaksjonen starter endrer heller ikke lagret vedtak.
+
+Konsumenten skiller mellom ugyldige meldinger og andre feil:
+
+| Feil | Håndtering |
+|---|---|
+| Ugyldig JSON, manglende trekkdata eller valideringsfeil | Send råmeldingen til feilkøen. |
+| SQL-feil med SQLSTATE som begynner med `22` (datafeil) | Send råmeldingen til feilkøen. |
+| Andre feil, inkludert feil ved bevislagring | Kast feilen videre, slik at MQ-transaksjonen får rollback og meldingen kan leveres på nytt. |
+
+Sending til feilkøen bruker samme JMS-transaksjon som mottaket. Hvis sendingen feiler,
+får også mottaket rollback. Feil ved lesing av meldingsinnhold eller manglende JMS-meldings-ID
+stopper behandlingen før beviset lagres.
+
+Databasetransaksjonene og JMS-transaksjonen er separate. Hvis vedtaket er lagret, men MQ-commit
+feiler, kan samme melding bli behandlet igjen. Gjentatt behandling av samme tilstand dupliserer
+ikke vedtak, perioder eller fagområder, men oppdaterer `mottatt`.
+Et bevis som allerede er koblet til et vedtak, kan ikke kobles til et annet vedtak.
+
+## Validering og normalisering
+
+[TrekkValidering](../apps/trekk/src/main/kotlin/apps/trekk/TrekkValidering.kt)
+validerer og normaliserer meldingen før tjenesten starter vedtakstransaksjonen.
+Det gjelder også perioder og fagområder som er markert som feilregistrerte.
+
+| Felt | Regel |
+|---|---|
+| `trekkvedtakId` | Må være oppgitt. |
+| `kodeTrekktype`, `debitorId`, `brukerId` | Kan ikke være tomme eller bare inneholde blanktegn. |
+| `kodeTrekkAlternativ` | Må ha fire tegn. De tre første kan ikke bare være blanktegn. Siste tegn angir satstype: `D`, `M` eller `P`. |
+| `trekkstatus` | Må være `AVSL`, `FULL`, `HVIL`, `KANS` eller `LOPE`. Manglende verdi blir `LOPE`. |
+| `belopSaldo` og periodenes `sats` | Kan ha høyst to desimaler utenom avsluttende nuller. Verdiene normaliseres til to desimaler. Saldo kan være `null`, men sats kan ikke være `null`. |
+| Periodedatoer | Sluttdato kan mangle eller være lik startdatoen, men kan ikke være før startdatoen. Startdato må være unik innenfor meldingen. |
+| `feilRegPeriode`, `feilRegFagomraade` | Må være `J` eller `N`. |
+| `brukerIdPeriode` og `kodeFagomraade` | Kan ikke være tomme eller bare inneholde blanktegn. Fagområdekoder må være unike innenfor meldingen. |
+
+Valideringen godtar små bokstaver i status, satstype og feilregistreringsflagg og gjør dem om
+til store bokstaver. Den godtar tomme lister med perioder og fagområder.
+Duplikatkontrollen gjelder alle rader, også J-markerte rader.
+Hvis `sats` utelates fra JSON, bruker periodemodellen standardverdien `0.00`.
+En eksplisitt `null`-verdi avvises.
 
 ## Opprettelse og oppdatering
 
-Begge bruker `TrekkvedtakEndringsplanlegger` og de samme metodene for å lagre
-perioder og fagområder. Ved opprettelse inneholder planen bare nye rader,
-uten J-markerte rader.
+[TrekkvedtakEndringsplanlegger](../apps/trekk/src/main/kotlin/apps/trekk/TrekkvedtakEndringsplanlegger.kt)
+lager planen både ved opprettelse og oppdatering. `TrekkService` bruker de samme metodene
+for å lagre perioder og fagområder i begge tilfeller.
+Ved opprettelse inneholder planen bare nye rader, uten J-markerte rader.
 
 ```mermaid
 flowchart TD
@@ -56,22 +100,78 @@ flowchart TD
 ```
 
 ## Protokoll mellom Oppdrag Z og trekk-komponenten
-Oppdrag Z sender initielt en batch med alle aktive trekkvedtak med tilhørende gyldige perioder og fagområdetilordninger. 
-Dette utgjør alle rader fra relevante tabeller som har `lopenr = 9999`.
-Etter den initielle lasten, vil Oppdrag Z sende trekkvedtakets gyldig nå-tilstand hver gang det behandler en endring på trekkvedtaket.
-Oppdrag Z vil kun sende informasjon fra tabellrader med `lopenr = 9999`, men raden kan også ha en tilknyttet `feilreg = "J"` som betyr at verdien ikke lenger skal tas hensyn til.
 
-Ved oppdatering identifiserer endringsplanen perioder med startdato og fagområder med kode. 
-Manglende rader fjernes. Perioder med `feilRegPeriode == "J"` fjernes også fra lagret tilstand og hverken opprettes eller oppdateres. 
+Oppdrag Z sender først en batch med alle aktive trekkvedtak med tilhørende gyldige perioder og fagområdetilordninger.
+Dette utgjør alle rader fra relevante tabeller som har `lopenr = 9999`.
+Deretter sender Oppdrag Z hele den gjeldende tilstanden hver gang det behandler en endring på trekkvedtaket.
+Oppdrag Z sender bare informasjon fra tabellrader med `lopenr = 9999`, men raden kan også ha
+`feilreg = "J"`. Det betyr at verdien ikke lenger skal tas hensyn til.
+
+Meldingen er et øyeblikksbilde, ikke en liste over enkeltendringer.
+Ved oppdatering identifiserer endringsplanen perioder med startdato og fagområder med kode.
+Manglende rader fjernes. Perioder med `feilRegPeriode == "J"` fjernes også fra lagret tilstand og verken opprettes eller oppdateres.
 Det samme gjelder fagområder med `feilRegFagomraade == "J"`.
 Ved opprettelse av et nytt trekkvedtak lagres bare perioder med `feilRegPeriode == "N"`
 og fagområder med `feilRegFagomraade == "N"`.
 
-`ReberegnEvaluator` reagerer på endringer i saldo, gyldighetsdato, trekkvedtaksstatus, periodedatoer, sats, satstype, feilregistrering og fagområder. 
-Evaluatoren sammenligner lagret tilstand med mottatt tilstand uten J-markerte perioder og fagområder.
-Fjerning av lagrede rader kvalifiserer for reberegning, men gjentatt mottak av samme tilstand gjør ikke det.
-Andre metadata utløser ikke kvalifisering for reberegning av trekkvedtaket. Nye trekkvedtak får kvalifiseringstidspunkt ved opprettelse.
-Tjenesten markerer et mulig behov for reberegning, men utfører ikke selve beregningen.
+En periode med samme startdato oppdateres på eksisterende rad, også når sluttdatoen endres.
+Endret startdato betyr at den gamle raden fjernes og en ny opprettes.
+Tomme lister fjerner alle lagrede rader av den aktuelle typen.
+
+Tjenesten bruker tilstanden som behandles sist. Den avviser ikke meldinger fordi `tidsPktReg`
+er likt eller eldre enn det lagrede kildetidspunktet.
+
+## Kvalifisering for reberegning
+
+[ReberegnEvaluator](../apps/trekk/src/main/kotlin/apps/trekk/ReberegnEvaluator.kt)
+sammenligner den tidligere lagrede tilstanden med den normaliserte meldingen,
+uten J-markerte perioder og fagområder. Minst én av disse endringene kvalifiserer for reberegning:
+
+| Funksjon | Endring som kvalifiserer |
+|---|---|
+| `erSaldoEndret` | Endret saldo, inkludert overgang til eller fra manglende saldo. Ulik desimalskala alene teller ikke, for eksempel `200` og `200.00`. |
+| `erGyldigTomEndret` | Endret gyldighetsdato, inkludert overgang til eller fra åpen gyldighet. |
+| `erTrekkstatusEndret` | Endret trekkvedtaksstatus. |
+| `erTrekkperiodeEndret` | Nye eller fjernede perioder, endrede start- eller sluttdatoer, sats eller satstype. Ulik desimalskala på sats alene teller ikke. |
+| `erFagomraaderEndret` | Endret sett med fagområdekoder. |
+
+Å markere en lagret periode eller et lagret fagområde med `J` teller som fjerning og kvalifiserer.
+En ny J-markert rad som ikke finnes i lagret tilstand, kvalifiserer ikke.
+Rekkefølgen på perioder og fagområder påvirker ikke vurderingen.
+
+Andre metadata, som kreditorreferanse, bruker og registreringstidspunkt, lagres uten å kvalifisere
+for reberegning. Endret satstype har bare betydning i denne vurderingen når det finnes perioder
+å sammenligne.
+
+Nye trekkvedtak får `tidspkt_reberegn_kvalifisert` ved opprettelse.
+Ved oppdatering setter tjenesten tidspunktet på nytt bare hvis evaluatorens resultat er `true`.
+Gjentatt behandling av samme tilstand beholder dermed kvalifiseringstidspunktet.
+
+### Tidspunkter på trekkvedtaket
+
+| Databasefelt | Betydning |
+|---|---|
+| `tidspkt_reg` | Kildetidspunktet `tidsPktReg` fra Oppdrag Z. Tjenesten tolker det i tidssonen `Europe/Oslo`. |
+| `mottatt` | Databasens tidspunkt for siste opprettelse eller oppdatering, også ved gjentatt behandling. |
+| `tidspkt_reberegn_kvalifisert` | Databasens tidspunkt for opprettelse eller siste oppdatering som kvalifiserte for reberegning. |
+
+## Oppslag i gjeldende trekk
+
+`hentTrekkForBruker` leser data i en skrivebeskyttet transaksjon.
+[API-et](../apps/trekk/src/main/kotlin/apps/trekk/api/TrekkApi.kt) tilbyr metoden via
+`POST /api/v1/trekkvedtak`, med `fodselsnummer` i JSON-kroppen og krav om applikasjonsrollen `trekk-read`.
+Fødselsnummeret må bestå av 11 sifre. Dette er en formatkontroll, ikke en kontroll av kontrollsifrene.
+
+Oppslaget bruker dagens dato i `Europe/Oslo` og returnerer bare vedtak som:
+
+- tilhører den oppgitte debitoren
+- har status `LOPE`
+- har `gyldigTom` lik eller etter dagens dato, eller mangler sluttdato
+- har minst én periode som inkluderer dagens dato
+
+Start- og sluttdatoer er inklusive. Responsen inneholder bare periodene som gjelder i dag,
+men alle lagrede fagområdetilordninger for vedtaket. Historiske og fremtidige perioder
+følger ikke med. Hvis ingen vedtak oppfyller kravene, returnerer API-et en tom liste.
 
 ## Databasemodell
 

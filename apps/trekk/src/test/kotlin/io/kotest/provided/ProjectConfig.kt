@@ -1,4 +1,4 @@
-package apps.trekk
+package io.kotest.provided
 
 import apps.trekk.config.PropertiesConfig
 import io.kotest.core.config.AbstractProjectConfig

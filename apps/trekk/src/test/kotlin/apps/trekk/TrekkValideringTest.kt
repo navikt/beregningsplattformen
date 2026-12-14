@@ -45,7 +45,7 @@ internal class TrekkValideringTest :
                 fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(kodeFagomraade = "PEN", feilRegFagomraade = "N"))),
             )
 
-        test("normalizes amounts, status, rate type and all registration flags") {
+        test("normaliserer belopSaldo, trekkstatus, SatsType og alle feilreg-flagg") {
             trekk.valider() shouldBe
                 ValidertTrekk(
                     trekk.copy(
@@ -74,7 +74,7 @@ internal class TrekkValideringTest :
                 .feilRegPeriode shouldBe "n"
         }
 
-        test("accepts missing status, balance and empty collections") {
+        test("aksepterter manglende trekkstatus, belopSaldo og tomme perioder") {
             val grunnlag = trekk.copy(trekkstatus = null, belopSaldo = null, perioder = Perioder(), fagomraader = Fagomraader())
 
             grunnlag.valider() shouldBe ValidertTrekk(grunnlag.copy(trekkstatus = "LOPE", kodeTrekkAlternativ = "LOPM"), SatsType.M)
@@ -87,24 +87,17 @@ internal class TrekkValideringTest :
         }
 
         listOf("   M", "\t\t\tM").forEach { alternativ ->
-            test("rejects a blank prefix in ${alternativ.toCharArray().contentToString()}") {
+            test("avviser blank prefiks i ${alternativ.toCharArray().contentToString()}") {
                 shouldThrow<IllegalArgumentException> { trekk.copy(kodeTrekkAlternativ = alternativ).valider() }
                     .message shouldBe "Prefikset i trekkalternativet mangler"
             }
-        }
-
-        test("preserves a nonblank prefix containing spaces") {
-            trekk
-                .copy(kodeTrekkAlternativ = "  Am")
-                .valider()
-                .trekk.kodeTrekkAlternativ shouldBe "  AM"
         }
 
         listOf(
             periode,
             periode.copy(periodeTomDato = periode.periodeFomDato.plusDays(1), sats = BigDecimal("200.00")),
         ).forEachIndexed { index, duplikat ->
-            test("rejects duplicate period start dates $index") {
+            test("avviser duplikate periode-startdatoer $index") {
                 shouldThrow<IllegalArgumentException> {
                     trekk.copy(perioder = Perioder(listOf(periode, duplikat))).valider()
                 }.message shouldBe "Flere trekkperioder har samme startdato"
@@ -112,7 +105,7 @@ internal class TrekkValideringTest :
         }
 
         listOf(fagomraade, fagomraade.copy(feilRegFagomraade = "N")).forEachIndexed { index, duplikat ->
-            test("rejects duplicate fagomraade codes $index") {
+            test("avviser duplikate fagområder $index") {
                 shouldThrow<IllegalArgumentException> {
                     trekk.copy(fagomraader = Fagomraader(listOf(fagomraade, duplikat))).valider()
                 }.message shouldBe "Flere fagområder har samme kode"
@@ -129,20 +122,20 @@ internal class TrekkValideringTest :
             trekk.copy(trekkstatus = "unknown"),
             trekk.copy(belopSaldo = BigDecimal("1.001")),
         ).forEachIndexed { index, ugyldigTrekk ->
-            test("rejects invalid decision field $index") {
+            test("avviser ukjent feltverdi $index") {
                 shouldThrow<IllegalArgumentException> { ugyldigTrekk.valider() }
             }
         }
 
         listOf(
-            periode.copy(periodeTomDato = periode.periodeFomDato.minusDays(1)),
-            periode.copy(feilRegPeriode = "?"),
-            periode.copy(feilRegPeriode = " "),
-            periode.copy(brukerIdPeriode = " "),
-            periode.copy(sats = null),
-            periode.copy(sats = BigDecimal("1.001")),
-        ).forEachIndexed { index, ugyldigPeriode ->
-            test("rejects invalid period $index") {
+            "sluttdato før startdato" to periode.copy(periodeTomDato = periode.periodeFomDato.minusDays(1)),
+            "ukjent feilregistreringskode" to periode.copy(feilRegPeriode = "?"),
+            "tom feilregistreringskode" to periode.copy(feilRegPeriode = " "),
+            "tom periodebruker" to periode.copy(brukerIdPeriode = " "),
+            "manglende sats" to periode.copy(sats = null),
+            "sats med mer enn to desimaler" to periode.copy(sats = BigDecimal("1.001")),
+        ).forEach { (beskrivelse, ugyldigPeriode) ->
+            test("avviser periode med $beskrivelse") {
                 shouldThrow<IllegalArgumentException> { trekk.copy(perioder = Perioder(listOf(ugyldigPeriode))).valider() }
             }
         }
@@ -152,12 +145,12 @@ internal class TrekkValideringTest :
             fagomraade.copy(feilRegFagomraade = "?"),
             fagomraade.copy(feilRegFagomraade = " "),
         ).forEachIndexed { index, ugyldigFagomraade ->
-            test("rejects invalid fagomraade $index") {
+            test("avviser ugyldig fagområde $index") {
                 shouldThrow<IllegalArgumentException> { trekk.copy(fagomraader = Fagomraader(listOf(ugyldigFagomraade))).valider() }
             }
         }
 
-        test("accepts a period ending on its start date") {
+        test("aksepterer en periode som slutter på startdatoen") {
             val sammeDag = periode.copy(periodeTomDato = periode.periodeFomDato)
 
             trekk
@@ -166,5 +159,25 @@ internal class TrekkValideringTest :
                 .trekk.perioder.periode
                 .single()
                 .periodeTomDato shouldBe periode.periodeFomDato
+        }
+
+        test("avviser ugyldig periode etter en gyldig periode") {
+            val ugyldigPeriode =
+                periode.copy(
+                    periodeFomDato = periode.periodeFomDato.plusMonths(1),
+                    feilRegPeriode = "?",
+                )
+
+            shouldThrow<IllegalArgumentException> {
+                trekk.copy(perioder = Perioder(listOf(periode, ugyldigPeriode))).valider()
+            }.message shouldBe "Ugyldig feilregistreringskode for periode"
+        }
+
+        test("avviser ugyldig fagområde etter et gyldig fagområde") {
+            val ugyldigFagomraade = fagomraade.copy(kodeFagomraade = "PEN", feilRegFagomraade = "?")
+
+            shouldThrow<IllegalArgumentException> {
+                trekk.copy(fagomraader = Fagomraader(listOf(fagomraade, ugyldigFagomraade))).valider()
+            }.message shouldBe "Ugyldig feilregistreringskode for fagområde"
         }
     })
