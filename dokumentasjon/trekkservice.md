@@ -158,6 +158,8 @@ Gjentatt behandling av samme tilstand beholder dermed kvalifiseringstidspunktet.
 ## Oppslag i gjeldende trekk
 
 `hentTrekkForBruker` leser data i en skrivebeskyttet transaksjon.
+HTTP-routen kjører serviceoppslaget med `withContext(Dispatchers.IO)`, slik at blokkerende
+JDBC-kall ikke opptar tråden som håndterer HTTP-forespørselen. Servicemetoden er fortsatt synkron.
 [API-et](../apps/trekk/src/main/kotlin/apps/trekk/api/TrekkApi.kt) tilbyr metoden via
 `POST /api/v1/trekkvedtak`, med `fodselsnummer` i JSON-kroppen og krav om applikasjonsrollen `trekk-read`.
 Fødselsnummeret må bestå av 11 sifre. Dette er en formatkontroll, ikke en kontroll av kontrollsifrene.
