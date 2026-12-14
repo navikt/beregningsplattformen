@@ -173,21 +173,21 @@ internal class ReberegnEvaluatorTest :
                 "endret sluttdato" to (listOf(mottattPeriode.copy(periodeTomDato = sluttdato.minusDays(1))) + trekk.perioder.periode.drop(1)),
                 "lukket til åpen" to (listOf(mottattPeriode.copy(periodeTomDato = null)) + trekk.perioder.periode.drop(1)),
                 "åpen til lukket" to (
-                        trekk.perioder.periode.dropLast(1) +
-                                trekk.perioder.periode
-                                    .last()
-                                    .copy(periodeTomDato = sluttdato.plusMonths(1))
-                        ),
+                    trekk.perioder.periode.dropLast(1) +
+                        trekk.perioder.periode
+                            .last()
+                            .copy(periodeTomDato = sluttdato.plusMonths(1))
+                ),
                 "periode på én dag" to (listOf(mottattPeriode.copy(periodeTomDato = startdato)) + trekk.perioder.periode.drop(1)),
                 "feilregistrert eksisterende periode" to (listOf(mottattPeriode.copy(feilRegPeriode = "J")) + trekk.perioder.periode.drop(1)),
                 "alle perioder feilregistrert" to trekk.perioder.periode.map { it.copy(feilRegPeriode = "J") },
                 "endret sats i første periode" to (listOf(mottattPeriode.copy(sats = BigDecimal("100.01"))) + trekk.perioder.periode.drop(1)),
                 "endret sats i siste periode" to (
-                        trekk.perioder.periode.dropLast(1) +
-                                trekk.perioder.periode
-                                    .last()
-                                    .copy(sats = BigDecimal("99.99"))
-                        ),
+                    trekk.perioder.periode.dropLast(1) +
+                        trekk.perioder.periode
+                            .last()
+                            .copy(sats = BigDecimal("99.99"))
+                ),
             ).forEach { (beskrivelse, perioder) ->
                 test("kvalifiserer ved $beskrivelse") {
                     ReberegnEvaluator.erReberegningKvalifisert(
@@ -289,7 +289,7 @@ internal class ReberegnEvaluatorTest :
                         fagomraader =
                             Fagomraader(
                                 trekk.fagomraader.fagomraade +
-                                        mottattFagomraade.copy(kodeFagomraade = "ABCD", feilRegFagomraade = "J"),
+                                    mottattFagomraade.copy(kodeFagomraade = "ABCD", feilRegFagomraade = "J"),
                             ),
                     ),
                 ) shouldBe false
@@ -310,7 +310,7 @@ internal class ReberegnEvaluatorTest :
                             fagomraader =
                                 Fagomraader(
                                     listOf(mottattFagomraade.copy(tidsPktRegFagomraade = endretTidspunkt)) +
-                                            trekk.fagomraader.fagomraade.drop(1),
+                                        trekk.fagomraader.fagomraade.drop(1),
                                 ),
                         ),
                     ) shouldBe false
