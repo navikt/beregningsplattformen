@@ -26,7 +26,7 @@ internal class SkattekortTestdatabase : AutoCloseable {
             .migrate()
     }
 
-    fun tøm() {
+    fun toem() {
         jdbi.useHandle<Exception> {
             it.execute("TRUNCATE TABLE skattekort.bestilling, skattekort.forskuddstrekk, skattekort.skattekort")
         }

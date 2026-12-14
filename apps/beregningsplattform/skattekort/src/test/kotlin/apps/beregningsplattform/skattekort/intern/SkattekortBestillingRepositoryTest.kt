@@ -23,7 +23,7 @@ class SkattekortBestillingRepositoryTest :
         val year = Year.of(2026)
 
         beforeSpec { db.migrer() }
-        beforeEach { db.tøm() }
+        beforeEach { db.toem() }
         afterSpec { if (testdatabase.isInitialized()) db.close() }
 
         test("gjentatt bestilling gir én rad og beholder registreringstidspunktet") {
