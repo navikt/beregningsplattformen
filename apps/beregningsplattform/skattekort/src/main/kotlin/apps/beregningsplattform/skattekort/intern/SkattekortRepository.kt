@@ -4,8 +4,10 @@ import java.sql.ResultSet
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.Year
 import java.time.ZoneOffset
 
+import domene.identifikator.Personidentifikator
 import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkId
 import domene.skattekort.ForskuddstrekkKode
@@ -17,46 +19,6 @@ import libs.kotlinx.KotlinxJson
 import org.jdbi.v3.core.Handle
 
 internal object SkattekortRepository {
-    private val skattekortSql =
-        """
-        INSERT INTO skattekort.skattekort
-            (personident, inntektsaar, kilde, identifikator, utstedt_dato, tidspkt_reg, tilleggsopplysning)
-        VALUES
-            (:personident, :inntektsaar, :kilde, :identifikator, :utstedtDato, :tidspktReg, :tilleggsopplysning)
-        """.trimIndent()
-
-    private val forskuddstrekkSql =
-        """
-        INSERT INTO skattekort.forskuddstrekk
-            (skattekort_id, type_forskuddstrekk, trekkode, trekktabell, prosentsats,
-             antall_mnd_for_trekk, frikort_belop, bruker, tidspkt_reg)
-        VALUES
-            (:skattekortId, :type, :trekkode, :trekktabell, :prosentsats,
-             :antallMndForTrekk, :frikortBelop, :bruker, :tidspktReg)
-        """.trimIndent()
-
-    private val lesSkattekortSql =
-        """
-        SELECT *
-        FROM skattekort.skattekort
-        WHERE id = :id
-        """.trimIndent()
-
-    private val lesSkattekortForPersonOgAarSql =
-        """
-        SELECT *
-        FROM skattekort.skattekort
-        WHERE personident = :personident AND inntektsaar = :inntektsaar
-        ORDER BY id ASC
-        """.trimIndent()
-
-    private val lesForskuddstrekkSql =
-        """
-        SELECT *
-        FROM skattekort.forskuddstrekk
-        WHERE skattekort_id = :skattekortId
-        ORDER BY id ASC
-        """.trimIndent()
 
     fun lagre(
         handle: Handle,
@@ -70,7 +32,14 @@ internal object SkattekortRepository {
 
         val skattekortId =
             handle
-                .createUpdate(skattekortSql)
+                .createUpdate(
+                    """
+                    INSERT INTO skattekort.skattekort
+                        (personident, inntektsaar, kilde, identifikator, utstedt_dato, tidspkt_reg, tilleggsopplysning)
+                    VALUES
+                        (:personident, :inntektsaar, :kilde, :identifikator, :utstedtDato, :tidspktReg, :tilleggsopplysning)
+                    """.trimIndent()
+                )
                 .bind("personident", skattekort.personident)
                 .bind("inntektsaar", skattekort.inntektsaar)
                 .bind("kilde", skattekort.kilde)
@@ -87,7 +56,16 @@ internal object SkattekortRepository {
 
         skattekort.forskuddsTrekk.forEach { trekk ->
             handle
-                .createUpdate(forskuddstrekkSql)
+                .createUpdate(
+                    """
+                    INSERT INTO skattekort.forskuddstrekk
+                        (skattekort_id, type_forskuddstrekk, trekkode, trekktabell, prosentsats,
+                         antall_mnd_for_trekk, frikort_belop, bruker, tidspkt_reg)
+                    VALUES
+                        (:skattekortId, :type, :trekkode, :trekktabell, :prosentsats,
+                         :antallMndForTrekk, :frikortBelop, :bruker, :tidspktReg)
+                    """.trimIndent()
+                )
                 .bind("skattekortId", skattekortId.id)
                 .bind("type", trekk.typeForskuddsTrekk.value)
                 .bind("trekkode", trekk.trekkKode.value)
@@ -108,7 +86,13 @@ internal object SkattekortRepository {
         id: SkattekortId,
     ): Skattekort? =
         handle
-            .createQuery(lesSkattekortSql)
+            .createQuery(
+                """
+                SELECT *
+                FROM skattekort.skattekort
+                WHERE id = :id
+                """.trimIndent()
+            )
             .bind("id", id.id)
             .map { rs, _ -> rs.tilSkattekort() }
             .list()
@@ -126,7 +110,14 @@ internal object SkattekortRepository {
         require(inntektsaar in 1900..9999) { "Inntektsår må være mellom 1900 og 9999" }
 
         return handle
-            .createQuery(lesSkattekortForPersonOgAarSql)
+            .createQuery(
+                """
+                SELECT *
+                FROM skattekort.skattekort
+                WHERE personident = :personident AND inntektsaar = :inntektsaar
+                ORDER BY id ASC
+                """.trimIndent()
+            )
             .bind("personident", personident)
             .bind("inntektsaar", inntektsaar)
             .map { rs, _ -> rs.tilSkattekort() }
@@ -134,9 +125,36 @@ internal object SkattekortRepository {
             .map { handle.medForskuddstrekk(it) }
     }
 
+    fun finnes(
+        handle: Handle,
+        fnr: Personidentifikator,
+        year: Year,
+    ): Boolean {
+        validerPersonidentOgAar(fnr.identifikator, year.value)
+        return handle
+            .createQuery(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM skattekort.skattekort
+                    WHERE personident = :personident AND inntektsaar = :inntektsaar
+                )
+                """.trimIndent(),
+            ).bind("personident", fnr.identifikator)
+            .bind("inntektsaar", year.value)
+            .mapTo(Boolean::class.java)
+            .one()
+    }
+
     private fun Handle.medForskuddstrekk(forelder: Skattekort): Skattekort {
         val barn =
-            createQuery(lesForskuddstrekkSql)
+            createQuery(
+                """
+                SELECT *
+                FROM skattekort.forskuddstrekk
+                WHERE skattekort_id = :skattekortId
+                ORDER BY id ASC
+                """.trimIndent()
+            )
                 .bind("skattekortId", requireNotNull(forelder.id).id)
                 .map { rs, _ -> rs.tilForskuddstrekk() }
                 .list()

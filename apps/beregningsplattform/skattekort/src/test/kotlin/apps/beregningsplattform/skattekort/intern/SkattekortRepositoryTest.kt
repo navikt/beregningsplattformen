@@ -4,10 +4,12 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.Year
 import java.time.ZoneOffset
 import java.util.TimeZone
 
 import com.zaxxer.hikari.HikariDataSource
+import domene.identifikator.Personidentifikator
 import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkId
 import domene.skattekort.ForskuddstrekkKode
@@ -23,6 +25,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.flywaydb.core.Flyway
 import org.jdbi.v3.core.Jdbi
+import org.jdbi.v3.core.statement.UnableToCreateStatementException
 import org.jdbi.v3.core.statement.UnableToExecuteStatementException
 import org.testcontainers.containers.PostgreSQLContainer
 
@@ -116,6 +119,55 @@ class SkattekortRepositoryTest :
         beforeEach {
             jdbi.useHandle<Exception> { handle ->
                 handle.execute("TRUNCATE TABLE skattekort.forskuddstrekk, skattekort.skattekort")
+            }
+        }
+
+        test("finnes matcher eksakt person og år i samme transaksjon også uten forskuddstrekk") {
+            val fnr = Personidentifikator("00000000001")
+            val year = Year.of(2026)
+            jdbi.inTransaction<Unit, Exception> { handle ->
+                SkattekortRepository.finnes(handle, fnr, year) shouldBe false
+                repeat(2) {
+                    SkattekortRepository.lagre(
+                        handle,
+                        skattekort(inntektsaar = year.value, forskuddsTrekk = emptyList()).copy(personident = fnr.identifikator),
+                        "test",
+                    )
+                }
+                SkattekortRepository.finnes(handle, fnr, year) shouldBe true
+                SkattekortRepository.finnes(handle, fnr, Year.of(2025)) shouldBe false
+                SkattekortRepository.finnes(handle, Personidentifikator("00000000000"), year) shouldBe false
+            }
+        }
+
+        listOf(
+            Triple("for kort personident", "123", 2026),
+            Triple("personident med ikke-ASCII-sifre", "\uFF10".repeat(11), 2026),
+            Triple("år før 1900", "00000000000", 1899),
+            Triple("år etter 9999", "00000000000", 10000),
+        ).forEach { (tilfelle, personident, år) ->
+            test("finnes avviser $tilfelle") {
+                jdbi.useHandle<Exception> { handle ->
+                    shouldThrow<IllegalArgumentException> {
+                        SkattekortRepository.finnes(handle, Personidentifikator(personident), Year.of(år))
+                    }
+                }
+            }
+        }
+
+        test("finnes finner historiske kort uten å bruke kalenderregler") {
+            val kort = skattekort(inntektsaar = 2000, forskuddsTrekk = emptyList())
+            jdbi.inTransaction<Unit, Exception> { handle ->
+                SkattekortRepository.lagre(handle, kort, "test")
+                SkattekortRepository.finnes(handle, Personidentifikator(kort.personident), Year.of(2000)) shouldBe true
+            }
+        }
+
+        test("finnes lar databasefeil fra en lukket forbindelse forplante seg") {
+            val handle = jdbi.open()
+            handle.close()
+            shouldThrow<UnableToCreateStatementException> {
+                SkattekortRepository.finnes(handle, Personidentifikator("00000000000"), Year.of(2026))
             }
         }
 
