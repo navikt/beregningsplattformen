@@ -1,6 +1,8 @@
 package apps.trekk.mq
 
 import java.sql.SQLException
+import java.sql.SQLRecoverableException
+import java.sql.SQLTransientException
 
 import kotlinx.serialization.SerializationException
 
@@ -20,11 +22,15 @@ import libs.mq.DefaultMQConsumer
 import libs.mq.DefaultMQProducer
 import libs.mq.MQ
 
+private const val TID_MELLOM_RETRY = 1_000L
+private const val MAX_FORSOEK = 3
+
 class TrekkConsumer(
     private val trekkService: TrekkService,
     mq: MQ,
     listenerQueue: MQQueue,
     errorQueue: MQQueue,
+    private val ventFoerNyttForsoek: (Long) -> Unit = { Thread.sleep(it) },
 ) : AutoCloseable {
     private val consumer = DefaultMQConsumer(mq, listenerQueue, open, ::onMessage)
     private val errorProducer = DefaultMQProducer(mq, errorQueue, open)
@@ -49,6 +55,16 @@ class TrekkConsumer(
                     throw exception
                 }
         val meldingsId = checkNotNull(message.jmsMessageID) { "JMS-meldingen mangler meldings-ID" }
+        medDatabaseRetry(meldingsId) {
+            behandleMelding(jmsMessage, meldingsId, context)
+        }
+    }
+
+    private fun behandleMelding(
+        jmsMessage: String,
+        meldingsId: String,
+        context: JMSContext,
+    ) {
         val trekkBevisId =
             try {
                 sensitive.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
@@ -74,6 +90,43 @@ class TrekkConsumer(
             errorProducer.produce(jmsMessage, context)
             Metrics.trekkFeiletCounter.inc()
         }
+    }
+
+    private fun medDatabaseRetry(
+        meldingsId: String,
+        behandle: () -> Unit,
+    ) {
+        val maksAntallForsoek = MAX_FORSOEK
+        var forsoek = 1
+        while (true) {
+            try {
+                behandle()
+                return
+            } catch (exception: SQLException) {
+                if (!exception.erMidlertidig() || forsoek >= maksAntallForsoek) throw exception
+                val ventetidMillis = forsoek * TID_MELLOM_RETRY
+                open.warn(
+                    "Midlertidig databasefeil for trekkmeldingen $meldingsId (SQLSTATE ${exception.sqlState}). " +
+                        "Venter $ventetidMillis ms før forsøk ${forsoek + 1} av $maksAntallForsoek.",
+                )
+                try {
+                    ventFoerNyttForsoek(ventetidMillis)
+                } catch (exception: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw exception
+                }
+                forsoek++
+            }
+        }
+    }
+
+    private fun SQLException.erMidlertidig(): Boolean {
+        if (sqlState?.startsWith("22") == true) return false
+        return this is SQLTransientException ||
+            this is SQLRecoverableException ||
+            sqlState?.startsWith("08") == true ||
+            sqlState?.startsWith("40") == true ||
+            sqlState in setOf("55P03", "57P01", "57P02", "57P03")
     }
 
     private fun Message.logContext(): String = "messageId=${jmsMessageID ?: "ukjent"}, replyTo=${jmsReplyTo?.destinationName() ?: "mangler"}"

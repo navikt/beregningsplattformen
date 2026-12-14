@@ -42,8 +42,25 @@ Konsumenten skiller mellom ugyldige meldinger og andre feil:
 | Feil | Håndtering |
 |---|---|
 | Ugyldig JSON, manglende trekkdata eller valideringsfeil | Send råmeldingen til feilkøen. |
-| SQL-feil med SQLSTATE som begynner med `22` (datafeil) | Send råmeldingen til feilkøen. |
-| Andre feil, inkludert feil ved bevislagring | Kast feilen videre, slik at MQ-transaksjonen får rollback og meldingen kan leveres på nytt. |
+| SQL-feil med SQLSTATE som begynner med `22` (datafeil) ved behandling av trekkvedtaket | Send råmeldingen til feilkøen uten nye forsøk. |
+| Midlertidige databasefeil, også ved bevislagring | Prøv behandlingen inntil tre ganger totalt per levering. Vent 1 sekund før andre forsøk og 2 sekunder før tredje forsøk. |
+| Andre feil eller midlertidige databasefeil etter siste forsøk | Kast feilen videre, slik at MQ-transaksjonen får rollback og meldingen kan leveres på nytt. |
+
+Retry-grensen gjelder hele behandlingen, ikke hver databaseoperasjon for seg.
+Et nytt forsøk starter med bevislagring og gjenbruker beviset med samme JMS-meldings-ID.
+Hver databaseoperasjon får en ny transaksjon. Tjenesten gjør rollback av den feilede
+databasetransaksjonen før neste forsøk.
+
+Konsumenten regner `SQLTransientException`, `SQLRecoverableException`, SQLSTATE-klassene
+`08` (tilkoblingsfeil) og `40` (transaksjonskonflikter), samt `55P03` (lås utilgjengelig)
+og `57P01`–`57P03` (database under stans eller oppstart) som midlertidige feil.
+SQLSTATE-klassen `22` forsøkes aldri på nytt. Feil ved bevislagring som ikke kan forsøkes
+på nytt, gir rollback av JMS-mottaket, ikke sending til feilkøen.
+
+Konsumenten venter på samme JMS-lyttertråd og starter ikke bakgrunnsjobber.
+Dermed behandles ikke neste melding av denne lytteren mens den venter.
+En ny MQ-levering får tre nye forsøk. Ved avbrudd under ventingen stopper konsumenten
+de lokale forsøkene og kaster avbruddet videre.
 
 Sending til feilkøen bruker samme JMS-transaksjon som mottaket. Hvis sendingen feiler,
 får også mottaket rollback. Feil ved lesing av meldingsinnhold eller manglende JMS-meldings-ID
