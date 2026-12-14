@@ -21,7 +21,7 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    bevislagrer = NoopBevislagrer,
+                    oppdragslagrer = NoopOppdragslagrer,
                     oppdragslyttere = listOf(InternOppdragslytter { _, oppdrag -> behandledeOppdrag.add(oppdrag) }),
                     mqFactory = { mq },
                 )
@@ -42,7 +42,7 @@ class OppdragXmlConsumerTest :
                 val consumer =
                     OppdragXmlConsumer(
                         config = testConfig,
-                        bevislagrer = feilendeBevisLagrer,
+                        oppdragslagrer = feilendeBevisLagrer,
                         mqFactory = { mq },
                     )
 
@@ -57,7 +57,7 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    bevislagrer = feilendeBevisLagrer,
+                    oppdragslagrer = feilendeBevisLagrer,
                     oppdragslyttere = listOf(InternOppdragslytter { _, _ -> error("Lytteren feilet") }),
                     mqFactory = { mq },
                 )
@@ -73,7 +73,7 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    bevislagrer = feilendeBevisLagrer,
+                    oppdragslagrer = feilendeBevisLagrer,
                     mqFactory = { mq },
                 )
 
@@ -91,7 +91,7 @@ class OppdragXmlConsumerTest :
             var varslet = false
             val mq = TransactionalTestMQ()
             val lagrer =
-                object : Bevislagrer {
+                object : Oppdragslagrer {
                     override fun lagreBevis(innsending: Innsending): Long = 1L
 
                     override fun lagreOppdrag(
@@ -104,7 +104,7 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    bevislagrer = lagrer,
+                    oppdragslagrer = lagrer,
                     oppdragslyttere = listOf(InternOppdragslytter { _, _ -> varslet = true }),
                     mqFactory = { mq },
                 )
@@ -123,7 +123,7 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    bevislagrer = feilendeBevisLagrer,
+                    oppdragslagrer = feilendeBevisLagrer,
                     mqFactory = { mq },
                 )
 
@@ -140,7 +140,7 @@ class OppdragXmlConsumerTest :
     })
 
 internal val feilendeBevisLagrer =
-    object : Bevislagrer {
+    object : Oppdragslagrer {
         override fun lagreBevis(innsending: Innsending) = throw IllegalStateException("Lagring av bevis feilet")
 
         override fun lagreOppdrag(
