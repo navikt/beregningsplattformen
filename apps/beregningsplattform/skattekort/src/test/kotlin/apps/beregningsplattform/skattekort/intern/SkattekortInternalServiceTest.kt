@@ -98,7 +98,7 @@ class SkattekortInternalServiceTest :
             }
             db.bestillinger().shouldBeEmpty()
         }
-        
+
         listOf(
             "2026-12-15T22:59:59Z" to setOf(2026),
             "2026-12-15T23:00:00Z" to setOf(2026, 2027),
