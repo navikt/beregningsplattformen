@@ -30,6 +30,7 @@ class SkattekortBestillingRepositoryTest :
             db.jdbi.inTransaction<Unit, Exception> {
                 SkattekortBestillingRepository.registrer(it, fnr, year)
             }
+
             fun rad(): String =
                 db.jdbi.withHandle<String, Exception> {
                     it.createQuery("SELECT row_to_json(b)::text FROM skattekort.bestilling b").mapTo(String::class.java).one()

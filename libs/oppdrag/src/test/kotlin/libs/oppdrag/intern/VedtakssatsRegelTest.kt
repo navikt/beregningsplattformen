@@ -59,7 +59,7 @@ class VedtakssatsRegelTest :
             ) shouldBe
                 listOf(
                     Feil("oppdrags-linje-150 med delytelseId 1 har negativ vedtakssats"),
-                    Feil("oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats"),
+                    Feil("oppdrags-linje-150 med delytelseId 1 har vedtakssats lavere enn sats"),
                 )
         }
 
@@ -69,7 +69,7 @@ class VedtakssatsRegelTest :
                     kodeFagområde = "AAP",
                     linjer = listOf(linje(fom = 11.oktober(2026), tom = 31.oktober(2026), sats = 100, vedtakssats = 50, delytelseId = "1")),
                 ),
-            ) shouldBe listOf(Advarsel("oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats"))
+            ) shouldBe listOf(Advarsel("oppdrags-linje-150 med delytelseId 1 har vedtakssats lavere enn sats"))
         }
 
         test("Arbeidsavklaringspenger fra 12. oktober 2026 gir feil når vedtakssats er lavere enn sats") {
@@ -78,7 +78,7 @@ class VedtakssatsRegelTest :
                     kodeFagområde = "AAP",
                     linjer = listOf(linje(fom = 12.oktober(2026), tom = 31.oktober(2026), sats = 100, vedtakssats = 50, delytelseId = "1")),
                 ),
-            ) shouldBe listOf(Feil("oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats"))
+            ) shouldBe listOf(Feil("oppdrags-linje-150 med delytelseId 1 har vedtakssats lavere enn sats"))
         }
 
         test("Dagpenger før 12. oktober 2026 gir feil når vedtakssats er lavere enn sats") {
@@ -87,6 +87,6 @@ class VedtakssatsRegelTest :
                     kodeFagområde = "DP",
                     linjer = listOf(linje(fom = 11.oktober(2026), tom = 31.oktober(2026), sats = 100, vedtakssats = 50, delytelseId = "1")),
                 ),
-            ) shouldBe listOf(Feil("oppdrags-linje-150 med delytelseId 1 har vedtakssats lave enn sats"))
+            ) shouldBe listOf(Feil("oppdrags-linje-150 med delytelseId 1 har vedtakssats lavere enn sats"))
         }
     })

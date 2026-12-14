@@ -34,7 +34,8 @@ internal class SkattekortTestdatabase : AutoCloseable {
 
     fun bestillinger(): List<Pair<String, Int>> =
         jdbi.withHandle<List<Pair<String, Int>>, Exception> {
-            it.createQuery("SELECT personident, inntektsaar FROM skattekort.bestilling")
+            it
+                .createQuery("SELECT personident, inntektsaar FROM skattekort.bestilling")
                 .map { rs, _ -> rs.getString("personident") to rs.getInt("inntektsaar") }
                 .list()
         }
