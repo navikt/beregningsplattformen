@@ -16,20 +16,20 @@ class OppdragXmlConsumerTest :
         val simuleringXml = gyldigXml.replace("<kodeAksjon>1</kodeAksjon>", "<kodeAksjon>3</kodeAksjon>")
 
         test("behandler gyldig XML uten å sende til BOQ") {
-            val mq = FakeMQ()
-            var behandlet: Oppdrag? = null
+            val mq = TransactionalTestMQ()
+            val behandledeOppdrag = mutableListOf<Oppdrag>()
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
                     bevislagrer = NoopBevislagrer,
-                    oppdragslyttere = listOf(InternOppdragslytter { _, oppdrag -> behandlet = oppdrag }),
+                    oppdragslyttere = listOf(InternOppdragslytter { _, oppdrag -> behandledeOppdrag.add(oppdrag) }),
                     mqFactory = { mq },
                 )
 
-            consumer.use { mq.motta(gyldigXml) }
+            consumer.use { mq.deliver(TextMessageFake(gyldigXml)) }
 
-            (behandlet is Oppdrag.Utbetaling) shouldBe true
-            mq.sendteMeldinger() shouldBe emptyList()
+            (behandledeOppdrag.single() is Oppdrag.Utbetaling) shouldBe true
+            mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
         }
 
         listOf(
@@ -84,6 +84,37 @@ class OppdragXmlConsumerTest :
                     TransactionalTestMQ.Event.SendAttempt(OPPDRAG_BOQ, ugyldigXml),
                     TransactionalTestMQ.Event.CommitAttempt,
                 )
+        }
+
+        test("ruller tilbake mottaket og varsler ingen lyttere når oppdragslagring feiler") {
+            val feil = IllegalStateException("Lagring av oppdrag feilet")
+            var varslet = false
+            val mq = TransactionalTestMQ()
+            val lagrer =
+                object : Bevislagrer {
+                    override fun lagreBevis(innsending: Innsending): Long = 1L
+
+                    override fun lagreOppdrag(
+                        bevisId: Long,
+                        oppdrag: Oppdrag,
+                    ) {
+                        throw feil
+                    }
+                }
+            val consumer =
+                OppdragXmlConsumer(
+                    config = testConfig,
+                    bevislagrer = lagrer,
+                    oppdragslyttere = listOf(InternOppdragslytter { _, _ -> varslet = true }),
+                    mqFactory = { mq },
+                )
+
+            consumer.use {
+                shouldThrow<IllegalStateException> { mq.deliver(TextMessageFake(gyldigXml)) } shouldBe feil
+            }
+
+            varslet shouldBe false
+            mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
         }
 
         test("ruller tilbake mottaket når sending til BOQ feiler") {

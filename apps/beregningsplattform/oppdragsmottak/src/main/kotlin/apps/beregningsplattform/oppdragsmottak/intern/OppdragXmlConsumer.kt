@@ -70,10 +70,12 @@ internal class OppdragXmlConsumer(
             )
         }.onSuccess { bevisId ->
             val oppdrag = Oppdrag.fraXml(innsending.xml)
-            runCatching { bevislagrer.lagreOppdrag(bevisId, oppdrag) }.onFailure { feil ->
-                open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
-                sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
-            }
+            runCatching { bevislagrer.lagreOppdrag(bevisId, oppdrag) }
+                .onFailure { feil ->
+                    open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
+                    sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
+                    throw feil
+                }
             oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
         }
     }
