@@ -5,8 +5,6 @@ plugins {
     `java-library`
 }
 
-group = "no.nav.utbetaling.beregning"
-
 dependencies {
     api(libs.micrometer.registry.prometheus)
     implementation(project(":libs:kotlinx"))

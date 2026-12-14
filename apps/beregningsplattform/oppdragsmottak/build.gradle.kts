@@ -4,8 +4,6 @@ plugins {
     `java-library`
 }
 
-group = "no.nav.utbetaling.beregning"
-
 dependencies {
     implementation(libs.micrometer.core)
     implementation(project(":libs:mq"))

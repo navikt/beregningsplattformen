@@ -6,7 +6,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":libs:log"))
+    api(libs.slf4j.api)
     api(libs.ibm.mq.client)
     api(libs.opentelemetry.api)
     api(libs.opentelemetry.context)

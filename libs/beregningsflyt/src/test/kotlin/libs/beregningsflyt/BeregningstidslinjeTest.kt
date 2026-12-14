@@ -30,6 +30,7 @@ class BeregningstidslinjeTest :
                     beregningstidspunkt = 2.januar(2026).atStartOfDay(),
                     trekk = emptyList(),
                     relaterteBeregninger = emptyList(),
+                    skattekort = null,
                 )
 
             tidslinje.single().first shouldBe periode

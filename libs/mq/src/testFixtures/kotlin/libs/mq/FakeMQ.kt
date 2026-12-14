@@ -25,6 +25,7 @@ import jakarta.jms.TemporaryQueue
 import jakarta.jms.TemporaryTopic
 import jakarta.jms.TextMessage
 import jakarta.jms.Topic
+import org.slf4j.helpers.NOPLogger
 
 class FakeMQ : MQ {
     override fun depth(queue: MQQueue): Int = context.sent[queue]?.size ?: -1
@@ -56,6 +57,7 @@ class FakeConsumerService(
 ) : DefaultMQConsumer(
         mq,
         queue,
+        NOPLogger.NOP_LOGGER,
         FakeConsumerService::onMessage,
     ),
     AutoCloseable {

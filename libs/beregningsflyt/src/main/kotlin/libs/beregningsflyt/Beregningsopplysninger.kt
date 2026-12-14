@@ -11,6 +11,7 @@ import java.time.YearMonth
 import kotlin.collections.contains
 import kotlin.collections.map
 
+import domene.skattekort.Skattekort
 import libs.beregning.Beregning
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType.YTELSE
@@ -28,12 +29,22 @@ internal data class Trekkperiodedel(
     val trekkperiode: Trekkperiode,
 )
 
+internal sealed interface Skatteregel {
+    object ManglerSkattekort : Skatteregel
+
+    data class BrukSkattekort(
+        val skattekort: Skattekort,
+    ) : Skatteregel
+}
+
 internal data class Beregningsopplysninger(
     val oppdragopplysninger: Map<Oppdragsidentifikator, List<Opplysninger>>,
-    private val skatteperiode: Any, // TODO: Hadde det vært mulig å legge inn skattereglene som er grunnen til at vi splitter opp?
-    private val år: Year? = null,
+    @Deprecated("Denne bør fjernes når vi får innført og tatt i bruk rett skatteoppdeling")
+    private val desemberJanuarSplit: Any? = null,
+    private val år: Year,
     val tidligereYtelsesberegninger: List<Beregning> = emptyList(),
     private val trekkperiodedel: List<Trekkperiodedel> = emptyList(),
+    val skatteregel: Skatteregel = Skatteregel.ManglerSkattekort,
 )
 
 internal fun beregningstidslinje(
@@ -42,18 +53,20 @@ internal fun beregningstidslinje(
     beregningstidspunkt: LocalDateTime,
     trekk: List<Trekkvedtak>,
     relaterteBeregninger: List<Beregning>,
+    skattekort: Skattekort?,
 ): Tidslinje<Beregningsopplysninger> =
-    // TODO finne splittpunkter basert på skattekontekst se beregningsfordeler.
     tidslinje
         .begrensetTil(beregningsperiode)
-        .leftJoin(skattekortOppdeling(beregningstidspunkt)) { _, oppdragsopplysninger, skatteperiode ->
-            Beregningsopplysninger(oppdragsopplysninger, skatteperiode ?: Any())
-        }.leftJoin(årsoppdeling(beregningsperiode)) { _, beregningsopplysninger, år ->
-            beregningsopplysninger.copy(år = checkNotNull(år))
+        .leftJoin(årsoppdeling(beregningsperiode)) { _, oppdragsopplysninger, år ->
+            Beregningsopplysninger(oppdragsopplysninger, år = checkNotNull(år))
         }.leftJoin(trekktidslinje(trekk, beregningsperiode)) { _, beregningsopplysnigner, trekkperiodedeler ->
             beregningsopplysnigner.copy(trekkperiodedel = trekkperiodedeler ?: emptyList())
         }.leftJoin(tidligereYtelsesberegninger(relaterteBeregninger)) { _, beregningsopplysninger, tidligereYtelsesberegnigner ->
             beregningsopplysninger.copy(tidligereYtelsesberegninger = tidligereYtelsesberegnigner ?: emptyList())
+        }.leftJoin(desemberJanuarSplit(beregningstidspunkt)) { _, beregningsopplysninger, desemberJanuarSplit ->
+            beregningsopplysninger.copy(desemberJanuarSplit = desemberJanuarSplit ?: Any())
+        }.leftJoin(skattekortSplit(beregningstidspunkt, beregningsperiode, skattekort)) { _, beregningsopplysninger, skatteregel ->
+            beregningsopplysninger.copy(skatteregel = checkNotNull(skatteregel))
         }
 
 private fun trekktidslinje(
@@ -111,7 +124,8 @@ private fun tidligereYtelsesberegninger(relaterteBeregninger: List<Beregning>): 
         }.build()
 }
 
-private fun skattekortOppdeling(beregningsDato: LocalDateTime) =
+@Deprecated("Denne bør fjernes når vi får innført og tatt i bruk rett skatteoppdeling")
+private fun desemberJanuarSplit(beregningsDato: LocalDateTime) =
     Tidslinje
         .Builder<Any>()
         // Om perioden inneholder desember i fjor er det viktig at den perioden blir splittet opp
@@ -119,6 +133,45 @@ private fun skattekortOppdeling(beregningsDato: LocalDateTime) =
         // Om januar inneholder januar i år er det viktig at den perioden blir splittet opp
         .periode(LocalDate.of(beregningsDato.year, JANUARY, 1) til LocalDate.of(beregningsDato.year, JANUARY, 31), Any())
         .build()
+
+private val Skattekort.aar get() =
+    LocalDate.of(inntektsaar, JANUARY, 1) til LocalDate.of(inntektsaar, DECEMBER, 31)
+
+private fun Skattekort.gjelderAnnetInntektsaar(beregningstidspunkt: LocalDateTime) = Year.of(beregningstidspunkt.year) != aar
+
+private fun skattekortSplit(
+    beregningstidspunkt: LocalDateTime,
+    beregningsperiode: Periode.LukketPeriode,
+    skattekort: Skattekort?,
+): Tidslinje<Skatteregel> {
+    // Vi tar utgangspunkt i at vi mangler skattekort for hele beregningsperioden
+    val manglerSkattekort =
+        Tidslinje
+            .Builder<Skatteregel>()
+            .periode(beregningsperiode, Skatteregel.ManglerSkattekort)
+            .build()
+
+    // Om vi ikke har noe skattekort er jo saken 🥩
+    if (skattekort == null) return manglerSkattekort
+
+    // Om vi har skattekort for et annet år kan det kun brukes for den delen som eventuelt overlapper med det året
+    if (skattekort.gjelderAnnetInntektsaar(beregningstidspunkt)) {
+        val inntektsaaret =
+            Tidslinje
+                .Builder<Skatteregel>()
+                .periode(skattekort.aar, Skatteregel.BrukSkattekort(skattekort))
+                .build()
+        return manglerSkattekort.leftJoin(inntektsaaret) { _, manglerSkattekort, brukSkattekort ->
+            brukSkattekort ?: manglerSkattekort
+        }
+    }
+
+    // Vi sitter med årets skattekort, og kan bruke det for hele beregningsperioden
+    return Tidslinje
+        .Builder<Skatteregel>()
+        .periode(beregningsperiode, Skatteregel.BrukSkattekort(skattekort))
+        .build()
+}
 
 // Oppdeling av beregningsperioden i år er viktig for å kunne beregne skatt korrekt for å vite hva slags skatt som skal legges til grunn.
 private fun årsoppdeling(beregningsperiode: Periode.LukketPeriode): Tidslinje<Year> {

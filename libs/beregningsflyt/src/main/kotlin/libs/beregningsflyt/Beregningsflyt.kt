@@ -53,6 +53,7 @@ class Beregningsflyt {
                         relaterteBeregninger = beregningsgrunnlag.relaterteBeregninger,
                         tidslinje = segmentgrunnlag.delperiodegrunnlag,
                         beregningstidspunkt = beregningstidspunkt,
+                        skattekort = beregningsgrunnlag.skatteKontekst.skattekort,
                     ).flatMap { (periode, beregningsopplysninger) ->
                         beregningsopplysninger.oppdragopplysninger.entries.map { (oppdragsidentifikator, opplysninger) ->
                             val tidligereTrukneTrekkvedtakIMaaneden =
@@ -137,7 +138,6 @@ class Beregningsflyt {
                     is Personidentifikator -> AktoerId(utbetalesTil.identifikator.toLong())
                     null -> gjelderId
                 }
-            val bruker = first().sats.saksbehandlerId.id
 
             return OppdragDelperiode(
                 periode = datoIntervall,

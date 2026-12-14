@@ -1,39 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
-    <appender name="json" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
-            <includeContext>false</includeContext>
-        </encoder>
-    </appender>
-
-    <appender name="secureLog" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
-        <destination>team-logs.nais-system:5170</destination>
-        <keepAliveDuration>30 seconds</keepAliveDuration>
-        <writeTimeout>1 minute</writeTimeout>
-        <reconnectionDelay>1 second</reconnectionDelay>
-        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
-            <includeContext>false</includeContext>
-            <customFields>{"google_cloud_project":"${GOOGLE_CLOUD_PROJECT}","nais_namespace_name":"${NAIS_NAMESPACE}","nais_pod_name":"${NAIS_POD_NAME}","nais_container_name":"${NAIS_APP_NAME}"}</customFields>
-        </encoder>
-    </appender>
-
-    <appender name="auditLog" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
-        <destination>team-logs.nais-system:5170</destination>
-        <keepAliveDuration>30 seconds</keepAliveDuration>
-        <writeTimeout>1 minute</writeTimeout>
-        <reconnectionDelay>1 second</reconnectionDelay>
-        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
-            <includeContext>false</includeContext>
-            <customFields>{"google_cloud_project":"${GOOGLE_CLOUD_PROJECT}","nais_namespace_name":"${NAIS_NAMESPACE}","nais_pod_name":"${NAIS_POD_NAME}","nais_container_name":"${NAIS_APP_NAME}","team_audit":"beregningsplattform"}</customFields>
-        </encoder>
-    </appender>
-
-    <root level="INFO">
-        <appender-ref ref="json"/>
-    </root>
-
-    <logger name="appLog"       level="INFO"    additivity="false"><appender-ref ref="json"/></logger>
-    <logger name="secureLog"    level="TRACE"   additivity="false"><appender-ref ref="secureLog"/></logger>
-    <logger name="audit"        level="INFO"    additivity="false"><appender-ref ref="auditLog"/></logger>
-    <logger name="http"         level="INFO"    additivity="false"><appender-ref ref="json"/></logger>
+    <include resource="logback-base.xml"/>
 </configuration>
