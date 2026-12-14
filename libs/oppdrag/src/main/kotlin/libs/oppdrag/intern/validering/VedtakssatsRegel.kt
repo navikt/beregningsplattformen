@@ -48,7 +48,7 @@ internal class VedtakssatsRegel(
             fagområde: Fagområde,
             linje: OppdragsLinje150,
         ): Valideringsutfall {
-            val melding = "oppdrags-linje-150 med delytelseId ${linje.delytelseId} har vedtakssats lave enn sats"
+            val melding = "oppdrags-linje-150 med delytelseId ${linje.delytelseId} har vedtakssats lavere enn sats"
             return when {
                 fagområde != ArbeidsavklaringspengerKelvin -> Feil(melding)
                 linje.datoVedtakFom >= LocalDate.of(2026, 10, 12) -> Feil(melding)
