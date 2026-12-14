@@ -19,7 +19,6 @@ import libs.kotlinx.KotlinxJson
 import org.jdbi.v3.core.Handle
 
 internal object SkattekortRepository {
-
     fun lagre(
         handle: Handle,
         skattekort: Skattekort,
@@ -38,9 +37,8 @@ internal object SkattekortRepository {
                         (personident, inntektsaar, kilde, identifikator, utstedt_dato, tidspkt_reg, tilleggsopplysning)
                     VALUES
                         (:personident, :inntektsaar, :kilde, :identifikator, :utstedtDato, :tidspktReg, :tilleggsopplysning)
-                    """.trimIndent()
-                )
-                .bind("personident", skattekort.personident)
+                    """.trimIndent(),
+                ).bind("personident", skattekort.personident)
                 .bind("inntektsaar", skattekort.inntektsaar)
                 .bind("kilde", skattekort.kilde)
                 .bind("identifikator", skattekort.identifikator)
@@ -64,9 +62,8 @@ internal object SkattekortRepository {
                     VALUES
                         (:skattekortId, :type, :trekkode, :trekktabell, :prosentsats,
                          :antallMndForTrekk, :frikortBelop, :bruker, :tidspktReg)
-                    """.trimIndent()
-                )
-                .bind("skattekortId", skattekortId.id)
+                    """.trimIndent(),
+                ).bind("skattekortId", skattekortId.id)
                 .bind("type", trekk.typeForskuddsTrekk.value)
                 .bind("trekkode", trekk.trekkKode.value)
                 .bind("trekktabell", trekk.trekktabell)
@@ -91,9 +88,8 @@ internal object SkattekortRepository {
                 SELECT *
                 FROM skattekort.skattekort
                 WHERE id = :id
-                """.trimIndent()
-            )
-            .bind("id", id.id)
+                """.trimIndent(),
+            ).bind("id", id.id)
             .map { rs, _ -> rs.tilSkattekort() }
             .list()
             .singleOrNull()
@@ -116,9 +112,8 @@ internal object SkattekortRepository {
                 FROM skattekort.skattekort
                 WHERE personident = :personident AND inntektsaar = :inntektsaar
                 ORDER BY id ASC
-                """.trimIndent()
-            )
-            .bind("personident", personident)
+                """.trimIndent(),
+            ).bind("personident", personident)
             .bind("inntektsaar", inntektsaar)
             .map { rs, _ -> rs.tilSkattekort() }
             .list()
@@ -153,9 +148,8 @@ internal object SkattekortRepository {
                 FROM skattekort.forskuddstrekk
                 WHERE skattekort_id = :skattekortId
                 ORDER BY id ASC
-                """.trimIndent()
-            )
-                .bind("skattekortId", requireNotNull(forelder.id).id)
+                """.trimIndent(),
+            ).bind("skattekortId", requireNotNull(forelder.id).id)
                 .map { rs, _ -> rs.tilForskuddstrekk() }
                 .list()
         return forelder.copy(forskuddsTrekk = barn)
