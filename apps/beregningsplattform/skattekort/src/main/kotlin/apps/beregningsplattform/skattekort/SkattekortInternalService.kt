@@ -14,7 +14,7 @@ import org.jdbi.v3.core.Handle
 private val SKATTEKORT_TIDSSONE: ZoneId = ZoneId.of("Europe/Oslo")
 
 /**
- * Tjeneste ment for bruk av andre deler av beregnignsplattform-applikasjonen.
+ * Tjeneste ment for bruk av andre deler av beregningsplattform-applikasjonen.
  */
 class SkattekortInternalService {
     /** Registrerer manglende bestillinger lokalt i kallers aktive transaksjon, uten HTTP-kall. */
