@@ -18,17 +18,21 @@ object ReberegnEvaluator {
         eksisterende: Trekkvedtak,
         endret: ValidertTrekk,
     ): Boolean =
-        erSaldoEllerGyldigTomEndret(eksisterende, endret.trekk) ||
+        erSaldoEndret(eksisterende, endret.trekk) ||
+            erGyldigTomEndret(eksisterende, endret.trekk) ||
             erTrekkstatusEndret(eksisterende, endret.trekk) ||
             erTrekkperiodeEndret(eksisterende, endret) ||
             erFagomraaderEndret(eksisterende, endret.trekk)
 
-    private fun erSaldoEllerGyldigTomEndret(
+    private fun erGyldigTomEndret(
         eksisterende: Trekkvedtak,
         endret: Trekk,
-    ): Boolean =
-        eksisterende.belopSaldo?.stripTrailingZeros() != endret.belopSaldo?.stripTrailingZeros() ||
-            eksisterende.gyldigTom != endret.datoGyldigTom
+    ): Boolean = eksisterende.gyldigTom != endret.datoGyldigTom
+
+    private fun erSaldoEndret(
+        eksisterende: Trekkvedtak,
+        endret: Trekk,
+    ): Boolean = eksisterende.belopSaldo?.stripTrailingZeros() != endret.belopSaldo?.stripTrailingZeros()
 
     private fun erTrekkstatusEndret(
         eksisterende: Trekkvedtak,
