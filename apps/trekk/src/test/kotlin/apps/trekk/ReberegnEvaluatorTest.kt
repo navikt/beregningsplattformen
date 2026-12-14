@@ -1,12 +1,8 @@
-package no.nav.utbetaling.beregning.trekk
+package apps.trekk
 
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
-
-import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.core.spec.style.FunSpec
-import io.kotest.matchers.shouldBe
 
 import apps.trekk.domain.SatsType
 import apps.trekk.domain.TrekkFagomraade
@@ -15,8 +11,10 @@ import apps.trekk.domain.Trekkstatus
 import apps.trekk.domain.Trekkvedtak
 import apps.trekk.dto.Fagomraader
 import apps.trekk.dto.Perioder
-import apps.trekk.ReberegnEvaluator
 import apps.trekk.utils.TrekkConverter.toTrekk
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
 
 internal class ReberegnEvaluatorTest :
     FunSpec({
