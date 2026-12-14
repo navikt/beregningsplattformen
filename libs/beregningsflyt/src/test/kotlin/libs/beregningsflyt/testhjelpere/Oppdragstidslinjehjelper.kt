@@ -2,6 +2,8 @@ package libs.beregningsflyt.testhjelpere
 
 import java.math.BigDecimal
 
+import domene.identifikator.Personidentifikator
+import domene.identifikator.UtbetalesTil
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.BrukKjøreplan
 import libs.oppdrag.DelytelseId
@@ -10,12 +12,10 @@ import libs.oppdrag.FagsystemId
 import libs.oppdrag.Kidnummer
 import libs.oppdrag.Opplysning
 import libs.oppdrag.Opplysninger
-import libs.oppdrag.Personidentifikator
 import libs.oppdrag.SaksbehandlerId
 import libs.oppdrag.Sats
 import libs.oppdrag.Satstype
 import libs.oppdrag.Status
-import libs.oppdrag.UtbetalesTil
 import libs.oppdrag.YtelseKlassekode
 import libs.tid.DefaultTidslinjesamling
 import libs.tid.Periode

@@ -1,0 +1,169 @@
+package apps.beregningsplattform.oppdragsmottak.metrics
+
+import java.time.Instant
+
+import kotlin.collections.component1
+import kotlin.collections.component2
+import kotlin.collections.map
+import kotlin.collections.plus
+
+import apps.beregningsplattform.oppdragsmottak.intern.Innsending
+import apps.beregningsplattform.oppdragsmottak.intern.MetricsLytter
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import io.micrometer.core.instrument.Tag
+import io.micrometer.prometheusmetrics.PrometheusConfig
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
+import libs.oppdrag.Oppdrag
+import libs.oppdrag.Oppdragstidslinje
+
+class MetricsTest :
+    FunSpec({
+
+        val registry = TestMeterRegistry()
+        val lytter = MetricsLytter(registry)
+        val innsending = Innsending(xml = "", id = "ID:test", tidspunkt = Instant.EPOCH)
+
+        beforeEach {
+            registry.resettCounters()
+        }
+
+        afterEach {
+            registry.resettCounters()
+        }
+
+        listOf("utbetaling", "simulering", "ugyldig_oppdrag", "ugyldig_kombinasjon").forEach { type ->
+            test("registrerer felt og tagger for $type") {
+                val forekomst = forekomst()
+                val metrikker = listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))
+                val oppdrag =
+                    when (type) {
+                        "utbetaling" -> Oppdrag.Utbetaling(Oppdragstidslinje(), metrikker)
+                        "simulering" -> Oppdrag.Simulering(Oppdragstidslinje(), metrikker)
+                        "ugyldig_oppdrag" -> Oppdrag.UgyldigOppdrag(IllegalArgumentException("Ugyldige testdata"), metrikker)
+                        else -> Oppdrag.UgyldigKombinasjon(IllegalArgumentException("Ugyldige testdata"), metrikker)
+                    }
+
+                lytter.nyttOppdrag(innsending, oppdrag)
+
+                registry.antallFelt() shouldBe 1.0
+                registry.antall(forekomst, type) shouldBe 1.0
+                registry.meters
+                    .single()
+                    .id.tags
+                    .associate { it.key to it.value } shouldBe
+                    (forekomst.tags + ("oppdragstype" to type) + ("modul" to "oppdragsmottak"))
+            }
+        }
+
+        test("registrerer vilkårlige feltnavn og tagger fra oppdraget") {
+            val forekomster =
+                listOf(
+                    forekomst(felt = "et_felt", tags = mapOf("annen_tag" to "helt_annen_verdi", "tom_tag" to "")),
+                    forekomst(felt = "et_annet_felt", tags = mapOf("annen_tag" to "annen_verdi", "tom_tag" to "ikke_tom")),
+                )
+
+            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
+
+            registry.meters.size shouldBe 2
+            forekomster.forEach { registry.antall(it) shouldBe 1.0 }
+            forekomster.forEach { metrikk ->
+                registry
+                    .get("innsendte_felt")
+                    .tags((metrikk.tags + ("oppdragstype" to "utbetaling") + ("modul" to "oppdragsmottak")).map { (navn, verdi) -> Tag.of(navn, verdi) })
+                    .counter()
+                    .id.tags
+                    .associate { it.key to it.value } shouldBe
+                    (metrikk.tags + ("oppdragstype" to "utbetaling") + ("modul" to "oppdragsmottak"))
+            }
+        }
+
+        test("registrerer ikke legacy-tellere") {
+            val forekomst = forekomst()
+
+            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+
+            registry.antall(forekomst) shouldBe 1.0
+            registry.harLegacyTellere() shouldBe false
+        }
+
+        test("teller hver forekomst av samme metrikk") {
+            val forekomst = forekomst()
+
+            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst)))))
+
+            registry.antallFelt() shouldBe 2.0
+            registry.antall(forekomst) shouldBe 2.0
+        }
+
+        test("skiller tellere med samme felt og ulike taggverdier") {
+            val forekomster =
+                listOf(
+                    forekomst(),
+                    forekomst(tags = mapOf("testtag" to "annen_verdi")),
+                )
+
+            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
+
+            registry.meters.size shouldBe 2
+            forekomster.forEach { registry.antall(it) shouldBe 1.0 }
+        }
+
+        test("teller på nytt ved gjentatt behandling av samme oppdrag") {
+            val forekomst = forekomst()
+            val oppdrag = Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst))))
+
+            repeat(2) { lytter.nyttOppdrag(innsending, oppdrag) }
+
+            registry.antallFelt() shouldBe 4.0
+            registry.antall(forekomst) shouldBe 4.0
+        }
+
+        test("skiller tellere etter oppdragstype") {
+            val forekomst = forekomst()
+
+            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(innsending, Oppdrag.Simulering(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+
+            registry.antallFelt() shouldBe 2.0
+            registry.antall(forekomst, "utbetaling") shouldBe 1.0
+            registry.antall(forekomst, "simulering") shouldBe 1.0
+        }
+
+        test("registrerer ingen tellere for et oppdrag uten metrikker") {
+            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), emptyList()))
+
+            registry.antallFelt() shouldBe 0.0
+        }
+    })
+
+private fun forekomst(
+    felt: String = "testfelt",
+    tags: Map<String, String> = mapOf("testtag" to "testverdi"),
+) = Oppdrag.Metrikk.Forekomst(tags + ("felt" to felt))
+
+private class TestMeterRegistry : PrometheusMeterRegistry(PrometheusConfig.DEFAULT) {
+    override fun getMeters() = super.meters.filter { it.id.name == "innsendte_felt" }
+
+    fun resettCounters() {
+        meters.forEach { remove(it) }
+    }
+
+    fun antallFelt() =
+        meters.sumOf {
+            get(it.id.name)
+                .tags(it.id.tags)
+                .counter()
+                .count()
+        }
+
+    fun harLegacyTellere() = super.meters.any { it.id.name.startsWith("beregningsplattformen_beregningsplattform_mottak_") }
+
+    fun antall(
+        forekomst: Oppdrag.Metrikk.Forekomst,
+        type: String = "utbetaling",
+    ) = get("innsendte_felt")
+        .tags((forekomst.tags + ("oppdragstype" to type) + ("modul" to "oppdragsmottak")).map { (navn, verdi) -> Tag.of(navn, verdi) })
+        .counter()
+        .count()
+}

@@ -4,6 +4,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 
+import domene.identifikator.Organisasjonsnummer
+import domene.identifikator.Personidentifikator
 import libs.beregning.Beregning
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType
@@ -35,8 +37,6 @@ import libs.beregning.trekk.Trekkvedtak
 import libs.beregning.trekk.TrekkvedtakId
 import libs.beregningsflyt.Avventinger.medAvventing
 import libs.oppdrag.Opplysninger
-import libs.oppdrag.Organisasjonsnummer
-import libs.oppdrag.Personidentifikator
 import libs.tid.Periode
 
 class Beregningsflyt {
@@ -53,6 +53,7 @@ class Beregningsflyt {
                         relaterteBeregninger = beregningsgrunnlag.relaterteBeregninger,
                         tidslinje = segmentgrunnlag.delperiodegrunnlag,
                         beregningstidspunkt = beregningstidspunkt,
+                        skattekort = beregningsgrunnlag.skatteKontekst.skattekort,
                     ).flatMap { (periode, beregningsopplysninger) ->
                         beregningsopplysninger.oppdragopplysninger.entries.map { (oppdragsidentifikator, opplysninger) ->
                             val tidligereTrukneTrekkvedtakIMaaneden =
@@ -137,7 +138,6 @@ class Beregningsflyt {
                     is Personidentifikator -> AktoerId(utbetalesTil.identifikator.toLong())
                     null -> gjelderId
                 }
-            val bruker = first().sats.saksbehandlerId.id
 
             return OppdragDelperiode(
                 periode = datoIntervall,

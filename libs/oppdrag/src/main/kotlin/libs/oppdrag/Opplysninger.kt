@@ -4,31 +4,11 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 
-/** Reglene på hva slags typer disse kan være
- er nå basert på hva vi tror fagsystemene sender inn,
- ettersom det er det oppdragstidslinjen er tenkt til å representere.
- Dette regelsettet er ikke rett om man ser på beregning i stort.
- (og kan åpenbart ha mangler ettersom vi ikke kjenner til hva alle fagystemer sender ennå)
-*/
-sealed interface Gjelder
-
-sealed interface UtbetalesTil
-
-sealed interface RefunderesTil
+import domene.identifikator.Gjelder
+import domene.identifikator.RefunderesTil
+import domene.identifikator.UtbetalesTil
 
 sealed interface Skyldner
-
-@JvmInline
-value class Personidentifikator(
-    val identifikator: String,
-) : Gjelder,
-    UtbetalesTil
-
-@JvmInline
-value class Organisasjonsnummer(
-    val nummer: String,
-) : UtbetalesTil,
-    RefunderesTil
 
 @JvmInline
 value class SamhandlerId(

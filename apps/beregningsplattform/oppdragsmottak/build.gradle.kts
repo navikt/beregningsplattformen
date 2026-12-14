@@ -4,14 +4,13 @@ plugins {
     `java-library`
 }
 
-group = "no.nav.utbetaling.beregning"
-
 dependencies {
     implementation(libs.micrometer.core)
     implementation(project(":libs:mq"))
     implementation(project(":libs:log"))
     api(libs.jdbi.core)
 
+    api(project(":libs:domene"))
     api(project(":libs:oppdrag"))
     testImplementation(testFixtures(project(":libs:mq")))
     testImplementation(libs.hikaricp)

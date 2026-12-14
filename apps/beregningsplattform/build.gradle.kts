@@ -5,8 +5,6 @@ plugins {
     application
 }
 
-group = "no.nav.utbetaling.beregning"
-
 dependencies {
     implementation(project(":apps:beregningsplattform:oppdragsmottak"))
     implementation(project(":apps:beregningsplattform:beregningsmottak"))
@@ -36,5 +34,5 @@ dependencies {
 }
 
 application {
-    mainClass.set("no.nav.utbetaling.beregning.beregningsplattform.ApplicationKt")
+    mainClass.set("apps.beregningsplattform.ApplicationKt")
 }
