@@ -5,14 +5,14 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
+import domene.identifikator.Organisasjonsnummer
+import domene.identifikator.Personidentifikator
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.Oppdragstidslinje
 import libs.oppdrag.Opplysning
-import libs.oppdrag.Organisasjonsnummer
-import libs.oppdrag.Personidentifikator
 import libs.oppdrag.SamhandlerId
 import libs.tid.Periode
 

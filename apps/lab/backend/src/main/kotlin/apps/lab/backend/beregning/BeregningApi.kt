@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 import apps.lab.backend.beregning.Feilmelding.feilResponse
+import domene.identifikator.Personidentifikator
 import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkType
 import domene.skattekort.Skattekort
@@ -17,7 +18,6 @@ import libs.beregning.fordeler.SkatteKontekst
 import libs.beregningsflyt.Beregningsflyt
 import libs.beregningsflyt.Beregningsgrunnlag
 import libs.oppdrag.Oppdragstidslinje
-import libs.oppdrag.Personidentifikator
 import libs.tid.Periode
 
 internal const val API_V1 = "/api/v1"
