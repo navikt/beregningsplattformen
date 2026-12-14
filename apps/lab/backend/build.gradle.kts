@@ -5,8 +5,6 @@ plugins {
     application
 }
 
-group = "no.nav.utbetaling.beregning"
-
 dependencies {
     implementation(project(":libs:authentication"))
     implementation(project(":libs:domene"))
@@ -32,5 +30,5 @@ dependencies {
 }
 
 application {
-    mainClass.set("no.nav.utbetaling.beregning.lab.LabKt")
+    mainClass.set("apps.lab.backend.LabKt")
 }
