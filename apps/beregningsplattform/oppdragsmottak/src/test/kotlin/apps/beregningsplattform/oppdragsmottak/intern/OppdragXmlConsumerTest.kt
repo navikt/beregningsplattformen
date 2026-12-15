@@ -92,7 +92,7 @@ class OppdragXmlConsumerTest :
             val mq = TransactionalTestMQ()
             val lagrer =
                 object : Bevislagrer {
-                    override fun lagreBevis(innsending: Innsending): Long = 1L
+                    override fun lagreBevis(bevis: Bevis): Long = 1L
 
                     override fun lagreOppdrag(
                         bevisId: Long,
@@ -139,7 +139,7 @@ class OppdragXmlConsumerTest :
 
 internal val feilendeBevisLagrer =
     object : Bevislagrer {
-        override fun lagreBevis(innsending: Innsending) = throw IllegalStateException("Lagring av bevis feilet")
+        override fun lagreBevis(bevis: Bevis) = throw IllegalStateException("Lagring av bevis feilet")
 
         override fun lagreOppdrag(
             bevisId: Long,
