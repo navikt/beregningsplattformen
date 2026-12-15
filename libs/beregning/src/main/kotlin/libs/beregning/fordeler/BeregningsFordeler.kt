@@ -4,7 +4,6 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Month.DECEMBER
-import java.time.Month.JANUARY
 import java.time.YearMonth
 
 import libs.beregning.Beregning
@@ -173,14 +172,9 @@ class BeregningsFordeler(
     ): List<DatoIntervall> {
         val desemberIFjor = LocalDate.of(beregningsDato.year - 1, DECEMBER, 1)
         val needsDecemberSplit = periode.contains(desemberIFjor)
-        val janFeb = DatoIntervall(LocalDate.of(beregningsDato.year, JANUARY, 1), LocalDate.of(beregningsDato.year, JANUARY, 31))
-        val needsJanFebSplit = periode.isOpen() || periode.overlaps(janFeb)
 
-        return if (needsDecemberSplit || needsJanFebSplit) {
-            buildList {
-                if (needsDecemberSplit) add(DatoIntervall(periode.fom, desemberIFjor))
-                if (needsJanFebSplit) add(janFeb)
-            }.toList()
+        return if (needsDecemberSplit) {
+            listOf(DatoIntervall(periode.fom, desemberIFjor))
         } else {
             listOf(periode)
         }

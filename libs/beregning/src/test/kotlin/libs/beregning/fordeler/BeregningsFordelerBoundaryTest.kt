@@ -1,13 +1,8 @@
 package libs.beregning.fordeler
 
 import java.math.BigDecimal
-import java.time.LocalDate
 import java.time.LocalDateTime
 
-import domene.skattekort.Forskuddstrekk
-import domene.skattekort.ForskuddstrekkKode
-import domene.skattekort.ForskuddstrekkType
-import domene.skattekort.Skattekort
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -177,54 +172,5 @@ class BeregningsFordelerBoundaryTest :
                 periode.fom.year shouldBe periode.tom!!.year
             }
             allePerioder.map { it.fom.year }.toSet() shouldBe setOf(2025, 2026)
-        }
-
-        test("periode som krysser januar/februar splittes når fjoraars skattekort brukes") {
-            val periode = DatoIntervall("2026-01-15", "2026-02-15")
-            val oppdrag = listOf(oppdragFraFil("aapApiTest/oppdrag_med_ytelse_fra_2025_til_2026.xml"))
-            val input = testFordelingInput()
-
-            val fjoraarsSkattekort =
-                Skattekort(
-                    personident = "01010112345",
-                    inntektsaar = 2025,
-                    kilde = "TEST",
-                    identifikator = 1,
-                    utstedtDato = LocalDate.of(2025, 1, 1),
-                    forskuddsTrekk =
-                        listOf(
-                            Forskuddstrekk(
-                                typeForskuddsTrekk = ForskuddstrekkType.PROSENTKORT,
-                                trekkKode = ForskuddstrekkKode.LOENN_FRA_NAV,
-                                prosentsats = BigDecimal(30),
-                            ),
-                        ),
-                )
-
-            val skatteKontekst =
-                SkatteKontekst(
-                    skattekort = fjoraarsSkattekort,
-                    allokeringer = emptyMap(),
-                )
-
-            val result =
-                BeregningsFordeler(
-                    Beregningsmotor(Ytelsesmotor(), Trekkmotor(), Skattemotor()),
-                ).byggBeregningsmotorKontekst(
-                    periode = periode,
-                    oppdrag = oppdrag,
-                    trekk = emptyList(),
-                    input = input,
-                    skatteKontekst = skatteKontekst,
-                    relaterteBeregninger = emptyList(),
-                    overføringsdato = LocalDateTime.parse("2026-10-19T00:00:00").toLocalDate(),
-                    beregnet = LocalDateTime.parse("2026-10-19T00:00:00"),
-                )
-
-            val allePerioder = result.segmenter.flatMap { it.delperioder }.map { it.periode }
-            allePerioder.forEach { periode ->
-                periode.fom.monthValue shouldBe periode.tom!!.monthValue
-            }
-            allePerioder.map { it.fom.monthValue }.toSet() shouldBe setOf(1, 2)
         }
     })
