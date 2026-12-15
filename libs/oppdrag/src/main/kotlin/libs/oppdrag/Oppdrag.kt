@@ -65,7 +65,7 @@ sealed interface Oppdrag {
             FraXmlFormat.oppdrag110FraJson(*json)
         }
 
-        private fun lagOppdrag(
+        internal fun lagOppdrag(
             utgangspunkt: Oppdragstidslinje,
             oppdrag110: () -> Map<JsonNode, Oppdrag110>,
         ): Oppdrag {
