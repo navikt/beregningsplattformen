@@ -49,7 +49,7 @@ ktlint-plugin = "14.2.0"
 commons-compress = "1.28.0"
 freemarker = "2.3.35"
 lz4-java = "1.15.0"
-snappy-java = "1.1.10.9"
+snappy-java = "1.1.10.12"
 
 [libraries]
 # Kotlin
