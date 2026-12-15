@@ -16,7 +16,7 @@ internal fun SkattekortBestillingResponse.toSkattekort(): Skattekort =
         identifikator = identifikator,
         utstedtDato = utstedtDato,
         tilleggsopplysning =
-            tillegsopplysningList
+            tilleggsopplysningList
                 .map { verdi ->
                     requireNotNull(Tilleggsopplysning.entries.find { it.value == verdi }) { "Ukjent tilleggsopplysning" }
                 }.toSet(),

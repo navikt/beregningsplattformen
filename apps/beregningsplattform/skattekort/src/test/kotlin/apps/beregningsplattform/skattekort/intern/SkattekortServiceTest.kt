@@ -8,6 +8,7 @@ import io.mockk.Runs
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import libs.kotlinx.KotlinxJson
@@ -46,6 +47,7 @@ internal class SkattekortServiceTest :
         }
 
         test("mottak av skattekort prosesserer lagring av skattekort") {
+            every { transaction(any()) } just Runs
             val respons = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
 
             skattekortService.behandleSkattekortBestilling(respons)

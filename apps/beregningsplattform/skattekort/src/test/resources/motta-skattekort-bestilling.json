@@ -1,20 +1,23 @@
 {
+  "id": 101,
   "fnr": "27819697588",
   "inntektsaar": 2026,
   "kilde": "SKE",
-  "identifikator": 42,
+  "identifikator": "42",
+  "opprettet": "2026-01-15T12:00:00Z",
   "utstedtDato": "2026-01-15",
   "resultatForSkattekort": null,
   "forskuddstrekkList": [
     {
       "trekkode": "loennFraNAV",
-      "prosentkort": {
+      "trekktabell": {
+        "tabell": "7100",
         "prosentSats": 25.75,
-        "antallMaanederForTrekk": 10.5
+        "antallMndForTrekk": 10.5
       }
     }
   ],
-  "tillegsopplysningList": [
+  "tilleggsopplysningList": [
     "oppholdPaaSvalbard"
   ]
 }

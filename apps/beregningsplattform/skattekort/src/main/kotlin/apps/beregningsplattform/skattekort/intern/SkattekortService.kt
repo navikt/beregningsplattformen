@@ -1,6 +1,5 @@
 package apps.beregningsplattform.skattekort.intern
 
-import libs.log.sensitive
 import org.jdbi.v3.core.Handle
 
 internal class SkattekortService(
@@ -14,13 +13,11 @@ internal class SkattekortService(
 
     fun behandleSkattekortBestilling(skattekortBestillingResponse: SkattekortBestillingResponse) {
         validerPersonidentOgAar(skattekortBestillingResponse.fnr, skattekortBestillingResponse.inntektsaar)
-        // TODO: Hent lagrede skattekort på personident via repository-et.
+        require(skattekortBestillingResponse.id > 0) { "Ugyldig skattekort-ID fra avsender" }
+        require(skattekortBestillingResponse.forskuddstrekkList.isNotEmpty()) { "Mottatt skattekort mangler forskuddstrekk" }
         val skattekort = skattekortBestillingResponse.toSkattekort()
-        // TODO: Lagre det mappede skattekortet.
-        sensitive.info(
-            "Mottat skattekort for ${skattekort.personident} for år ${skattekort.inntektsaar} med opplysninger: $skattekort",
-        )
-
-        sensitive.info("Mottok skattekort for ${skattekort.personident} for år ${skattekort.inntektsaar} fra ${skattekort.kilde}")
+        transaction {
+            SkattekortRepository.lagreMottatt(this, skattekort, skattekortBestillingResponse.id)
+        }
     }
 }

@@ -129,6 +129,11 @@ Flyway registrerer migreringene i `public.flyway_schema_history`.
 
 ## Skattekort bruker egen mappe og eget skjema
 
+Mottak av skattekort lagrer kort og forskuddstrekk i én transaksjon før
+endepunktet svarer `200 OK`. `sokos_skattekort_id` er avsenderens ID og
+hindrer at en ny levering av samme kort oppretter en ny rad.
+`identifikator` er et separat, valgfritt heltall.
+
 Migreringsfilene ligger i skattekort-modulen:
 
 ```text

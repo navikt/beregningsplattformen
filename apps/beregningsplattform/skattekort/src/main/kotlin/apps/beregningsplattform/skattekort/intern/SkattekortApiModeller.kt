@@ -4,7 +4,9 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 @Serializable
 internal data class SkattekortBestillingRequest(
@@ -15,6 +17,7 @@ internal data class SkattekortBestillingRequest(
 
 @Serializable
 internal data class SkattekortBestillingResponse(
+    val id: Long,
     val fnr: String,
     val inntektsaar: Int,
     val kilde: String,
@@ -23,7 +26,7 @@ internal data class SkattekortBestillingResponse(
     val utstedtDato: LocalDate?,
     val resultatForSkattekort: String?,
     val forskuddstrekkList: List<ForskuddstrekkResponse>,
-    val tillegsopplysningList: List<String> = emptyList(),
+    val tilleggsopplysningList: List<String> = emptyList(),
 )
 
 @Serializable
@@ -40,18 +43,23 @@ internal data class FrikortResponse(
 )
 
 @Serializable
+@OptIn(ExperimentalSerializationApi::class)
 internal data class ProsentkortResponse(
     @Contextual
     val prosentSats: BigDecimal,
     @Contextual
+    @JsonNames("antallMndForTrekk")
     val antallMaanederForTrekk: BigDecimal? = null,
 )
 
 @Serializable
+@OptIn(ExperimentalSerializationApi::class)
 internal data class TabellkortResponse(
+    @JsonNames("tabell")
     val tabellnummer: String,
     @Contextual
     val prosentSats: BigDecimal,
     @Contextual
+    @JsonNames("antallMndForTrekk")
     val antallMaanederForTrekk: BigDecimal,
 )

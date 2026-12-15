@@ -8,6 +8,8 @@ import java.time.Year
 import java.time.ZoneOffset
 import java.util.TimeZone
 
+import apps.beregningsplattform.skattekort.TestUtil.SYNTETISK_PERSONIDENT
+import apps.beregningsplattform.skattekort.TestUtil.readFromResource
 import com.zaxxer.hikari.HikariDataSource
 import domene.identifikator.Personidentifikator
 import domene.skattekort.Forskuddstrekk
@@ -23,6 +25,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.mockk.mockk
+import libs.kotlinx.KotlinxJson
 import org.flywaydb.core.Flyway
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.statement.UnableToCreateStatementException
@@ -120,6 +124,36 @@ class SkattekortRepositoryTest :
             jdbi.useHandle<Exception> { handle ->
                 handle.execute("TRUNCATE TABLE skattekort.forskuddstrekk, skattekort.skattekort")
             }
+        }
+
+        test("mottak lagrer kort og trekk, hopper over ny levering av samme kort og bevarer nye kort") {
+            val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
+            val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+            fun kort() = jdbi.withHandle<List<Skattekort>, Exception> { SkattekortRepository.les(it, SYNTETISK_PERSONIDENT, 2026) }
+
+            service.behandleSkattekortBestilling(melding)
+            service.behandleSkattekortBestilling(melding)
+
+            kort().single().apply {
+                identifikator shouldBe 42
+                forskuddsTrekk.single().trekktabell shouldBe "7100"
+                forskuddsTrekk.single().prosentsats shouldBe BigDecimal("25.75")
+                tilleggsopplysning shouldBe setOf(Tilleggsopplysning.OPPHOLD_PAA_SVALBARD)
+            }
+
+            service.behandleSkattekortBestilling(melding.copy(id = melding.id + 1, identifikator = null))
+            kort().map { it.identifikator } shouldBe listOf(42, null)
+        }
+
+        test("mottak uten forskuddstrekk registreres ikke som et skattekort") {
+            val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
+            val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+
+            shouldThrow<IllegalArgumentException> { service.behandleSkattekortBestilling(melding.copy(forskuddstrekkList = emptyList())) }
+
+            jdbi.withHandle<Boolean, Exception> {
+                SkattekortRepository.finnes(it, Personidentifikator(SYNTETISK_PERSONIDENT), Year.of(2026))
+            } shouldBe false
         }
 
         test("finnes matcher eksakt person og år i samme transaksjon også uten forskuddstrekk") {
