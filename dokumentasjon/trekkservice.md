@@ -37,6 +37,25 @@ Feil inne i trekkvedtakstransaksjonen gir rollback av vedtaksendringer og bevisk
 Beviset består fordi det allerede er lagret i en egen transaksjon.
 Valideringsfeil før vedtakstransaksjonen starter endrer heller ikke lagret vedtak.
 
+`trekkvedtak_historikk` viser også siste registrerte resultat av behandlingen:
+
+| `lagring_ok` | `feilmelding` | Betydning |
+|---|---|---|
+| `NULL` | `NULL` | Utfallet er ukjent. Dette gjelder nye bevis før behandling og eksisterende rader fra før V5. |
+| `true` | `NULL` | Vedtaket, periodene, fagområdene og beviskoblingen er lagret i samme transaksjon. |
+| `false` | Feilbeskrivelse | Meldingen ble avvist eller behandlingen feilet uten flere lokale retry-forsøk. |
+
+Vellykket lagring setter `lagring_ok = true` i vedtakstransaksjonen og fjerner en eventuell
+tidligere feilmelding. Ved feil registrerer konsumenten `lagring_ok = false` og en feilbeskrivelse
+i en egen transaksjon, etter rollback av vedtaksendringene. Midlertidige feil som etterfølges
+av et vellykket lokalt forsøk, registreres ikke som feilstatus.
+Feilbeskrivelsen inneholder en fast tekst og eventuelt SQLSTATE, ikke rå feilmeldinger som kan inneholde personopplysninger.
+
+Hvis også registrering av feilstatus feiler, logges dette og den opprinnelige feilen kastes videre
+med registreringsfeilen som en undertrykt feil. Da får JMS-mottaket rollback, og historikken
+beholder forrige registrerte resultat. Hvis bevislagring aldri lykkes, finnes det ingen ny rad å oppdatere.
+Statusen gjelder databaselagringen, ikke JMS-commit eller sending til feilkøen.
+
 Konsumenten skiller mellom ugyldige meldinger og andre feil:
 
 | Feil | Håndtering |
@@ -194,7 +213,7 @@ følger ikke med. Hvis ingen vedtak oppfyller kravene, returnerer API-et en tom 
 
 ## Databasemodell
 
-Modellen viser trekk-tabellene etter Flyway-migrasjonene V1–V4.
+Modellen viser trekk-tabellene etter Flyway-migrasjonene V1–V5.
 Radens tilstedeværelse angir gyldig tilstand. J/N-flagg lagres bare i råmeldingshistorikken,
 ikke som egne kolonner i perioder og fagområdetilordninger.
 Et bevis i `trekkvedtak_historikk` kan eksistere uten kobling til et trekkvedtak.
@@ -251,6 +270,8 @@ erDiagram
         TIMESTAMPTZ tidspkt_reg
         TEXT jms_melding_id UK "Valgfri"
         BIGINT trekkvedtak_id FK "Valgfri"
+        BOOLEAN lagring_ok "Valgfri"
+        TEXT feilmelding "Valgfri"
     }
 ```
 

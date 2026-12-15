@@ -55,31 +55,21 @@ class TrekkConsumer(
                     throw exception
                 }
         val meldingsId = checkNotNull(message.jmsMessageID) { "JMS-meldingen mangler meldings-ID" }
-        medDatabaseRetry(meldingsId) {
-            behandleMelding(jmsMessage, meldingsId, context)
-        }
-    }
-
-    private fun behandleMelding(
-        jmsMessage: String,
-        meldingsId: String,
-        context: JMSContext,
-    ) {
-        val trekkBevisId =
-            try {
-                sensitive.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
-                trekkService.lagreTrekkvedtakBevis(jmsMessage, meldingsId)
-            } catch (exception: Exception) {
-                open.error("Kunne ikke lagre bevis for trekkmeldingen $meldingsId", exception)
-                sensitive.error("Lagring av bevis for mottatt trekkmelding fra OppdragZ feilet: $jmsMessage")
-                throw exception
-            }
+        var trekkBevisId: Long? = null
+        var trekkbehandlingStartet = false
         try {
-            val trekkWrapper = KotlinxJson.decodeFromString<TrekkDTO>(jmsMessage)
-            val trekk = trekkWrapper.trekk ?: throw IllegalArgumentException("Trekkdata mangler i meldingen")
-            trekkService.lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId)
-            Metrics.trekkOkCounter.inc()
+            medDatabaseRetry(meldingsId) {
+                trekkbehandlingStartet = false
+                val bevisId = lagreBevis(jmsMessage, meldingsId)
+                trekkBevisId = bevisId
+                trekkbehandlingStartet = true
+                val trekkWrapper = KotlinxJson.decodeFromString<TrekkDTO>(jmsMessage)
+                val trekk = trekkWrapper.trekk ?: throw IllegalArgumentException("Trekkdata mangler i meldingen")
+                trekkService.lagEllerOppdaterTrekkvedtak(trekk, bevisId)
+            }
         } catch (exception: Exception) {
+            trekkBevisId?.let { registrerFeil(it, exception) }
+            if (!trekkbehandlingStartet) throw exception
             val ugyldigMelding =
                 exception is SerializationException ||
                     exception is IllegalArgumentException ||
@@ -89,6 +79,46 @@ class TrekkConsumer(
             if (!ugyldigMelding) throw exception
             errorProducer.produce(jmsMessage, context)
             Metrics.trekkFeiletCounter.inc()
+            return
+        }
+        Metrics.trekkOkCounter.inc()
+    }
+
+    private fun lagreBevis(
+        jmsMessage: String,
+        meldingsId: String,
+    ): Long =
+        try {
+            sensitive.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
+            trekkService.lagreTrekkvedtakBevis(jmsMessage, meldingsId)
+        } catch (exception: Exception) {
+            open.error("Kunne ikke lagre bevis for trekkmeldingen $meldingsId", exception)
+            sensitive.error("Lagring av bevis for mottatt trekkmelding fra OppdragZ feilet: $jmsMessage")
+            throw exception
+        }
+
+    private fun registrerFeil(
+        trekkBevisId: Long,
+        exception: Exception,
+    ) {
+        val feilmelding =
+            when (exception) {
+                is SerializationException -> "Ugyldig JSON eller ugyldig meldingsformat."
+                is IllegalArgumentException -> "Trekkdata mangler eller er ugyldige."
+                is SQLException -> {
+                    val sqlState = exception.sqlState?.takeIf { it.matches(Regex("[0-9A-Z]{5}")) }
+                    if (sqlState == null) "Databasefeil uten gyldig SQLSTATE." else "Databasefeil (SQLSTATE $sqlState)."
+                }
+                is InterruptedException -> "Behandlingen ble avbrutt."
+                else -> "Uventet feil ved behandling av trekkmeldingen."
+            }
+        try {
+            trekkService.registrerFeiletLagring(trekkBevisId, feilmelding)
+        } catch (registreringsfeil: Exception) {
+            if (registreringsfeil !== exception) exception.addSuppressed(registreringsfeil)
+            open.error("Kunne ikke registrere feilstatus for trekkbevis $trekkBevisId")
+            sensitive.error("Registrering av feilstatus for trekkbevis $trekkBevisId feilet", registreringsfeil)
+            throw exception
         }
     }
 

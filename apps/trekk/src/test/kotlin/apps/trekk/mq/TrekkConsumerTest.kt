@@ -7,6 +7,7 @@ import java.sql.SQLTimeoutException
 import java.sql.SQLTransientConnectionException
 import java.time.LocalDate
 import java.time.LocalDateTime
+import javax.sql.DataSource
 
 import kotlinx.serialization.json.Json
 
@@ -96,6 +97,7 @@ internal class TrekkConsumerTest :
             verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
             verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L) }
             verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
             oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
             verify(exactly = 0) { melding.acknowledge() }
             oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
@@ -125,6 +127,16 @@ internal class TrekkConsumerTest :
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(innhold, "ID:incoming") }
                 verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+                verify(exactly = 1) {
+                    oppsett.service.registrerFeiletLagring(
+                        42L,
+                        if (innhold == "{}" || innhold == """{"trekk":null}""") {
+                            "Trekkdata mangler eller er ugyldige."
+                        } else {
+                            "Ugyldig JSON eller ugyldig meldingsformat."
+                        },
+                    )
+                }
                 oppsett.bekreftVideresending(innhold)
                 verify(exactly = 0) { melding.acknowledge() }
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
@@ -177,6 +189,7 @@ internal class TrekkConsumerTest :
                 }
                 verify(exactly = antallForsoek) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
                 verify(exactly = antallForsoek) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, any()) }
                 oppsett.ventetider shouldBe if (antallForsoek == 3) listOf(1_000L, 2_000L) else emptyList()
                 oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 verify(exactly = 0) { melding.acknowledge() }
@@ -206,6 +219,7 @@ internal class TrekkConsumerTest :
 
                 verify(exactly = 2) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
                 verify(exactly = 2) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+                verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
                 oppsett.ventetider shouldBe listOf(1_000L)
                 oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
                 oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
@@ -252,6 +266,7 @@ internal class TrekkConsumerTest :
 
             verify(exactly = 3) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
             verify(exactly = 2) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 40001).") }
             oppsett.ventetider shouldBe listOf(1_000L, 2_000L)
             oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
             oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
@@ -265,6 +280,7 @@ internal class TrekkConsumerTest :
 
             verify(exactly = 3) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
             verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
             oppsett.ventetider shouldBe listOf(1_000L, 2_000L)
             oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
             oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
@@ -295,6 +311,61 @@ internal class TrekkConsumerTest :
             oppsett.bekreftVideresending(gyldigMelding)
         }
 
+        listOf(
+            SQLException("Sensitive verdier i databasefeilen", "22003") to "Databasefeil (SQLSTATE 22003).",
+            SQLException("Sensitive verdier i databasefeilen") to "Databasefeil uten gyldig SQLSTATE.",
+            SQLException("Sensitive verdier i databasefeilen", "sensitive verdier") to "Databasefeil uten gyldig SQLSTATE.",
+            IllegalArgumentException("Ugyldig verdi: sensitiv verdi") to "Trekkdata mangler eller er ugyldige.",
+            IllegalStateException("Sensitiv verdi i feilmeldingen") to "Uventet feil ved behandling av trekkmeldingen.",
+        ).forEach { (feil, feilmelding) ->
+            test("lagrer trygg feilmelding ved ${feil.javaClass.simpleName} med SQLSTATE ${(feil as? SQLException)?.sqlState}") {
+                every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
+
+                if (feil is IllegalArgumentException || (feil is SQLException && feil.sqlState == "22003")) {
+                    oppsett.leverMelding(oppsett.melding(gyldigMelding))
+                } else {
+                    shouldThrow<Exception> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBe feil
+                }
+
+                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, feilmelding) }
+                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(any(), any()) }
+            }
+        }
+
+        listOf(
+            IllegalArgumentException("Ugyldig trekk"),
+            SQLException("Vedtakslagring feilet", "40001"),
+        ).forEach { feil ->
+            test("bevarer opprinnelig ${feil.javaClass.simpleName} når feilstatus ikke kan lagres") {
+                val registreringsfeil = SQLException("Databasen er utilgjengelig", "08006")
+                every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
+                every { oppsett.service.registrerFeiletLagring(any(), any()) } throws registreringsfeil
+
+                shouldThrow<Exception> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBe feil
+
+                feil.suppressed.toList() shouldBe listOf(registreringsfeil)
+                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, any()) }
+                verify(exactly = if (feil is SQLException) 3 else 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+                oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
+            }
+        }
+
+        test("sender ikke datafeil ved bevislagring til BOQ etter et tidligere vellykket bevisforsøk") {
+            var antallForsoek = 0
+            val feil = SQLException("Bevislagring feilet", "22001")
+            every { oppsett.service.lagreTrekkvedtakBevis(any(), any()) } answers {
+                if (++antallForsoek == 1) 42L else throw feil
+            }
+            every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws SQLException("Midlertidig feil", "40001")
+
+            shouldThrow<SQLException> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBe feil
+
+            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 22001).") }
+            oppsett.ventetider shouldBe listOf(1_000L)
+            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+        }
+
         test("starter med ny forsøksgrense ved ny MQ-levering") {
             val melding = oppsett.melding(gyldigMelding)
             every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws SQLException("Mistet forbindelse", "08006")
@@ -320,6 +391,7 @@ internal class TrekkConsumerTest :
 
                 Thread.currentThread().isInterrupted shouldBe true
                 verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Behandlingen ble avbrutt.") }
                 oppsett.ventetider shouldBe listOf(1_000L)
                 oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
@@ -336,6 +408,7 @@ internal class TrekkConsumerTest :
             shouldThrow<IllegalStateException> { oppsett.leverMelding(melding) } shouldBe feil
 
             verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
             oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
             oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
         }
@@ -409,6 +482,26 @@ internal class TrekkConsumerIntegrasjonTest :
     FunSpec({
         extensions(PostgresListener)
 
+        test("bevis uten behandlingsresultat har ukjent lagringsstatus") {
+            val datakilde = PostgresListener.dataSource
+            val service = TrekkService(datakilde)
+
+            val bevisId = service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
+
+            datakilde.hentLagringsresultat() shouldBe (null to null)
+            service.registrerFeiletLagring(bevisId, "Databasefeil (SQLSTATE 40001).")
+            service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") shouldBe bevisId
+            datakilde.hentLagringsresultat() shouldBe (false to "Databasefeil (SQLSTATE 40001).")
+        }
+
+        test("avviser feilregistrering for et bevis som ikke finnes") {
+            val service = TrekkService(PostgresListener.dataSource)
+
+            shouldThrow<IllegalStateException> {
+                service.registrerFeiletLagring(-1L, "Databasefeil (SQLSTATE 40001).")
+            }
+        }
+
         test("ruller tilbake delvis lagring før nytt forsøk og gjenbruker beviset") {
             val datakilde = PostgresListener.dataSource
             val ektePeriodeRepository = TrekkperiodeRepository()
@@ -426,6 +519,7 @@ internal class TrekkConsumerIntegrasjonTest :
 
                 innsettingsforsoek shouldBe 2
                 oppsett.ventetider shouldBe listOf(1_000L)
+                datakilde.hentLagringsresultat() shouldBe (true to null)
                 val vedtak =
                     datakilde
                         .transaction(readOnly = true) { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }
@@ -446,6 +540,55 @@ internal class TrekkConsumerIntegrasjonTest :
             }
         }
 
+        listOf("40001", "22003").forEach { sqlState ->
+            test("lagrer feilstatus etter rollback ved SQLSTATE $sqlState og fjerner feilen ved vellykket gjenlevering") {
+                val datakilde = PostgresListener.dataSource
+                val ektePeriodeRepository = TrekkperiodeRepository()
+                val periodeRepository = mockk<TrekkperiodeRepository>()
+                val feil = SQLException("Sensitive verdier som ikke skal lagres i feilmeldingen", sqlState)
+                every { periodeRepository.insertTrekkperiode(any(), any()) } answers {
+                    datakilde.hentLagringsresultat() shouldBe (null to null)
+                    ektePeriodeRepository.insertTrekkperiode(firstArg(), secondArg())
+                    throw feil
+                }
+                val oppsett = ConsumerFixture(TrekkService(datakilde, trekkperiodeRepository = periodeRepository))
+                oppsett.consumer.use {
+                    val melding = oppsett.melding(gyldigMelding)
+                    if (sqlState == "22003") {
+                        oppsett.leverMelding(melding)
+                        oppsett.bekreftVideresending(gyldigMelding)
+                    } else {
+                        shouldThrow<SQLException> { oppsett.leverMelding(melding) } shouldBe feil
+                        oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+                    }
+
+                    verify(exactly = if (sqlState == "40001") 3 else 1) { periodeRepository.insertTrekkperiode(any(), any()) }
+                    datakilde.hentLagringsresultat() shouldBe (false to "Databasefeil (SQLSTATE $sqlState).")
+                    datakilde.transaction(readOnly = true) { tx ->
+                        listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").forEach { tabell ->
+                            tx.createQuery("SELECT COUNT(*) FROM $tabell").mapTo(Int::class.java).one() shouldBe 0
+                        }
+                        tx.createQuery("SELECT trekkvedtak_id FROM trekkvedtak_historikk").mapTo(Long::class.javaObjectType).one() shouldBe null
+                    }
+
+                    every { periodeRepository.insertTrekkperiode(any(), any()) } answers {
+                        ektePeriodeRepository.insertTrekkperiode(firstArg(), secondArg())
+                    }
+                    oppsett.leverMelding(melding)
+
+                    datakilde.hentLagringsresultat() shouldBe (true to null)
+                    datakilde.transaction(readOnly = true) { tx ->
+                        tx.createQuery("SELECT COUNT(*) FROM trekkvedtak_historikk").mapTo(Int::class.java).one() shouldBe 1
+                        tx
+                            .createQuery("SELECT trekkvedtak_id FROM trekkvedtak_historikk")
+                            .mapTo(Long::class.javaObjectType)
+                            .one()
+                            .shouldNotBeNull()
+                    }
+                }
+            }
+        }
+
         test("lagrer melding med ukjente felt på alle nivåer") {
             val datakilde = PostgresListener.dataSource
             val oppsett = ConsumerFixture(TrekkService(datakilde))
@@ -453,6 +596,7 @@ internal class TrekkConsumerIntegrasjonTest :
             oppsett.consumer.use {
                 oppsett.leverMelding(oppsett.melding(innhold))
 
+                datakilde.hentLagringsresultat() shouldBe (true to null)
                 val vedtak = datakilde.transaction(readOnly = true) { TrekkvedtakRepository().findByEksternTrekkId(1234L, it) }.shouldNotBeNull()
                 vedtak.trekkstatus shouldBe Trekkstatus.LOPE
                 vedtak.gyldigTom shouldBe LocalDate.of(9999, 12, 31)
@@ -489,6 +633,7 @@ internal class TrekkConsumerIntegrasjonTest :
                 oppsett.consumer.use {
                     oppsett.leverMelding(oppsett.melding(innhold))
 
+                    datakilde.hentLagringsresultat() shouldBe (false to "Trekkdata mangler eller er ugyldige.")
                     datakilde.transaction(readOnly = false) { tx ->
                         tx
                             .createQuery("SELECT trekkvedtak, trekkvedtak_id FROM trekkvedtak_historikk")
@@ -517,6 +662,7 @@ internal class TrekkConsumerIntegrasjonTest :
                 oppsett.mq.commitFailure = JMSRuntimeException("Commit feilet")
 
                 shouldThrow<JMSRuntimeException> { oppsett.leverMelding(melding) }
+                datakilde.hentLagringsresultat() shouldBe (true to null)
                 val lagret = datakilde.transaction(readOnly = false) { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
                 lagret.trekkperioder.single().sats shouldBe BigDecimal("100.00")
                 lagret.fagomraader.single().fagomraadeKode shouldBe "AAP"
@@ -524,6 +670,7 @@ internal class TrekkConsumerIntegrasjonTest :
 
                 oppsett.leverMelding(melding)
 
+                datakilde.hentLagringsresultat() shouldBe (true to null)
                 val behandletVedtak = datakilde.transaction(readOnly = false) { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
                 behandletVedtak.mottatt.shouldNotBeNull().isAfter(lagret.mottatt.shouldNotBeNull()) shouldBe true
                 behandletVedtak.copy(mottatt = lagret.mottatt) shouldBe lagret
@@ -552,6 +699,7 @@ internal class TrekkConsumerIntegrasjonTest :
             oppsett.consumer.use {
                 oppsett.leverMelding(oppsett.melding(innhold))
 
+                datakilde.hentLagringsresultat() shouldBe (false to "Ugyldig JSON eller ugyldig meldingsformat.")
                 datakilde.transaction(readOnly = false) { transaksjon ->
                     transaksjon
                         .createQuery("SELECT trekkvedtak, jms_melding_id FROM trekkvedtak_historikk")
@@ -567,6 +715,15 @@ internal class TrekkConsumerIntegrasjonTest :
             }
         }
     })
+
+private fun DataSource.hentLagringsresultat(): Pair<Boolean?, String?> =
+    transaction(readOnly = true) { tx ->
+        tx
+            .createQuery("SELECT lagring_ok, feilmelding FROM trekkvedtak_historikk")
+            .map { resultSet, _ ->
+                resultSet.getObject("lagring_ok", Boolean::class.javaObjectType) to resultSet.getString("feilmelding")
+            }.one()
+    }
 
 private class ConsumerFixture(
     service: TrekkService? = null,
@@ -586,6 +743,7 @@ private class ConsumerFixture(
         if (service == null) {
             every { this@ConsumerFixture.service.lagreTrekkvedtakBevis(any(), any()) } returns 42L
             every { this@ConsumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } just Runs
+            every { this@ConsumerFixture.service.registrerFeiletLagring(any(), any()) } just Runs
         }
         consumer =
             TrekkConsumer(this.service, mq, lytterkoe, boq) { ventetid ->

@@ -48,7 +48,9 @@ class TrekkvedtakHistorikkRepository {
                 .createUpdate(
                     """
                     UPDATE trekkvedtak_historikk
-                    SET trekkvedtak_id = :trekkId
+                    SET trekkvedtak_id = :trekkId,
+                        lagring_ok = TRUE,
+                        feilmelding = NULL
                     WHERE id = :trekkbevisId
                       AND (trekkvedtak_id IS NULL OR trekkvedtak_id = :trekkId)
                     """.trimIndent(),
@@ -59,5 +61,25 @@ class TrekkvedtakHistorikkRepository {
                     ),
                 ).execute()
         check(antall == 1) { "Trekkbeviset $trekkbevisId mangler eller er knyttet til et annet trekkvedtak" }
+    }
+
+    fun registrerFeiletLagring(
+        trekkbevisId: Long,
+        feilmelding: String,
+        handle: Handle,
+    ) {
+        val antall =
+            handle
+                .createUpdate(
+                    """
+                    UPDATE trekkvedtak_historikk
+                    SET lagring_ok = FALSE,
+                        feilmelding = :feilmelding
+                    WHERE id = :trekkbevisId
+                    """.trimIndent(),
+                ).bind("trekkbevisId", trekkbevisId)
+                .bind("feilmelding", feilmelding)
+                .execute()
+        check(antall == 1) { "Trekkbeviset $trekkbevisId mangler" }
     }
 }
