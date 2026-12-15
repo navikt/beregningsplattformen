@@ -11,7 +11,7 @@ import org.jdbi.v3.core.Handle
 internal object OppdragsmottakRepository {
     fun lagreBevis(
         handle: Handle,
-        innsending: Innsending,
+        innsending: Bevis,
     ): Long =
         @Language("PostgreSQL")
         handle

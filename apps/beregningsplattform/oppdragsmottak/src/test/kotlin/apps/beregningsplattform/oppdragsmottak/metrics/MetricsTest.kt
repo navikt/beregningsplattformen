@@ -7,7 +7,7 @@ import kotlin.collections.component2
 import kotlin.collections.map
 import kotlin.collections.plus
 
-import apps.beregningsplattform.oppdragsmottak.intern.Innsending
+import apps.beregningsplattform.oppdragsmottak.intern.Bevis
 import apps.beregningsplattform.oppdragsmottak.intern.MetricsLytter
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -22,7 +22,7 @@ class MetricsTest :
 
         val registry = TestMeterRegistry()
         val lytter = MetricsLytter(registry)
-        val innsending = Innsending(xml = "", id = "ID:test", tidspunkt = Instant.EPOCH)
+        val bevis = Bevis(xml = "", id = "ID:test", tidspunkt = Instant.EPOCH)
 
         beforeEach {
             registry.resettCounters()
@@ -44,7 +44,7 @@ class MetricsTest :
                         else -> Oppdrag.UgyldigKombinasjon(IllegalArgumentException("Ugyldige testdata"), metrikker)
                     }
 
-                lytter.nyttOppdrag(innsending, oppdrag)
+                lytter.nyttOppdrag(bevis, oppdrag)
 
                 registry.antallFelt() shouldBe 1.0
                 registry.antall(forekomst, type) shouldBe 1.0
@@ -63,7 +63,7 @@ class MetricsTest :
                     forekomst(felt = "et_annet_felt", tags = mapOf("annen_tag" to "annen_verdi", "tom_tag" to "ikke_tom")),
                 )
 
-            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
+            lytter.nyttOppdrag(bevis, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
 
             registry.meters.size shouldBe 2
             forekomster.forEach { registry.antall(it) shouldBe 1.0 }
@@ -81,7 +81,7 @@ class MetricsTest :
         test("registrerer ikke legacy-tellere") {
             val forekomst = forekomst()
 
-            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(bevis, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
 
             registry.antall(forekomst) shouldBe 1.0
             registry.harLegacyTellere() shouldBe false
@@ -90,7 +90,7 @@ class MetricsTest :
         test("teller hver forekomst av samme metrikk") {
             val forekomst = forekomst()
 
-            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst)))))
+            lytter.nyttOppdrag(bevis, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst)))))
 
             registry.antallFelt() shouldBe 2.0
             registry.antall(forekomst) shouldBe 2.0
@@ -103,7 +103,7 @@ class MetricsTest :
                     forekomst(tags = mapOf("testtag" to "annen_verdi")),
                 )
 
-            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
+            lytter.nyttOppdrag(bevis, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
 
             registry.meters.size shouldBe 2
             forekomster.forEach { registry.antall(it) shouldBe 1.0 }
@@ -113,7 +113,7 @@ class MetricsTest :
             val forekomst = forekomst()
             val oppdrag = Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst))))
 
-            repeat(2) { lytter.nyttOppdrag(innsending, oppdrag) }
+            repeat(2) { lytter.nyttOppdrag(bevis, oppdrag) }
 
             registry.antallFelt() shouldBe 4.0
             registry.antall(forekomst) shouldBe 4.0
@@ -122,8 +122,8 @@ class MetricsTest :
         test("skiller tellere etter oppdragstype") {
             val forekomst = forekomst()
 
-            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
-            lytter.nyttOppdrag(innsending, Oppdrag.Simulering(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(bevis, Oppdrag.Utbetaling(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(bevis, Oppdrag.Simulering(Oppdragstidslinje(), listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
 
             registry.antallFelt() shouldBe 2.0
             registry.antall(forekomst, "utbetaling") shouldBe 1.0
@@ -131,7 +131,7 @@ class MetricsTest :
         }
 
         test("registrerer ingen tellere for et oppdrag uten metrikker") {
-            lytter.nyttOppdrag(innsending, Oppdrag.Utbetaling(Oppdragstidslinje(), emptyList()))
+            lytter.nyttOppdrag(bevis, Oppdrag.Utbetaling(Oppdragstidslinje(), emptyList()))
 
             registry.antallFelt() shouldBe 0.0
         }

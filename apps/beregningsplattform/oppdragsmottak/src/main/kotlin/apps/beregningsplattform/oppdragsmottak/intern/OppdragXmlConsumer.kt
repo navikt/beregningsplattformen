@@ -50,33 +50,33 @@ internal class OppdragXmlConsumer(
         message: TextMessage,
         context: JMSContext,
     ) {
-        val innsending =
-            Innsending(
+        val xmlInnsending =
+            Bevis(
                 xml = message.text,
                 id = message.jmsMessageID,
                 tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
             )
 
         runCatching {
-            bevislagrer.lagreBevis(innsending)
+            bevislagrer.lagreBevis(xmlInnsending)
         }.onFailure { feil ->
             open.error("Lagring av oppdragsbevis feilet. Sender meldingen til BOQ")
-            errorProducer.produce(innsending.xml, context)
+            errorProducer.produce(xmlInnsending.xml, context)
             sensitive.error(
                 "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, XML: {}",
                 message.jmsMessageID,
-                innsending.xml,
+                xmlInnsending.xml,
                 feil,
             )
         }.onSuccess { bevisId ->
-            val oppdrag = Oppdrag.fraXml(innsending.xml)
+            val oppdrag = Oppdrag.fraXml(xmlInnsending.xml)
             runCatching { bevislagrer.lagreOppdrag(bevisId, oppdrag) }
                 .onFailure { feil ->
                     open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
                     sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
                     throw feil
                 }
-            oppdragslyttere.forEach { it.nyttOppdrag(innsending, oppdrag) }
+            oppdragslyttere.forEach { it.nyttOppdrag(xmlInnsending, oppdrag) }
         }
     }
 }

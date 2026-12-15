@@ -23,9 +23,7 @@ sealed interface Oppdrag {
     data class UgyldigOppdrag(
         val feil: Throwable,
         override val metrikker: List<Metrikk>,
-    ) : Oppdrag {
-        override fun toString(): String = "UgyldigOppdrag(feil=$feil, cause=${feil.cause}, metrikker=$metrikker)"
-    }
+    ) : Oppdrag
 
     data class UgyldigKombinasjon(
         val feil: Throwable,
@@ -65,7 +63,7 @@ sealed interface Oppdrag {
             FraXmlFormat.oppdrag110FraJson(*json)
         }
 
-        private fun lagOppdrag(
+        internal fun lagOppdrag(
             utgangspunkt: Oppdragstidslinje,
             oppdrag110: () -> Map<JsonNode, Oppdrag110>,
         ): Oppdrag {
