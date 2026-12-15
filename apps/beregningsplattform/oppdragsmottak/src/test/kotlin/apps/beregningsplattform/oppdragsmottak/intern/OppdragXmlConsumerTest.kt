@@ -97,9 +97,7 @@ class OppdragXmlConsumerTest :
                     override fun lagreOppdrag(
                         bevisId: Long,
                         oppdrag: Oppdrag,
-                    ) {
-                        throw feil
-                    }
+                    ): Unit = throw feil
                 }
             val consumer =
                 OppdragXmlConsumer(
