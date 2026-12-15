@@ -1,6 +1,6 @@
 [versions]
 # Kotlin
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 
 # Ktor
 ktorVersion = "3.6.2"
@@ -48,7 +48,7 @@ ktlint-plugin = "14.2.0"
 # Versjoner for midlertidige sikkerhetsoverstyringer
 commons-compress = "1.28.0"
 freemarker = "2.3.35"
-lz4-java = "1.11.4"
+lz4-java = "1.15.0"
 snappy-java = "1.1.10.9"
 
 [libraries]
