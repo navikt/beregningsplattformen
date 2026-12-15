@@ -68,7 +68,7 @@ class OppdragsmottakRepositoryTest :
                     .first()
 
             jdbi.useHandle<Exception> { handle ->
-                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, "tøysete-id", Instant.now()))
+                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Bevis(payload, "tøysete-id", Instant.now()))
                 OppdragsmottakRepository.lagreAkseptert(handle, oppdragsversjon.fagområde, oppdragsversjon.fagsystemId, bevisId)
                 val beregningstidspunkt = Instant.now()
 
@@ -92,7 +92,7 @@ class OppdragsmottakRepositoryTest :
                     fag: Fagområde = fagområde,
                     id: FagsystemId = fagsystemId,
                 ) {
-                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, null, eksternt))
+                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Bevis(payload, null, eksternt))
                     OppdragsmottakRepository.lagreAkseptert(handle, fag, id, bevisId)
                 }
 
@@ -118,7 +118,7 @@ class OppdragsmottakRepositoryTest :
                     id: OppdragId,
                     eksternt: Instant = tidspunkt,
                 ) {
-                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending(payload, null, eksternt))
+                    val bevisId = OppdragsmottakRepository.lagreBevis(handle, Bevis(payload, null, eksternt))
                     OppdragsmottakRepository.lagreAkseptert(handle, id.fagområde, id.fagsystemId, bevisId)
                 }
 
@@ -128,7 +128,7 @@ class OppdragsmottakRepositoryTest :
                 lagre("<oppdrag>andre senere</oppdrag>", andre, tidspunkt.plusSeconds(1))
                 lagre("<oppdrag>første krysskombinasjon</oppdrag>", OppdragId(første.fagområde, andre.fagsystemId))
                 lagre("<oppdrag>andre krysskombinasjon</oppdrag>", OppdragId(andre.fagområde, første.fagsystemId))
-                OppdragsmottakRepository.lagreBevis(handle, Innsending("<oppdrag>ikke akseptert</oppdrag>", null, tidspunkt))
+                OppdragsmottakRepository.lagreBevis(handle, Bevis("<oppdrag>ikke akseptert</oppdrag>", null, tidspunkt))
 
                 OppdragsmottakRepository.finnOppdrag(handle, setOf(første, andre), tidspunkt) shouldContainExactlyInAnyOrder
                     listOf("<oppdrag>første</oppdrag>", "<oppdrag>andre</oppdrag>")
@@ -148,7 +148,7 @@ class OppdragsmottakRepositoryTest :
         test("returnerer tom liste for et tomt sett med oppdrags-ID-er") {
             jdbi.useHandle<Exception> { handle ->
                 val tidspunkt = Instant.parse("2026-01-15T12:00:00Z")
-                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending("<oppdrag/>", null, tidspunkt))
+                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Bevis("<oppdrag/>", null, tidspunkt))
                 OppdragsmottakRepository.lagreAkseptert(handle, Fagområde("AAP"), FagsystemId("testoppdrag"), bevisId)
 
                 OppdragsmottakRepository.finnOppdrag(handle, emptySet(), tidspunkt) shouldBe emptyList()
@@ -157,7 +157,7 @@ class OppdragsmottakRepositoryTest :
 
         test("lagrer avvisning knyttet til beviset") {
             jdbi.useHandle<Exception> { handle ->
-                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Innsending("<ugyldig/>", null, Instant.now()))
+                val bevisId = OppdragsmottakRepository.lagreBevis(handle, Bevis("<ugyldig/>", null, Instant.now()))
 
                 OppdragsmottakRepository.lagreFeil(handle, "Ugyldig oppdrag", bevisId)
 
