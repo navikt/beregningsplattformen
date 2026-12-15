@@ -43,7 +43,7 @@ nimbus-jose-jwt = "10.11"
 
 # Plugins
 kover-plugin = "0.9.11"
-ktlint-plugin = "14.2.0"
+ktlint-plugin = "15.0.0"
 
 # Versjoner for midlertidige sikkerhetsoverstyringer
 commons-compress = "1.28.0"
