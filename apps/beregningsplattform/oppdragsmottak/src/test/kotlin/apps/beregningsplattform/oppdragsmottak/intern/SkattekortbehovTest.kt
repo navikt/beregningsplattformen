@@ -20,7 +20,11 @@ class SkattekortbehovTest :
     FunSpec({
         val xml = checkNotNull(javaClass.getResource("/NyttOppdragDP.xml")).readText()
         val oppdrag = Oppdrag.fraXml(xml).shouldBeInstanceOf<Oppdrag.Utbetaling>()
-        val opplysninger = oppdrag.oppdragstidslinje.first().second.values.first()
+        val opplysninger =
+            oppdrag.oppdragstidslinje
+                .first()
+                .second.values
+                .first()
         val gjelder = checkNotNull(opplysninger.gjelder)
         val fnr = gjelder.opplysning.shouldBeInstanceOf<Personidentifikator>()
         val annetFnr = Personidentifikator("00000000001")
@@ -28,9 +32,10 @@ class SkattekortbehovTest :
 
         fun tidslinje(vararg segmenter: Pair<Periode, Opplysninger>) =
             DefaultTidslinjesamling(
-                segmenter.mapIndexed { indeks, (periode, verdi) ->
-                    UUID(0L, indeks.toLong()) to Tidslinje.Builder<Opplysninger>().periode(periode, verdi).build()
-                }.toMap(),
+                segmenter
+                    .mapIndexed { indeks, (periode, verdi) ->
+                        UUID(0L, indeks.toLong()) to Tidslinje.Builder<Opplysninger>().periode(periode, verdi).build()
+                    }.toMap(),
             )
 
         test("bruker begge endepunkter og fjerner like person- og årskombinasjoner") {

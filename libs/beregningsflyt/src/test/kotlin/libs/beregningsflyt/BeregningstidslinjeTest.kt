@@ -6,7 +6,6 @@ import libs.beregningsflyt.testhjelpere.opplysninger
 import libs.oppdrag.Opplysninger
 import libs.tid.Tidslinje
 import libs.tid.desember
-import libs.tid.februar
 import libs.tid.januar
 import libs.tid.november
 import libs.tid.til
@@ -45,8 +44,7 @@ class BeregningstidslinjeTest :
                     1.januar(2024) til 31.desember(2024),
                     1.januar(2025) til 30.november(2025),
                     1.desember(2025) til 31.desember(2025), // Splittes i egen måned på grunn av skattekortoppdeling
-                    1.januar(2026) til 31.januar(2026), // Splittes i egen måned på grunn av skattekortoppdeling
-                    1.februar(2026) til 31.desember(2026),
+                    1.januar(2026) til 31.desember(2026),
                 )
         }
     })

@@ -22,7 +22,7 @@ class DatabaseBevislagrerTest :
         lateinit var jdbi: Jdbi
         val xml = checkNotNull(javaClass.getResource("/NyttOppdragDP.xml")).readText()
         val oppdrag = Oppdrag.fraXml(xml).shouldBeInstanceOf<Oppdrag.Utbetaling>()
-        val innsending = Innsending(xml, "test", Instant.EPOCH)
+        val innsending = Bevis(xml, "test", Instant.EPOCH)
 
         beforeSpec {
             postgres.start()
@@ -115,7 +115,12 @@ class DatabaseBevislagrerTest :
             lagrer.lagreOppdrag(lagrer.lagreBevis(innsending), oppdrag)
 
             val fnr =
-                oppdrag.oppdragstidslinje.first().second.values.first().gjelder?.opplysning
+                oppdrag.oppdragstidslinje
+                    .first()
+                    .second.values
+                    .first()
+                    .gjelder
+                    ?.opplysning
                     .shouldBeInstanceOf<Personidentifikator>()
             bestillinger shouldBe listOf(fnr to Year.of(2026))
             jdbi.useHandle<Exception> { tx ->
@@ -127,7 +132,8 @@ class DatabaseBevislagrerTest :
         test("simulering og ugyldige oppdrag registreres som avvist uten bestilling") {
             val lagrer = DatabaseOppdragslagrer(transaction) { _, _, _ -> error("Skal ikke bestille skattekort") }
             val simulering =
-                Oppdrag.fraXml(xml.replace("<kodeAksjon>1</kodeAksjon>", "<kodeAksjon>3</kodeAksjon>"))
+                Oppdrag
+                    .fraXml(xml.replace("<kodeAksjon>1</kodeAksjon>", "<kodeAksjon>3</kodeAksjon>"))
                     .shouldBeInstanceOf<Oppdrag.Simulering>()
             val ugyldig = Oppdrag.fraXml("<oppdrag>").shouldBeInstanceOf<Oppdrag.UgyldigOppdrag>()
 

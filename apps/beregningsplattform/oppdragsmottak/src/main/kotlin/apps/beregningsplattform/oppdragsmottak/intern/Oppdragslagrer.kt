@@ -12,7 +12,7 @@ import org.jdbi.v3.core.Handle
 private val OSLO = ZoneId.of("Europe/Oslo")
 
 internal interface Oppdragslagrer {
-    fun lagreBevis(innsending: Innsending): Long
+    fun lagreBevis(bevis: Bevis): Long
 
     fun lagreOppdrag(
         bevisId: Long,
@@ -24,10 +24,10 @@ internal class DatabaseOppdragslagrer(
     private val transaction: (Handle.() -> Unit) -> Unit,
     private val bestillSkattekort: (Handle, Personidentifikator, Year) -> Unit,
 ) : Oppdragslagrer {
-    override fun lagreBevis(innsending: Innsending): Long {
+    override fun lagreBevis(bevis: Bevis): Long {
         var bevisId: Long? = null // TODO: Vi må fikse slik at transaction kan returnere verdier.
         transaction {
-            bevisId = OppdragsmottakRepository.lagreBevis(this, innsending)
+            bevisId = OppdragsmottakRepository.lagreBevis(this, bevis)
         }
         return checkNotNull(bevisId)
     }
@@ -72,7 +72,7 @@ internal fun opprettOppdragslagrer(
 }
 
 internal object NoopOppdragslagrer : Oppdragslagrer {
-    override fun lagreBevis(innsending: Innsending): Long = 0L
+    override fun lagreBevis(bevis: Bevis): Long = 0L
 
     override fun lagreOppdrag(
         bevisId: Long,
