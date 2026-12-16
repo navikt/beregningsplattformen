@@ -9,8 +9,6 @@ import io.opentelemetry.api.trace.Tracer
 import no.nav.beregning.jobb.Jobbrad
 
 /**
- * 🟢 GRØNN SONE — manuelle OpenTelemetry-spans rundt jobb-utførelsen. Port fra motors
- * OpentelemetryUtil/JobbInfoSpanBuilder.
  *
  * Bruker GlobalOpenTelemetry, som Nais sin OTel-agent kobler opp i runtime. Uten agent er dette
  * en no-op, så biblioteket virker likt lokalt (ingen SDK-avhengighet nødvendig).
