@@ -11,56 +11,46 @@ import io.micrometer.core.instrument.MeterRegistry
 internal class SkattekortUtsendingsmetrikker(
     registry: MeterRegistry,
 ) {
-    private val forsøk =
+    private val forsoek =
         SkattekortSenderesultat.entries.associateWith {
             registry.counter("skattekort.utsending.forsok", "utfall", it.name.lowercase())
         }
-    private val httpOmforsøk = registry.counter("skattekort.utsending.http.omforsok")
-    private val åpninger =
+    private val httpOmforsoek = registry.counter("skattekort.utsending.http.omforsok")
+    private val aapninger =
         SkattekortSenderesultat.entries.filter { it.avhengighetsfeil }.associateWith {
             registry.counter("skattekort.utsending.bryter.apnet", "utfall", it.name.lowercase())
         }
-    private val hoppetOver = registry.counter("skattekort.utsending.bryter.hoppet.over")
     private val databasefeil =
         Databaseoperasjon.entries.associateWith {
-            registry.counter("skattekort.utsending.databasefeil", "operasjon", it.name.lowercase())
+            registry.counter("skattekort.utsending.databasefeil", "operasjon", it.metrikkverdi)
         }
-    private val tilstand = AtomicReference(Tilstand.LUKKET)
-    private val køstatus = AtomicReference<SkattekortKoestatus?>()
+    private val koestatus = AtomicReference<SkattekortKoestatus?>()
 
     init {
-        for (verdi in Tilstand.entries) {
-            Gauge
-                .builder("skattekort.utsending.bryter.tilstand", tilstand) { if (it.get() == verdi) 1.0 else 0.0 }
-                .tag("tilstand", verdi.name.lowercase())
-                .register(registry)
-        }
         Gauge
-            .builder("skattekort.utsending.ko.antall", køstatus) { it.get()?.antall?.toDouble() ?: Double.NaN }
+            .builder("skattekort.utsending.ko.antall", koestatus) { it.get()?.antall?.toDouble() ?: Double.NaN }
             .register(registry)
         Gauge
-            .builder("skattekort.utsending.ko.eldste", køstatus) { it.get()?.eldsteSekunder ?: Double.NaN }
+            .builder("skattekort.utsending.ko.eldste", koestatus) { it.get()?.eldsteSekunder ?: Double.NaN }
             .baseUnit("seconds")
             .register(registry)
     }
 
     fun registrer(hendelse: SkattekortUtsendingshendelse) {
         when (hendelse) {
-            is SkattekortUtsendingshendelse.Forsøk -> forsøk.getValue(hendelse.utfall).increment()
-            is SkattekortUtsendingshendelse.Brytertilstand -> tilstand.set(hendelse.tilstand)
-            is SkattekortUtsendingshendelse.BryterÅpnet -> åpninger.getValue(hendelse.utfall).increment()
-            SkattekortUtsendingshendelse.BryterHoppetOver -> hoppetOver.increment()
+            is SkattekortUtsendingshendelse.Forsoek -> forsoek.getValue(hendelse.utfall).increment()
+            is SkattekortUtsendingshendelse.BryterAapnet -> aapninger.getValue(hendelse.utfall).increment()
             is SkattekortUtsendingshendelse.Databasefeil -> databasefeil.getValue(hendelse.operasjon).increment()
         }
     }
 
-    fun registrerHttpOmforsøk() {
-        httpOmforsøk.increment()
+    fun registrerHttpOmforsoek() {
+        httpOmforsoek.increment()
     }
 
-    suspend fun oppdaterKøstatus(hentKøstatus: suspend () -> SkattekortKoestatus?) {
+    suspend fun oppdaterKoestatus(hentKoestatus: suspend () -> SkattekortKoestatus?) {
         while (true) {
-            køstatus.set(hentKøstatus())
+            koestatus.set(hentKoestatus())
             delay(30.seconds)
         }
     }

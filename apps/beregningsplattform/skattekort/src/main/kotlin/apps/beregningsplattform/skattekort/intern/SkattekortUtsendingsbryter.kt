@@ -5,8 +5,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -15,78 +13,53 @@ import kotlin.time.toJavaDuration
 import io.github.resilience4j.circuitbreaker.CircuitBreaker
 import io.github.resilience4j.circuitbreaker.CircuitBreaker.State
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig
+import io.github.resilience4j.micrometer.tagged.TaggedCircuitBreakerMetricsPublisher
+import io.micrometer.core.instrument.MeterRegistry
 import libs.log.open
 
-internal enum class Tilstand {
-    LUKKET,
-    ÅPEN,
-    PRØVE,
-}
-
 internal class SkattekortUtsendingsbryter(
-    private val tidskilde: TimeSource,
+    tidskilde: TimeSource,
     private val observer: (SkattekortUtsendingshendelse) -> Unit,
-) {
+    meterRegistry: MeterRegistry?,
+) : AutoCloseable {
+    private val metrikkpublisering = meterRegistry?.let(::TaggedCircuitBreakerMetricsPublisher)
     private val bryter =
-        CircuitBreaker.of(
-            "skattekort-utsending",
-            CircuitBreakerConfig
-                .custom()
-                .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)
-                .slidingWindowSize(5)
-                .minimumNumberOfCalls(5)
-                .failureRateThreshold(100f)
-                .waitDurationInOpenState(ÅPNINGSTID.toJavaDuration())
-                .permittedNumberOfCallsInHalfOpenState(1)
-                .recordResult { (it as SkattekortSenderesultat).avhengighetsfeil }
-                .clock(MonotonKlokke(tidskilde.markNow()))
-                .build(),
-        )
+        CircuitBreaker
+            .of(
+                "skattekort-utsending",
+                CircuitBreakerConfig
+                    .custom()
+                    .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)
+                    .slidingWindowSize(5)
+                    .minimumNumberOfCalls(5)
+                    .failureRateThreshold(100f)
+                    .waitDurationInOpenState(AAPNINGSTID.toJavaDuration())
+                    .permittedNumberOfCallsInHalfOpenState(1)
+                    .recordResult { (it as SkattekortSenderesultat).avhengighetsfeil }
+                    .clock(MonotonKlokke(tidskilde.markNow()))
+                    .build(),
+            ).also { metrikkpublisering?.publishMetrics(it) }
 
-    // Bare en vekkeplan for sendeløkken; det er alltid Resilience4j som avgjør om plukk er tillatt.
-    private var åpnet: TimeMark? = null
-    private var prøveVarslet = false
-
-    fun prøvÅReservere(): Boolean = bryter.tryAcquirePermission()
+    fun proevAaReservere(): Boolean = bryter.tryAcquirePermission()
 
     fun frigiReservasjon() = bryter.releasePermission()
 
-    // Resilience4j krever at klokken har passert fristen, ikke bare nådd den.
-    fun ventetid(): Duration = åpnet?.let { (ÅPNINGSTID - it.elapsedNow()).coerceAtLeast(1.milliseconds) } ?: 1.milliseconds
-
     fun tidspunkt(): Long = bryter.currentTimestamp
-
-    fun startForsøk() {
-        // Tillatelsen tas før plukk, men observatøren ser først prøveforsøket når en rad er klar.
-        if (bryter.state == State.HALF_OPEN && !prøveVarslet) {
-            prøveVarslet = true
-            observer(SkattekortUtsendingshendelse.Brytertilstand(Tilstand.PRØVE))
-        }
-    }
 
     fun registrer(
         utfall: SkattekortSenderesultat,
         start: Long,
     ) {
-        val før = bryter.state
-        val nå = tidskilde.markNow()
+        val foer = bryter.state
         bryter.onResult(tidspunkt() - start, bryter.timestampUnit, utfall)
-        val etter = bryter.state
-        if (før == etter) return
-        when (etter) {
-            State.OPEN -> {
-                åpnet = nå
-                prøveVarslet = false
-                open.error("Utsending av skattekortbestillinger pauset i {} sekunder: {}", ÅPNINGSTID.inWholeSeconds, utfall)
-                observer(SkattekortUtsendingshendelse.Brytertilstand(Tilstand.ÅPEN))
-                observer(SkattekortUtsendingshendelse.BryterÅpnet(utfall))
-            }
-            State.CLOSED -> {
-                åpnet = null
-                observer(SkattekortUtsendingshendelse.Brytertilstand(Tilstand.LUKKET))
-            }
-            else -> Unit
+        if (foer != State.OPEN && bryter.state == State.OPEN) {
+            open.error("Utsending av skattekortbestillinger pauset i {} sekunder: {}", AAPNINGSTID.inWholeSeconds, utfall)
+            observer(SkattekortUtsendingshendelse.BryterAapnet(utfall))
         }
+    }
+
+    override fun close() {
+        metrikkpublisering?.removeMetrics(bryter)
     }
 
     private class MonotonKlokke(
@@ -101,6 +74,6 @@ internal class SkattekortUtsendingsbryter(
     }
 
     private companion object {
-        val ÅPNINGSTID = 60.seconds
+        val AAPNINGSTID = 60.seconds
     }
 }

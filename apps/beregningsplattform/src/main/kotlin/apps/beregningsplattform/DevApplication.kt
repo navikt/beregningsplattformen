@@ -9,15 +9,16 @@ import apps.beregningsplattform.beregningsmottak.Beregningslytter
 import apps.beregningsplattform.beregningsmottak.Beregningsmottak
 import apps.beregningsplattform.beregningssammenlikner.Sammenlikningsflyt
 import apps.beregningsplattform.config.ApplicationState
-import apps.beregningsplattform.config.Profile
 import apps.beregningsplattform.config.PropertiesConfig
 import apps.beregningsplattform.config.installAzureAuthentication
 import apps.beregningsplattform.config.installContentNegotiation
 import apps.beregningsplattform.config.installNaisRoutes
 import apps.beregningsplattform.config.routingConfig
 import apps.beregningsplattform.metrics.Metrics
+import apps.beregningsplattform.oppdragsmottak.Oppdragslytter
 import apps.beregningsplattform.oppdragsmottak.Oppdragsmottak
 import apps.beregningsplattform.skattekort.SkattekortMottak
+import apps.beregningsplattform.skattekort.SkattekortUtsender
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
 import domene.stormaskinberegning.Beregningsdata
@@ -34,12 +35,14 @@ import libs.kotlinx.KotlinxJson
 import libs.log.openLogger
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
+import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
 import libs.tokenclient.AzureTokenClient
 
 internal fun Application.devApplication(applicationState: ApplicationState) {
     // Database
-    val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
+    val postgresProperties = PropertiesConfig.postgresProperties
+    val dataSource = initializeDatabase(postgresProperties)
 
     fun migrate(
         schema: String,
@@ -70,13 +73,28 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
         )
 
     // Modules
+    val skattekortConfig = PropertiesConfig.configFor("skattekort")
     val skattekort =
         SkattekortMottak(
             transaction = transactionProvider::transaction,
-            config = PropertiesConfig.configFor("skattekort"),
+            config = skattekortConfig,
             azureTokenClient = azureTokenClient,
             migrate = ::migrate,
         )
+
+    val utsendingAktivert = skattekortUtsendingAktivert(PropertiesConfig.applicationProperties.profile, skattekortConfig)
+    val utsender =
+        if (utsendingAktivert) {
+            SkattekortUtsender(
+                dataSource,
+                skattekortConfig,
+                Metrics.prometheusMeterRegistry,
+                PropertiesConfig.azureAdProperties.toAzureTokenClientConfig(),
+            )
+        } else {
+            null
+        }
+    val planlegging = utsender?.let { SkattekortPlanlegging(toem = it::toem) }
 
     val oppdragsmottak =
         Oppdragsmottak(
@@ -84,6 +102,14 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
             meterRegistry = Metrics.prometheusMeterRegistry,
             transaction = transactionProvider::transaction,
             migrate = ::migrate,
+            oppdragslyttere =
+                listOf(
+                    object : Oppdragslytter {
+                        override fun nyttOppdrag(oppdrag: Oppdrag) {
+                            planlegging?.signaliser()
+                        }
+                    },
+                ),
         )
 
     val beregningsmottak =
@@ -115,21 +141,35 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     installContentNegotiation()
     routingConfig(skattekort)
 
+    val databaseplanlegger =
+        planlegging?.let {
+            val planleggerDataSource = opprettPlanleggerDataSource(postgresProperties.toJdbcConfig())
+            monitor.subscribe(ApplicationStopped) { planleggerDataSource.close() }
+            konfigurerDatabaseplanlegger(planleggerDataSource, it.oppgaver + it.periodisk).build()
+        }
+
     registrerDevLivssyklus(
         start = {
             log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
+            databaseplanlegger?.let {
+                it.startMedPeriodiskeOppgaver(listOf(planlegging.periodisk))
+                planlegging.start(it)
+            }
+            utsender?.startKoemaaling()
             oppdragsmottak.start()
             beregningsmottak.start()
-            if (PropertiesConfig.applicationProperties.profile == Profile.DEV) {
-                skattekort.startUtsending(
-                    dataSource,
-                    Metrics.prometheusMeterRegistry,
-                    PropertiesConfig.azureAdProperties.toAzureTokenClientConfig(),
-                )
-            }
         },
         stopp = {
             log.info("Beregningsplattform applikasjonen stopper")
+            try {
+                planlegging?.close()
+            } finally {
+                try {
+                    utsender?.close()
+                } finally {
+                    databaseplanlegger?.stop()
+                }
+            }
             skattekort.close()
             oppdragsmottak.stop()
             beregningsmottak.stop()
@@ -157,5 +197,6 @@ internal fun Application.initializeDatabase(postgresProperties: PropertiesConfig
     monitor.subscribe(ApplicationStopped) {
         dataSource.close()
     }
+    migrerDatabaseplanlegger(dataSource)
     return dataSource
 }

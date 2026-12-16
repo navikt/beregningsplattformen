@@ -140,13 +140,13 @@ internal class SkattekortUtsendingKlientTest :
 
         test("protokollfeil under POST utsetter bestillingen uten å stoppe neste bestilling") {
             runTest {
-                val ko = Testkø(2)
+                val ko = Testkoe(2)
                 val hendelser = mutableListOf<SkattekortUtsendingshendelse>()
-                var postforsøk = 0
+                var postforsoek = 0
                 medKlient(handler = { request ->
                     if (request.url.host == "entra.test") {
                         respond(token, headers = jsonHeaders)
-                    } else if (++postforsøk == 1) {
+                    } else if (++postforsoek == 1) {
                         throw ParserException("syntetisk protokollfeil")
                     } else {
                         ko.utsatte shouldBe 1
@@ -154,19 +154,13 @@ internal class SkattekortUtsendingKlientTest :
                     }
                 }) { klient ->
                     val arbeider = SkattekortUtsending(ko, klient::sendUtenLogging, { hendelser.add(it) }, testScheduler.timeSource)
-                    val jobb = launch { arbeider.kjør() }
-                    try {
-                        runCurrent()
-                        hendelser shouldBe
-                            listOf(
-                                SkattekortUtsendingshendelse.Forsøk(SkattekortSenderesultat.TRANSPORTFEIL),
-                                SkattekortUtsendingshendelse.Forsøk(SkattekortSenderesultat.SENDT),
-                            )
-                        ko.sendte shouldBe 1
-                        jobb.isActive shouldBe true
-                    } finally {
-                        jobb.cancelAndJoin()
-                    }
+                    arbeider.toem()
+                    hendelser shouldBe
+                        listOf(
+                            SkattekortUtsendingshendelse.Forsoek(SkattekortSenderesultat.TRANSPORTFEIL),
+                            SkattekortUtsendingshendelse.Forsoek(SkattekortSenderesultat.SENDT),
+                        )
+                    ko.sendte shouldBe 1
                 }
             }
         }
@@ -207,20 +201,20 @@ internal class SkattekortUtsendingKlientTest :
                     medKlient(handler = { respond("syntetisk respons", HttpStatusCode.ServiceUnavailable) }) {
                         it.sendUtenLogging(bestilling) shouldBe SkattekortSenderesultat.TOKENFEIL
                     }
-                    var postforsøk = 0
+                    var postforsoek = 0
                     medKlient(
                         retry = true,
                         handler = { request ->
                             if (request.url.host == "entra.test") {
                                 respond(token, headers = jsonHeaders)
                             } else {
-                                val status = if (++postforsøk == 1) HttpStatusCode.ServiceUnavailable else HttpStatusCode.BadRequest
+                                val status = if (++postforsoek == 1) HttpStatusCode.ServiceUnavailable else HttpStatusCode.BadRequest
                                 respond("syntetisk respons", status)
                             }
                         },
                     ) {
                         it.sendUtenLogging(bestilling) shouldBe SkattekortSenderesultat.HTTP_AVVIST
-                        postforsøk shouldBe 2
+                        postforsoek shouldBe 2
                     }
                     appender.list.filter { it.level.isGreaterOrEqual(Level.INFO) }.map { it.formattedMessage } shouldBe emptyList<String>()
                 } finally {
@@ -232,7 +226,7 @@ internal class SkattekortUtsendingKlientTest :
 
         test("frist på tretti sekunder inkluderer token, POST og internt HTTP-forsøk") {
             runTest {
-                var postforsøk = 0
+                var postforsoek = 0
                 medKlient(
                     retry = true,
                     handler = { request ->
@@ -240,7 +234,7 @@ internal class SkattekortUtsendingKlientTest :
                             delay(10.seconds)
                             respond(token, headers = jsonHeaders)
                         } else {
-                            postforsøk++
+                            postforsoek++
                             delay(12.seconds)
                             respond("", HttpStatusCode.ServiceUnavailable)
                         }
@@ -248,17 +242,17 @@ internal class SkattekortUtsendingKlientTest :
                 ) {
                     it.sendUtenLogging(bestilling) shouldBe SkattekortSenderesultat.TIDSAVBRUDD
                     testScheduler.currentTime shouldBe 30_000L
-                    postforsøk shouldBe 2
+                    postforsoek shouldBe 2
                 }
             }
         }
 
         test("nedstenging under token eller POST gir ikke et sendefall") {
             runTest {
-                for (ventPå in listOf("entra.test", "skattekort.test")) {
+                for (ventPaa in listOf("entra.test", "skattekort.test")) {
                     var startet = false
                     medKlient(handler = { request ->
-                        if (request.url.host == ventPå) {
+                        if (request.url.host == ventPaa) {
                             startet = true
                             awaitCancellation()
                         }
@@ -281,7 +275,7 @@ private val token = """{"expires_in":3600,"access_token":"syntetisk-token"}"""
 private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
 private suspend fun medCioKlient(
-    feilPå: String,
+    feilPaa: String,
     test: suspend (SkattekortKlient) -> Unit,
 ) {
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -289,7 +283,7 @@ private suspend fun medCioKlient(
         exchange.use {
             exchange.requestBody.readAllBytes()
             val sti = exchange.requestURI.path
-            if (sti == feilPå) {
+            if (sti == feilPaa) {
                 // Ktor 3.6.2: exactly 8192 bytes, including "X-Test: ", before CRLF.
                 exchange.responseHeaders.add("X-Test", "x".repeat(8192 - "X-Test: ".length))
             }

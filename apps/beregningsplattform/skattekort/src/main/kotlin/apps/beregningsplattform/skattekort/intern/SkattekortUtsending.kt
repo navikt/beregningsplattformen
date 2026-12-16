@@ -6,51 +6,53 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
+import io.micrometer.core.instrument.MeterRegistry
 import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.JdbiException
 
 internal class SkattekortUtsending(
-    private val kø: SkattekortUtsendingskø,
+    private val koe: SkattekortUtsendingskoe,
     private val send: suspend (SkattekortBestillingRequest) -> SkattekortSenderesultat,
     private val observer: (SkattekortUtsendingshendelse) -> Unit,
-    tidskilde: TimeSource,
-) {
+    private val tidskilde: TimeSource,
+    meterRegistry: MeterRegistry? = null,
+) : AutoCloseable {
     constructor(
         jdbi: Jdbi,
         klient: SkattekortKlient,
         observer: (SkattekortUtsendingshendelse) -> Unit = {},
-    ) : this(JdbiSkattekortUtsendingskø(jdbi), klient::sendUtenLogging, observer, TimeSource.Monotonic)
+        meterRegistry: MeterRegistry? = null,
+    ) : this(JdbiSkattekortUtsendingskoe(jdbi), klient::sendUtenLogging, observer, TimeSource.Monotonic, meterRegistry)
 
-    private val bryter = SkattekortUtsendingsbryter(tidskilde, observer)
+    private val bryter = SkattekortUtsendingsbryter(tidskilde, observer, meterRegistry)
+
+    override fun close() = bryter.close()
 
     /** Kjøres av én korutine per instans. Observatøren må være rask og tåle samtidige kall fra [koestatus]. */
-    suspend fun kjør() {
-        while (true) {
+    suspend fun toem() {
+        val start = tidskilde.markNow()
+        // Maks 100 ordre eller 10 sekunder per gang vi våkner.
+        repeat(100) {
             currentCoroutineContext().ensureActive()
-            if (!bryter.prøvÅReservere()) {
-                observer(SkattekortUtsendingshendelse.BryterHoppetOver)
-                delay(bryter.ventetid())
-            } else if (!sendNeste()) {
-                delay(5.seconds)
-            }
+            if (start.elapsedNow() >= 10.seconds) return
+            if (!bryter.proevAaReservere()) return
+            if (!sendNeste()) return
         }
     }
 
     /** Samles separat fra sendeløkken. Null betyr at køstatus ikke kunne leses. */
-    suspend fun koestatus(): SkattekortKoestatus? = databaseoperasjon(Databaseoperasjon.KØSTATUS) { kø.koestatus() }
+    suspend fun koestatus(): SkattekortKoestatus? = databaseoperasjon(Databaseoperasjon.KOESTATUS) { koe.koestatus() }
 
     private suspend fun sendNeste(): Boolean {
         var registrert = false
         val (bestilling, utfall) =
             try {
-                val bestilling = databaseoperasjon(Databaseoperasjon.PLUKK) { kø.plukk() } ?: return false
+                val bestilling = databaseoperasjon(Databaseoperasjon.PLUKK) { koe.plukk() } ?: return false
                 currentCoroutineContext().ensureActive()
-                bryter.startForsøk()
                 val start = bryter.tidspunkt()
                 val utfall = send(SkattekortBestillingRequest(bestilling.personident, bestilling.inntektsaar))
                 currentCoroutineContext().ensureActive()
@@ -60,9 +62,9 @@ internal class SkattekortUtsending(
             } finally {
                 if (!registrert) bryter.frigiReservasjon()
             }
-        observer(SkattekortUtsendingshendelse.Forsøk(utfall))
+        observer(SkattekortUtsendingshendelse.Forsoek(utfall))
         return databaseoperasjon(Databaseoperasjon.KVITTER) {
-            kø.kvitter(bestilling, sendt = utfall == SkattekortSenderesultat.SENDT)
+            koe.kvitter(bestilling, sendt = utfall == SkattekortSenderesultat.SENDT)
         } != null
     }
 
@@ -81,32 +83,28 @@ internal class SkattekortUtsending(
 }
 
 internal sealed interface SkattekortUtsendingshendelse {
-    data class Forsøk(
+    data class Forsoek(
         val utfall: SkattekortSenderesultat,
     ) : SkattekortUtsendingshendelse
 
-    data class Brytertilstand(
-        val tilstand: Tilstand,
-    ) : SkattekortUtsendingshendelse
-
-    data class BryterÅpnet(
+    data class BryterAapnet(
         val utfall: SkattekortSenderesultat,
     ) : SkattekortUtsendingshendelse
-
-    data object BryterHoppetOver : SkattekortUtsendingshendelse
 
     data class Databasefeil(
         val operasjon: Databaseoperasjon,
     ) : SkattekortUtsendingshendelse
 }
 
-internal enum class Databaseoperasjon {
-    PLUKK,
-    KVITTER,
-    KØSTATUS,
+internal enum class Databaseoperasjon(
+    val metrikkverdi: String,
+) {
+    PLUKK("plukk"),
+    KVITTER("kvitter"),
+    KOESTATUS("k\u00f8status"),
 }
 
-internal interface SkattekortUtsendingskø {
+internal interface SkattekortUtsendingskoe {
     suspend fun plukk(): PlukketSkattekortbestilling?
 
     suspend fun kvitter(
@@ -117,9 +115,9 @@ internal interface SkattekortUtsendingskø {
     suspend fun koestatus(): SkattekortKoestatus
 }
 
-private class JdbiSkattekortUtsendingskø(
+private class JdbiSkattekortUtsendingskoe(
     private val jdbi: Jdbi,
-) : SkattekortUtsendingskø {
+) : SkattekortUtsendingskoe {
     override suspend fun plukk(): PlukketSkattekortbestilling? = transaksjon(SkattekortBestillingRepository::plukk)
 
     override suspend fun kvitter(
