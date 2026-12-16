@@ -8,7 +8,6 @@ import java.time.Year
 import java.time.ZoneOffset
 import java.util.TimeZone
 
-import com.zaxxer.hikari.HikariDataSource
 import domene.identifikator.Personidentifikator
 import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkId
@@ -23,11 +22,9 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import org.flywaydb.core.Flyway
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.statement.UnableToCreateStatementException
 import org.jdbi.v3.core.statement.UnableToExecuteStatementException
-import org.testcontainers.containers.PostgreSQLContainer
 
 private fun skattekort(
     id: SkattekortId? = null,
@@ -85,36 +82,12 @@ private fun barn(id: ForskuddstrekkId? = null) =
 
 class SkattekortRepositoryTest :
     FunSpec({
-        val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
-        var dataSource: HikariDataSource? = null
-        lateinit var jdbi: Jdbi
+        val testdatabase = lazy { SkattekortTestdatabase() }
+        val db by testdatabase
+        val jdbi: Jdbi by lazy { db.jdbi }
 
-        beforeSpec {
-            postgres.start()
-            val database =
-                HikariDataSource().apply {
-                    jdbcUrl = postgres.jdbcUrl
-                    username = postgres.username
-                    password = postgres.password
-                }
-            dataSource = database
-            Flyway
-                .configure()
-                .dataSource(database)
-                .schemas("skattekort")
-                .locations("classpath:db/migration/skattekort")
-                .load()
-                .migrate()
-            jdbi = Jdbi.create(database)
-        }
-
-        afterSpec {
-            try {
-                dataSource?.close()
-            } finally {
-                postgres.stop()
-            }
-        }
+        beforeSpec { db.migrer() }
+        afterSpec { if (testdatabase.isInitialized()) db.close() }
 
         beforeEach {
             jdbi.useHandle<Exception> { handle ->

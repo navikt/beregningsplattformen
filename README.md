@@ -35,6 +35,7 @@
 ```
 
 `oppdragsmottak`, `beregningsmottak` og `skattekort` er egne Gradle-moduler som kjøres i hovedappen.
+Se [drift av skattekortutsending i dev](dokumentasjon/skattekort-utsending.md) for aktivering og overvåking.
 
 ## Autentisering og tilgangskontroll
 

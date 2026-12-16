@@ -9,6 +9,7 @@ import apps.beregningsplattform.beregningsmottak.Beregningslytter
 import apps.beregningsplattform.beregningsmottak.Beregningsmottak
 import apps.beregningsplattform.beregningssammenlikner.Sammenlikningsflyt
 import apps.beregningsplattform.config.ApplicationState
+import apps.beregningsplattform.config.Profile
 import apps.beregningsplattform.config.PropertiesConfig
 import apps.beregningsplattform.config.installAzureAuthentication
 import apps.beregningsplattform.config.installContentNegotiation
@@ -16,7 +17,7 @@ import apps.beregningsplattform.config.installNaisRoutes
 import apps.beregningsplattform.config.routingConfig
 import apps.beregningsplattform.metrics.Metrics
 import apps.beregningsplattform.oppdragsmottak.Oppdragsmottak
-import apps.beregningsplattform.skattekort.Skattekort
+import apps.beregningsplattform.skattekort.SkattekortMottak
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
 import domene.stormaskinberegning.Beregningsdata
@@ -70,7 +71,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
 
     // Modules
     val skattekort =
-        Skattekort(
+        SkattekortMottak(
             transaction = transactionProvider::transaction,
             config = PropertiesConfig.configFor("skattekort"),
             azureTokenClient = azureTokenClient,
@@ -114,18 +115,35 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     installContentNegotiation()
     routingConfig(skattekort)
 
-    monitor.subscribe(ApplicationStarted) {
-        log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
-        oppdragsmottak.start()
-        beregningsmottak.start()
-    }
-    monitor.subscribe(ApplicationStopping) {
-        log.info("Beregningsplattform applikasjonen stopper")
-        oppdragsmottak.stop()
-        beregningsmottak.stop()
-        skattekort.close()
-        authHttpKlient.close()
-    }
+    registrerDevLivssyklus(
+        start = {
+            log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
+            oppdragsmottak.start()
+            beregningsmottak.start()
+            if (PropertiesConfig.applicationProperties.profile == Profile.DEV) {
+                skattekort.startUtsending(
+                    dataSource,
+                    Metrics.prometheusMeterRegistry,
+                    PropertiesConfig.azureAdProperties.toAzureTokenClientConfig(),
+                )
+            }
+        },
+        stopp = {
+            log.info("Beregningsplattform applikasjonen stopper")
+            skattekort.close()
+            oppdragsmottak.stop()
+            beregningsmottak.stop()
+            authHttpKlient.close()
+        },
+    )
+}
+
+internal fun Application.registrerDevLivssyklus(
+    start: () -> Unit,
+    stopp: () -> Unit,
+) {
+    monitor.subscribe(ApplicationStarted) { start() }
+    monitor.subscribe(ApplicationStopping) { stopp() }
 }
 
 internal fun Application.initializeDatabase(postgresProperties: PropertiesConfig.PostgresProperties): HikariDataSource {
