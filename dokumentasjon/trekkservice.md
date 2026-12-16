@@ -21,7 +21,7 @@ sequenceDiagram
     C->>S: lagreTrekkvedtakBevisOgJobb(råmelding, meldingsId)
     S->>DB: Lagre bevis og jobb i samme transaksjon
     DB-->>C: DB-commit, deretter kvittering til MQ
-    T->>DB: Plukk jobb og hent råmelding med bevis-ID
+    T->>DB: Plukk jobb og hent trekkvedtaksbevis med bevis-ID
     T->>T: Dekod JSON
     T->>S: lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId)
     S->>DB: Lås beviset, lagre vedtak og koble beviset til vedtaket
