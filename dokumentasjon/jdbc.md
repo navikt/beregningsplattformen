@@ -59,10 +59,12 @@ fun migrate(schema: String, location: String) {
 }
 
 val transactionProvider = TransactionProvider(dataSource)
+val skattekortInternalService = SkattekortInternalService()
 val oppdragsmottak = Oppdragsmottak(
     meterRegistry = Metrics.prometheusMeterRegistry,
     config = PropertiesConfig.configFor("oppdragsmottak"),
     transaction = transactionProvider::transaction,
+    bestillSkattekort = skattekortInternalService::bestillSkattekort,
     migrate = ::migrate,
 )
 ```
@@ -78,6 +80,14 @@ Nestede kall på samme tråd deler handle og transaksjon. Flere modulkall må li
 i én ytre transaksjon for å committe eller rulle tilbake samlet. Et unntak som
 forlater den ytre blokken, ruller tilbake endringene og sendes videre til kalleren.
 Blokkene må ikke suspendere, bytte tråd eller la handle slippe ut.
+
+I dev kjøres Skattekort-migreringene før Oppdragsmottak startes. Ved aksept
+av et utbetalingsoppdrag registreres eventuelle skattekortbestillinger med
+samme `Handle` som aksepten. Hvis bestillingen feiler, rulles begge deler
+tilbake. Oppdragsbeviset lagres fortsatt i en egen transaksjon.
+Bestillingsfunksjonen gjør ingen HTTP-kall og committer ikke selv. Prod
+kjører uten database og setter `transaction`, `bestillSkattekort` og
+`migrate` til `null`.
 
 Dette gjelder hovedappens `TransactionProvider`. Trekk har en egen
 `TransactionProvider` og sender transaksjonens `Handle` til repositoryene.
@@ -128,6 +138,11 @@ dataSource.migrate()
 Flyway registrerer migreringene i `public.flyway_schema_history`.
 
 ## Skattekort bruker egen mappe og eget skjema
+
+Mottak av skattekort lagrer kort og forskuddstrekk i én transaksjon før
+endepunktet svarer `200 OK`. `sokos_skattekort_id` er avsenderens ID og
+hindrer at en ny levering av samme kort oppretter en ny rad.
+`identifikator` er et separat, valgfritt heltall.
 
 Migreringsfilene ligger i skattekort-modulen:
 

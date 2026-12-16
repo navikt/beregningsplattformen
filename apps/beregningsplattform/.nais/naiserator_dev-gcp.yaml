@@ -49,6 +49,8 @@ spec:
       rules:
         - application: azure-token-generator
           namespace: nais
+        - application: sokos-skattekort
+          namespace: okonomi
     outbound:
       rules:
         - application: logging

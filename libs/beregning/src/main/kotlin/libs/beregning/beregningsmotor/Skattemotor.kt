@@ -133,7 +133,7 @@ class Skattemotor {
         val restFrikort = requireNotNull(kontekst.restFrikortBeloep) { "Rest frikortbeløp mangler" }
         val scratchpad = scratchpadFor(segment, delperiode)
 
-        val skatteGrunnlag = delperiode.periode.hverdager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
+        val skatteGrunnlag = delperiode.periode.dager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
 
         if (skatteGrunnlag <= ZERO) return
 
@@ -212,7 +212,7 @@ class Skattemotor {
         val scratchpad = scratchpadFor(segment, delperiode)
         val overskuddSkatt = utledSkattesatsForOverskudd(kontekst, trekkKode, delperiode.fagomraade.faggruppe.standardSkatteprosent)
         val skattesats = overskuddSkatt.sats
-        val skatteGrunnlag = delperiode.periode.hverdager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
+        val skatteGrunnlag = delperiode.periode.dager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
         val skattBeloep = beregnProsentBeloep(skatteGrunnlag, skattesats)
         val aar = delperiode.periode.fom.year
 
@@ -247,7 +247,7 @@ class Skattemotor {
         val prosentsats = requireNotNull(forskuddstrekk.prosentsats) { "Prosentkort mangler prosentsats" }
         val scratchpad = scratchpadFor(segment, delperiode)
 
-        val skatteGrunnlag = delperiode.periode.hverdager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
+        val skatteGrunnlag = delperiode.periode.dager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
         val skattBeloep = beregnProsentBeloep(skatteGrunnlag, prosentsats)
 
         leggTilSkattLinje(
@@ -303,7 +303,7 @@ class Skattemotor {
                 if (forskuddstrekk.typeForskuddsTrekk != ForskuddstrekkType.TABELLKORT) return@forEach
 
                 val scratchpad = scratchpadFor(segment, delperiode)
-                val skatteGrunnlag = delperiode.periode.hverdager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO } // TODO: er det riktig å bruke kapasitetstyring her?
+                val skatteGrunnlag = delperiode.periode.dager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO } // TODO: er det riktig å bruke kapasitetstyring her?
 
                 // Etterbetaling → prosent-skatt
                 if (scratchpad.erEtterbetaling[delperiode.periode] == true) {
@@ -542,7 +542,7 @@ class Skattemotor {
         skattekort: Skattekort?,
     ) {
         val scratchpad = scratchpadFor(segment, delperiode)
-        val skatteGrunnlag = delperiode.periode.hverdager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
+        val skatteGrunnlag = delperiode.periode.dager.sumOf { scratchpad.kapasitetStyring.current()[it] ?: ZERO }
         val skattesats = delperiode.fagomraade.faggruppe.standardSkatteprosent
         val skattBeloep = beregnProsentBeloep(skatteGrunnlag, skattesats)
 
