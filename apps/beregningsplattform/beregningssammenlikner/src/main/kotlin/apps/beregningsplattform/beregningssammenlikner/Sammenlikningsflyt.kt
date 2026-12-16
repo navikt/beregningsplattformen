@@ -3,6 +3,7 @@ package apps.beregningsplattform.beregningssammenlikner
 import java.math.BigDecimal
 import java.time.LocalDate
 
+import domene.skattekort.Skattekort
 import domene.stormaskinberegning.Beregningsdata
 import libs.beregning.DelberegningType
 import libs.beregning.fordeler.SkatteKontekst
@@ -21,6 +22,7 @@ object Sammenlikningsflyt {
         oppdrag: Set<OppdragId>,
         beregning: Beregningsdata,
         tidslinje: Oppdragstidslinje,
+        skattekort: Skattekort?,
     ) {
         if (tidslinje.isEmpty()) {
             open.info("Fant ikke oppdrag som matcher stormaskinberegning på $oppdrag")
@@ -34,7 +36,7 @@ object Sammenlikningsflyt {
             Beregningsgrunnlag(
                 beregningsperiode = Periode.LukketPeriode(fom, tom),
                 oppdragstidslinje = tidslinje,
-                skatteKontekst = SkatteKontekst(null, emptyMap()),
+                skatteKontekst = SkatteKontekst(skattekort, emptyMap()),
                 trekkVedtak = emptyList(),
                 beregningstidspunkt = beregning.tidsPktReg,
                 overføres = LocalDate.now(),
