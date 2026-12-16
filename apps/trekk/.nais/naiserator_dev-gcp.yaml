@@ -82,3 +82,23 @@ spec:
             value: "on"
   envFrom:
     - secret: beregningsplattformen-trekk-secrets
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: beregningsplattformen-trekk
+  namespace: beregningsplattform
+  labels:
+    team: beregningsplattform
+spec:
+  groups:
+    - name: beregningsplattformen-trekk
+      rules:
+        - alert: TrekkTaskHarBruktOppForsokene
+          expr: max(beregningsplattform_trekk_tasks_oppbrukt_forsoksgrense{namespace="beregningsplattform"}) > 0
+          labels:
+            namespace: beregningsplattform
+            severity: warning
+          annotations:
+            summary: En eller flere trekk-tasks har feilet etter maks antall forsøk
+            action: Se feilede tasks i jobb og feilkoden i jobb_historikk. Finn beviset via taskens payload.

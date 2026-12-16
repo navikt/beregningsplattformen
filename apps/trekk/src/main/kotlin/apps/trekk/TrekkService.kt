@@ -11,6 +11,7 @@ import apps.trekk.domain.SatsType
 import apps.trekk.domain.Trekkvedtak
 import apps.trekk.domain.TrekkvedtakId
 import apps.trekk.dto.Trekk
+import apps.trekk.jobb.BehandleTrekkmeldingJobb
 import apps.trekk.repository.TrekkFagomraadeRepository
 import apps.trekk.repository.TrekkperiodeRepository
 import apps.trekk.repository.TrekkvedtakHistorikkRepository
@@ -21,6 +22,9 @@ import apps.trekk.utils.TrekkConverter.toTrekkperiode
 import apps.trekk.utils.oppdragTidssone
 import libs.log.open
 import org.jdbi.v3.core.Handle
+
+import no.nav.beregning.jobb.JobbRepository
+import no.nav.beregning.jobb.Jobbinput
 
 class TrekkService(
     private val dataSource: DataSource,
@@ -67,23 +71,52 @@ class TrekkService(
             trekkvedtakHistorikkRepository.insertTrekkvedtak(trekkJson, session, meldingsId)
         }
 
+    fun lagreTrekkvedtakBevisOgJobb(
+        trekkJson: String,
+        meldingsId: String,
+    ) {
+        transactionProvider.transaction(readOnly = false) { session ->
+            val bevisId = trekkvedtakHistorikkRepository.insertNyttTrekkvedtak(trekkJson, session, meldingsId)
+            if (bevisId != null) {
+                JobbRepository(session).leggTil(Jobbinput(BehandleTrekkmeldingJobb.TYPE, bevisId.toString()))
+            }
+        }
+    }
+
+    internal fun hentTrekkbevismelding(
+        trekkBevisId: Long,
+        transaksjon: Handle,
+    ): String? = trekkvedtakHistorikkRepository.hentTrekkvedtak(trekkBevisId, transaksjon)
+
     fun lagEllerOppdaterTrekkvedtak(
         trekk: Trekk,
         trekkBevisId: Long,
     ) {
-        val validertTrekk = trekk.valider()
-        transactionProvider.transaction(readOnly = false) { session ->
-            val eksternId = requireNotNull(validertTrekk.trekk.trekkvedtakId)
-            val eksisterendeTrekk = trekkvedtakRepository.findByEksternTrekkId(eksternId, session)
-            val trekkvedtakId =
-                if (eksisterendeTrekk == null) {
-                    lagTrekkvedtak(validertTrekk, session)
-                } else {
-                    oppdaterTrekkvedtak(validertTrekk, eksisterendeTrekk, session)
-                }
-            trekkvedtakHistorikkRepository.updateTrekkvedtakHistorikkWithTrekkvedtakId(trekkBevisId, trekkvedtakId, session)
+        transactionProvider.transaction(readOnly = false) { transaksjon ->
+            lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId, transaksjon)
         }
-        open.info("Trekkvedtak med OS-trekkId ${validertTrekk.trekk.trekkvedtakId} lagret")
+    }
+
+    internal fun lagEllerOppdaterTrekkvedtak(
+        trekk: Trekk,
+        trekkBevisId: Long,
+        transaksjon: Handle,
+    ) {
+        val validertTrekk = trekk.valider()
+        val eksternId = requireNotNull(validertTrekk.trekk.trekkvedtakId)
+        val kobletVedtakId = trekkvedtakHistorikkRepository.laasOgHentKobletVedtak(trekkBevisId, transaksjon)
+        val eksisterendeTrekk = trekkvedtakRepository.findByEksternTrekkId(eksternId, transaksjon)
+        if (kobletVedtakId != null) {
+            check(kobletVedtakId == eksisterendeTrekk?.id) { "Trekkbeviset er koblet til et annet vedtak" }
+            return
+        }
+        val trekkvedtakId =
+            if (eksisterendeTrekk == null) {
+                lagTrekkvedtak(validertTrekk, transaksjon)
+            } else {
+                oppdaterTrekkvedtak(validertTrekk, eksisterendeTrekk, transaksjon)
+            }
+        trekkvedtakHistorikkRepository.updateTrekkvedtakHistorikkWithTrekkvedtakId(trekkBevisId, trekkvedtakId, transaksjon)
     }
 
     private fun lagTrekkvedtak(

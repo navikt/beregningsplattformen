@@ -8,10 +8,33 @@ import com.zaxxer.hikari.HikariDataSource
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import libs.jdbc.migrate
 
 internal class TransactionProviderTest :
     FunSpec({
         extensions(PostgresListener)
+
+        test("oppgraderer trekkdatabasen fra V4 til V5 uten å legge eksisterende bevis i kø") {
+            val dataSource = PostgresListener.dataSource
+            val provider = TransactionProvider(dataSource)
+            try {
+                dataSource.migrate(schema = "trekk_v4_test") { target("4") }
+                provider.transaction(readOnly = false) { handle ->
+                    handle.execute("INSERT INTO trekk_v4_test.trekkvedtak_historikk (trekkvedtak) VALUES ('eksisterende bevis')")
+                }
+
+                dataSource.migrate(schema = "trekk_v4_test").migrationsExecuted shouldBe 1
+                provider.transaction(readOnly = true) { handle ->
+                    handle
+                        .createQuery("SELECT trekkvedtak FROM trekk_v4_test.trekkvedtak_historikk")
+                        .mapTo(String::class.java)
+                        .one() shouldBe "eksisterende bevis"
+                    handle.createQuery("SELECT COUNT(*) FROM trekk_v4_test.jobb").mapTo(Int::class.javaObjectType).one() shouldBe 0
+                }
+            } finally {
+                provider.transaction(readOnly = false) { it.execute("DROP SCHEMA IF EXISTS trekk_v4_test CASCADE") }
+            }
+        }
 
         test("lesetransaksjonen avviser skriving og forbindelsen kan brukes til skriving etterpå") {
             try {

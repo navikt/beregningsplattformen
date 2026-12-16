@@ -21,6 +21,7 @@ include(
     "libs:http",
     "libs:jdbc",
     "libs:kotlinx",
+    "libs:jobb",
     "libs:log",
     "libs:mq",
     "libs:oppdrag",
