@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":libs:jdbc"))
     implementation(libs.jdbi.core)
     implementation(libs.jdbi.kotlin)
+    implementation(libs.db.scheduler)
     implementation(project(":libs:kotlinx"))
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.server.netty)

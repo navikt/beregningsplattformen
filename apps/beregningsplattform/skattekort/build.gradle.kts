@@ -8,11 +8,14 @@ plugins {
 dependencies {
     api(libs.ktor.server.core)
     api(libs.jdbi.core)
+    api(libs.micrometer.core)
 
     // Libs
     api(project(":libs:domene"))
     // Bruker api fordi kode som oppretter Skattekort, må kunne sende inn en AzureTokenClient.
     api(project(":libs:token-client"))
+    implementation(libs.resilience4j.circuitbreaker)
+    implementation(libs.resilience4j.micrometer)
     implementation(project(":libs:http"))
     implementation(project(":libs:kotlinx"))
     implementation(project(":libs:log"))

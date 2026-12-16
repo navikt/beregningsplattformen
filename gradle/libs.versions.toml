@@ -8,6 +8,10 @@ ktorVersion = "3.6.2"
 # Micrometer
 micrometerVersion = "1.18.0"
 
+# Resilience
+resilience4j = "2.4.0"
+db-scheduler = "17.3.0"
+
 # Trekktabeller
 trekkrutine2025 = "1.0_20250507160209_6be0e94"
 trekkrutine2026 = "1.0_20260113090201_5cbf08a"
@@ -81,6 +85,11 @@ jdbi-kotlin = { module = "org.jdbi:jdbi3-kotlin", version.ref = "jdbi" }
 # Micrometer
 micrometer-core = { module = "io.micrometer:micrometer-core", version.ref = "micrometerVersion" }
 micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-prometheus", version.ref = "micrometerVersion" }
+
+# Resilience
+resilience4j-circuitbreaker = { module = "io.github.resilience4j:resilience4j-circuitbreaker", version.ref = "resilience4j" }
+resilience4j-micrometer = { module = "io.github.resilience4j:resilience4j-micrometer", version.ref = "resilience4j" }
+db-scheduler = { module = "com.github.kagkarlsson:db-scheduler", version.ref = "db-scheduler" }
 
 # Trekktabeller
 trekkrutine2025 = { module = "no.nav.sokos.trekkrutine:trekkrutine-2025", version.ref = "trekkrutine2025" }

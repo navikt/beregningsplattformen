@@ -54,6 +54,7 @@ spec:
         - application: logging
           namespace: nais-system
       external:
+        - host: sokos-skattekort.intern.dev.nav.no
         - host: mqls02.preprod.local
           ports:
             - port: 1413
