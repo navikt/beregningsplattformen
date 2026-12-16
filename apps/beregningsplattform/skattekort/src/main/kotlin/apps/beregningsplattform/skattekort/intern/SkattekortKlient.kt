@@ -89,6 +89,9 @@ internal class SkattekortKlient(
                 SkattekortSenderesultat.TRANSPORTFEIL
             } catch (_: ParserException) {
                 SkattekortSenderesultat.TRANSPORTFEIL
+            } catch (feil: NumberFormatException) {
+                if (!feil.erCioStatuskodefeil()) throw feil
+                SkattekortSenderesultat.TRANSPORTFEIL
             } catch (feil: IllegalStateException) {
                 if (!feil.erCioSvarhodeForLangt()) throw feil
                 SkattekortSenderesultat.TRANSPORTFEIL
@@ -129,6 +132,15 @@ private fun IllegalStateException.erCioSvarhodeForLangt(): Boolean =
     javaClass == IllegalStateException::class.java &&
         message == "Header line length limit exceeded" &&
         stackTrace.firstOrNull()?.let { it.className == "io.ktor.http.cio.HttpParserKt" && it.methodName == "parseHeaders" } == true
+
+// Ktor CIO 3.6.2 bruker NumberFormatException for ugyldige tegn i statuskoden.
+private fun NumberFormatException.erCioStatuskodefeil(): Boolean {
+    // Coroutine stack-trace recovery can attach the original exception as the cause.
+    val original = (cause as? NumberFormatException)?.takeIf { it.message == message } ?: this
+    return original.stackTrace.firstOrNull()?.let {
+        it.className == "io.ktor.http.cio.HttpParserKt" && it.methodName == "parseStatusCode"
+    } == true
+}
 
 internal enum class SkattekortSenderesultat(
     val avhengighetsfeil: Boolean,

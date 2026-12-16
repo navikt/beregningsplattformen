@@ -138,29 +138,37 @@ internal class SkattekortUtsendingKlientTest :
             }
         }
 
-        test("protokollfeil under POST utsetter bestillingen uten å stoppe neste bestilling") {
-            runTest {
-                val ko = Testkoe(2)
-                val hendelser = mutableListOf<SkattekortUtsendingshendelse>()
-                var postforsoek = 0
-                medKlient(handler = { request ->
-                    if (request.url.host == "entra.test") {
-                        respond(token, headers = jsonHeaders)
-                    } else if (++postforsoek == 1) {
-                        throw ParserException("syntetisk protokollfeil")
-                    } else {
-                        ko.utsatte shouldBe 1
-                        respond("", HttpStatusCode.NoContent)
+        listOf(
+            "protokollfeil" to ParserException("syntetisk protokollfeil"),
+            "ugyldig statuskode fra CIO" to
+                NumberFormatException("syntetisk statuskodefeil").apply {
+                    stackTrace = arrayOf(StackTraceElement("io.ktor.http.cio.HttpParserKt", "parseStatusCode", "HttpParser.kt", 1))
+                },
+        ).forEach { (tilfelle, feil) ->
+            test("$tilfelle under POST utsetter bestillingen uten å stoppe neste bestilling") {
+                runTest {
+                    val ko = Testkoe(2)
+                    val hendelser = mutableListOf<SkattekortUtsendingshendelse>()
+                    var postforsoek = 0
+                    medKlient(handler = { request ->
+                        if (request.url.host == "entra.test") {
+                            respond(token, headers = jsonHeaders)
+                        } else if (++postforsoek == 1) {
+                            throw feil
+                        } else {
+                            ko.utsatte shouldBe 1
+                            respond("", HttpStatusCode.NoContent)
+                        }
+                    }) { klient ->
+                        val arbeider = SkattekortUtsending(ko, klient::sendUtenLogging, { hendelser.add(it) }, testScheduler.timeSource)
+                        arbeider.toem()
+                        hendelser shouldBe
+                            listOf(
+                                SkattekortUtsendingshendelse.Forsoek(SkattekortSenderesultat.TRANSPORTFEIL),
+                                SkattekortUtsendingshendelse.Forsoek(SkattekortSenderesultat.SENDT),
+                            )
+                        ko.sendte shouldBe 1
                     }
-                }) { klient ->
-                    val arbeider = SkattekortUtsending(ko, klient::sendUtenLogging, { hendelser.add(it) }, testScheduler.timeSource)
-                    arbeider.toem()
-                    hendelser shouldBe
-                        listOf(
-                            SkattekortUtsendingshendelse.Forsoek(SkattekortSenderesultat.TRANSPORTFEIL),
-                            SkattekortUtsendingshendelse.Forsoek(SkattekortSenderesultat.SENDT),
-                        )
-                    ko.sendte shouldBe 1
                 }
             }
         }
@@ -188,6 +196,21 @@ internal class SkattekortUtsendingKlientTest :
                     }
                 }) {
                     shouldThrow<IllegalStateException> { it.sendUtenLogging(bestilling) }.message shouldBe feil.message
+                }
+            }
+        }
+
+        test("en tallformatfeil utenfor CIO-parseren slipper gjennom") {
+            runTest {
+                val feil = NumberFormatException("syntetisk statuskodefeil")
+                medKlient(handler = { request ->
+                    if (request.url.host == "entra.test") {
+                        respond(token, headers = jsonHeaders)
+                    } else {
+                        throw feil
+                    }
+                }) {
+                    shouldThrow<NumberFormatException> { it.sendUtenLogging(bestilling) }.message shouldBe feil.message
                 }
             }
         }
