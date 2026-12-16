@@ -23,20 +23,9 @@ internal class BehandleTrekkmeldingJobb(
     override fun konstruer() =
         Jobb { input, transaksjon ->
             val bevisId = input.payload.toLongOrNull()?.takeIf { it > 0 } ?: throw TrekkJobbFeil("UGYLDIG_BEVIS_ID")
-            try {
-                val trekkJson = trekkService.hentTrekkbevismelding(bevisId, transaksjon) ?: throw TrekkJobbFeil("BEVIS_MANGLER")
-                val trekk = KotlinxJson.decodeFromString<TrekkDTO>(trekkJson).trekk ?: throw TrekkJobbFeil("TREKK_MANGLER")
-                trekkService.lagEllerOppdaterTrekkvedtak(trekk, bevisId, transaksjon)
-            } catch (feil: Exception) {
-                // Jobbmotoren lagrer feilmeldingen og registrerer feilmeldingen i historikk.
-                throw when (feil) {
-                    is TrekkJobbFeil -> feil
-                    is SerializationException -> TrekkJobbFeil("UGYLDIG_JSON")
-                    is IllegalArgumentException -> TrekkJobbFeil("UGYLDIGE_TREKKDATA")
-                    is JdbiException, is SQLException -> TrekkJobbFeil(databasefeilkode(feil))
-                    else -> TrekkJobbFeil("UVENTET_FEIL")
-                }
-            }
+            val trekkJson = trekkService.hentTrekkbevismelding(bevisId, transaksjon) ?: throw TrekkJobbFeil("BEVIS_MANGLER")
+            val trekk = KotlinxJson.decodeFromString<TrekkDTO>(trekkJson).trekk ?: throw TrekkJobbFeil("TREKK_MANGLER")
+            trekkService.lagEllerOppdaterTrekkvedtak(trekk, bevisId, transaksjon)
         }
 
     companion object {

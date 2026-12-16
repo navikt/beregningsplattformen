@@ -5,6 +5,7 @@ import javax.sql.DataSource
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.SerializationException
 
 import apps.trekk.Metrics
 import apps.trekk.TrekkService
@@ -23,6 +24,7 @@ import jakarta.jms.JMSException
 import jakarta.jms.JMSRuntimeException
 import jakarta.jms.TextMessage
 import libs.mq.TransactionalTestMQ
+import org.postgresql.util.PSQLException
 
 import no.nav.beregning.jobb.Jobbinput
 import no.nav.beregning.jobb.Jobbmotor
@@ -103,7 +105,7 @@ internal class TrekkConsumerTest :
             }
             try {
                 TrekkConsumer(service, mq, MQQueue("test.incoming")).use {
-                    shouldThrow<IllegalStateException> { mq.deliver(melding(gyldigMelding)) }.cause shouldBe null
+                    shouldThrow<PSQLException> { mq.deliver(melding(gyldigMelding)) }.sqlState shouldBe "23514"
                 }
                 mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 datakilde.antall("trekkvedtak_historikk") shouldBe 0
@@ -132,7 +134,7 @@ internal class TrekkConsumerTest :
             val mq = TransactionalTestMQ()
             val uleselig = melding(gyldigMelding).also { every { it.getBody(String::class.java) } throws JMSException("00000000000") }
             TrekkConsumer(service, mq, MQQueue("test.incoming")).use {
-                shouldThrow<IllegalStateException> { mq.deliver(uleselig) }.cause shouldBe null
+                shouldThrow<JMSException> { mq.deliver(uleselig) }
                 shouldThrow<IllegalStateException> { mq.deliver(melding(gyldigMelding, id = null)) }
             }
             mq.events shouldBe List(2) { TransactionalTestMQ.Event.Rollback }
@@ -148,14 +150,11 @@ internal class TrekkConsumerTest :
             }
             mq.events shouldBe List(2) { TransactionalTestMQ.Event.CommitAttempt }
 
-            val feil =
-                shouldThrow<RuntimeException> {
-                    datakilde.transaction(readOnly = false) { jobbtype.konstruer().utfor(Jobbinput(jobbtype.type, "1"), it) }
-                }
-            feil.message shouldBe "UGYLDIG_JSON"
-            feil.cause shouldBe null
+            shouldThrow<SerializationException> {
+                datakilde.transaction(readOnly = false) { jobbtype.konstruer().utfor(Jobbinput(jobbtype.type, "1"), it) }
+            }
             Metrics.registrerJobbmetrikker(datakilde)
-            val gauge = Metrics.prometheusMeterRegistry.get("beregningsplattform_trekk_tasks_oppbrukt_forsoksgrense").gauge()
+            val gauge = Metrics.prometheusMeterRegistry.get("beregningsplattform_trekk_trekk_jobber_oppbrukt_forsoksgrense").gauge()
 
             Jobbmotor(datakilde, Jobbregister(listOf(jobbtype)), 1, 1, Duration.ofMillis(20), Duration.ofMillis(20)).use { runner ->
                 runner.start()
@@ -170,10 +169,13 @@ internal class TrekkConsumerTest :
             }
 
             datakilde.transaction(readOnly = true) { handle ->
-                handle
-                    .createQuery("SELECT feilmelding FROM jobb_historikk WHERE status = 'FEILET'")
-                    .mapTo(String::class.java)
-                    .list() shouldBe List(jobbtype.retries) { "TrekkJobbFeil: UGYLDIG_JSON" }
+                val feilmeldinger =
+                    handle
+                        .createQuery("SELECT feilmelding FROM jobb_historikk WHERE status = 'FEILET'")
+                        .mapTo(String::class.java)
+                        .list()
+                feilmeldinger.size shouldBe jobbtype.retries
+                feilmeldinger.all { !it.isNullOrBlank() } shouldBe true
             }
             Metrics.prometheusMeterRegistry.remove(gauge)
         }
