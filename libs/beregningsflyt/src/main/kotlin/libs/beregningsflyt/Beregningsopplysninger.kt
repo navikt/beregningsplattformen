@@ -7,10 +7,6 @@ import java.time.Month.DECEMBER
 import java.time.Month.JANUARY
 import java.time.Year
 import java.time.YearMonth
-
-import kotlin.collections.contains
-import kotlin.collections.map
-
 import libs.beregning.Beregning
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType.YTELSE
@@ -133,10 +129,11 @@ private fun desemberSplit(beregningsDato: LocalDateTime) =
         // Om januar inneholder januar i år er det viktig at den perioden blir splittet opp
         .build()
 
-private val Skattekort.aar get() =
-    LocalDate.of(inntektsaar, JANUARY, 1) til LocalDate.of(inntektsaar, DECEMBER, 31)
+private val Skattekort.aar
+    get() =
+        LocalDate.of(inntektsaar, JANUARY, 1) til LocalDate.of(inntektsaar, DECEMBER, 31)
 
-private fun Skattekort.gjelderAnnetInntektsaar(beregningstidspunkt: LocalDateTime) = Year.of(beregningstidspunkt.year) != aar
+private fun Skattekort.erFjoraarets(beregningstidspunkt: LocalDateTime) = Year.of(beregningstidspunkt.year - 1) == aar
 
 private fun skattekortSplit(
     beregningstidspunkt: LocalDateTime,
@@ -154,12 +151,17 @@ private fun skattekortSplit(
     if (skattekort == null) return manglerSkattekort
 
     // Om vi har skattekort for et annet år kan det kun brukes for den delen som eventuelt overlapper med det året
-    if (skattekort.gjelderAnnetInntektsaar(beregningstidspunkt)) {
+    if (skattekort.erFjoraarets(beregningstidspunkt)) {
         val inntektsaaret =
             Tidslinje
                 .Builder<Skatteregel>()
-                .periode(skattekort.aar, Skatteregel.BrukSkattekort(skattekort))
-                .build()
+                .periode(
+                    Periode.LukketPeriode(
+                        LocalDate.of(skattekort.inntektsaar, DECEMBER, 1),
+                        LocalDate.of(skattekort.inntektsaar, DECEMBER, 31),
+                    ),
+                    Skatteregel.BrukSkattekort(skattekort),
+                ).build()
         return manglerSkattekort.leftJoin(inntektsaaret) { _, manglerSkattekort, brukSkattekort ->
             brukSkattekort ?: manglerSkattekort
         }
