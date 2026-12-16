@@ -18,7 +18,7 @@ sequenceDiagram
     participant S as TrekkService
     participant DB as PostgreSQL
     participant T as Jobbmotor
-    C->>S: lagreTrekkvedtakBevisOgJobb(råmelding, meldingsId)
+    C->>S: lagreTrekkvedtakBevisOgJobb(trekkJson, meldingsId)
     S->>DB: Lagre bevis og jobb i samme transaksjon
     DB-->>C: DB-commit, deretter kvittering til MQ
     T->>DB: Plukk jobb og hent trekkvedtaksbevis med bevis-ID

@@ -42,9 +42,9 @@ class JobbRepository(
     }
 
     /**
-     * Plukk inntil [antall] modne jobber og marker dem PLUKKET, atomisk. FOR UPDATE SKIP LOCKED gjør
-     * at samtidige plukkere (på tvers av podder) hopper over rader andre holder, så ingen jobb
-     * plukkes to ganger i samme øyeblikk.
+     * Plukk inntil [antall] klare jobber og marker dem som PLUKKET, atomisk. FOR UPDATE SKIP LOCKED gjør
+     * at samtidige tråder (på tvers av podder) hopper over rader andre holder, så ingen jobb
+     * plukkes to ganger samtidig.
      *
      * I motsetning til én-jobb-plukkingen er dette ment å kjøre i en KORT transaksjon som committer
      * med én gang: plukk → PLUKKET → commit. Selve utførelsen skjer etterpå, i egne transaksjoner.
