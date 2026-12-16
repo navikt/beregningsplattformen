@@ -53,7 +53,7 @@ Disse invariantene er ikke valgfrie. Brytes de, får du dobbeltkjøring, tapte t
 
 ## Slik virker den
 
-Én poller henter inntil `batchStorrelse` modne tasks i én kort transaksjon med `FOR UPDATE SKIP LOCKED`, committer dem som PLUKKET, og legger dem på en intern kø. En worker-pool kjører hver task i sin egen transaksjon: FERDIG ved suksess, FEILET med backoff ved feil. En reaper resetter hengende PLUKKET-tasks.
+Én poller henter inntil `batchStorrelse` klare tasks i én kort transaksjon med `FOR UPDATE SKIP LOCKED`, committer dem som PLUKKET, og legger dem på en intern kø. En worker-pool kjører hver task i sin egen transaksjon: FERDIG ved suksess, FEILET med backoff ved feil. En reaper resetter hengende PLUKKET-tasks.
 
 ```mermaid
 flowchart TD

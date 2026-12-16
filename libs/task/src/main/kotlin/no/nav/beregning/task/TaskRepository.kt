@@ -42,7 +42,7 @@ class TaskRepository(
     }
 
     /**
-     * Plukk inntil [antall] modne tasks og marker dem PLUKKET, atomisk. FOR UPDATE SKIP LOCKED gjør
+     * Plukk inntil [antall] klare tasks og marker dem PLUKKET, atomisk. FOR UPDATE SKIP LOCKED gjør
      * at samtidige plukkere (på tvers av podder) hopper over rader andre holder, så ingen task
      * plukkes to ganger i samme øyeblikk.
      *
