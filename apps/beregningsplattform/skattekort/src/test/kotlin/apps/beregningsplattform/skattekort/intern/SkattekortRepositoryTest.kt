@@ -129,6 +129,7 @@ class SkattekortRepositoryTest :
         test("mottak lagrer kort og trekk, hopper over ny levering av samme kort og bevarer nye kort") {
             val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
             val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+
             fun kort() = jdbi.withHandle<List<Skattekort>, Exception> { SkattekortRepository.les(it, SYNTETISK_PERSONIDENT, 2026) }
 
             service.behandleSkattekortBestilling(melding)
