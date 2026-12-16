@@ -17,7 +17,7 @@ import libs.oppdrag.Oppdrag
 
 internal class OppdragXmlConsumer(
     config: Map<String, String>,
-    private val bevislagrer: Bevislagrer,
+    private val oppdragslagrer: Oppdragslagrer,
     private val oppdragslyttere: List<InternOppdragslytter> = emptyList(),
     mqFactory: (MQConfig) -> MQ = { DefaultMQ(it, openLogger(OppdragXmlConsumer::class)) },
 ) : AutoCloseable {
@@ -58,7 +58,7 @@ internal class OppdragXmlConsumer(
             )
 
         runCatching {
-            bevislagrer.lagreBevis(xmlInnsending)
+            oppdragslagrer.lagreBevis(xmlInnsending)
         }.onFailure { feil ->
             open.error("Lagring av oppdragsbevis feilet. Sender meldingen til BOQ")
             errorProducer.produce(xmlInnsending.xml, context)
@@ -70,7 +70,7 @@ internal class OppdragXmlConsumer(
             )
         }.onSuccess { bevisId ->
             val oppdrag = Oppdrag.fraXml(xmlInnsending.xml)
-            runCatching { bevislagrer.lagreOppdrag(bevisId, oppdrag) }
+            runCatching { oppdragslagrer.lagreOppdrag(bevisId, oppdrag) }
                 .onFailure { feil ->
                     open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
                     sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
