@@ -16,6 +16,7 @@ import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkId
 import domene.skattekort.ForskuddstrekkKode
 import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.ResultatForSkattekort
 import domene.skattekort.Skattekort
 import domene.skattekort.SkattekortId
 import domene.skattekort.Tilleggsopplysning
@@ -129,6 +130,7 @@ class SkattekortRepositoryTest :
         test("mottak lagrer kort og trekk, hopper over ny levering av samme kort og bevarer nye kort") {
             val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
             val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+
             fun kort() = jdbi.withHandle<List<Skattekort>, Exception> { SkattekortRepository.les(it, SYNTETISK_PERSONIDENT, 2026) }
 
             service.behandleSkattekortBestilling(melding)
@@ -141,19 +143,102 @@ class SkattekortRepositoryTest :
                 tilleggsopplysning shouldBe setOf(Tilleggsopplysning.OPPHOLD_PAA_SVALBARD)
             }
 
-            service.behandleSkattekortBestilling(melding.copy(id = melding.id + 1, identifikator = null))
+            service.behandleSkattekortBestilling(melding.copy(id = requireNotNull(melding.id) + 1, identifikator = null))
             kort().map { it.identifikator } shouldBe listOf(42, null)
         }
 
-        test("mottak uten forskuddstrekk registreres ikke som et skattekort") {
+        test("mottak uten forskuddstrekk og status lagres, men teller ikke som et skattekort") {
             val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
             val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
 
-            shouldThrow<IllegalArgumentException> { service.behandleSkattekortBestilling(melding.copy(forskuddstrekkList = emptyList())) }
+            service.behandleSkattekortBestilling(melding.copy(forskuddstrekkList = emptyList(), resultatForSkattekort = null))
 
-            jdbi.withHandle<Boolean, Exception> {
-                SkattekortRepository.finnes(it, Personidentifikator(SYNTETISK_PERSONIDENT), Year.of(2026))
-            } shouldBe false
+            jdbi.useHandle<Exception> { handle ->
+                val svar = SkattekortRepository.les(handle, SYNTETISK_PERSONIDENT, 2026).single()
+                svar.resultatForSkattekort shouldBe null
+                svar.forskuddsTrekk.shouldBeEmpty()
+                SkattekortRepository.finnes(handle, Personidentifikator(SYNTETISK_PERSONIDENT), Year.of(2026)) shouldBe false
+            }
+        }
+
+        test("mottak avviser ukjent resultatkode uten å lagre svaret") {
+            val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
+            val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+
+            shouldThrow<IllegalArgumentException> {
+                service.behandleSkattekortBestilling(melding.copy(resultatForSkattekort = "NY_STATUS_FRA_AVSENDER"))
+            }
+            jdbi.useHandle<Exception> { handle ->
+                SkattekortRepository.les(handle, SYNTETISK_PERSONIDENT, 2026).shouldBeEmpty()
+            }
+        }
+
+        test("mottak lagrer status uten kortnummer eller forskuddstrekk") {
+            val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
+            val melding =
+                KotlinxJson.decodeFromString<SkattekortBestillingResponse>(
+                    """
+                    {
+                      "fnr": "$SYNTETISK_PERSONIDENT",
+                      "inntektsaar": 2026,
+                      "kilde": "skatteetaten",
+                      "resultatForSkattekort": "ikkeSkattekort",
+                      "tilleggsopplysningList": ["oppholdPaaSvalbard"]
+                    }
+                    """.trimIndent(),
+                )
+
+            service.behandleSkattekortBestilling(melding)
+
+            jdbi.useHandle<Exception> { handle ->
+                val rad = handle.createQuery("SELECT * FROM skattekort.skattekort").mapToMap().one()
+                rad["resultat_for_skattekort"] shouldBe "ikkeSkattekort"
+                rad["tilleggsopplysning"] shouldBe """["oppholdPaaSvalbard"]"""
+                rad["sokos_skattekort_id"] shouldBe null
+                rad["identifikator"] shouldBe null
+                rad["utstedt_dato"] shouldBe null
+                SkattekortRepository.finnes(handle, Personidentifikator(SYNTETISK_PERSONIDENT), Year.of(2026)) shouldBe false
+                SkattekortRepository
+                    .les(handle, SYNTETISK_PERSONIDENT, 2026)
+                    .single()
+                    .forskuddsTrekk
+                    .shouldBeEmpty()
+            }
+        }
+
+        test("siste svar avgjør om det finnes et skattekort") {
+            val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
+            val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+            val utenKort =
+                melding.copy(id = requireNotNull(melding.id) + 1, resultatForSkattekort = "ikkeSkattekort", forskuddstrekkList = emptyList())
+
+            val medKort = melding.copy(resultatForSkattekort = "skattekortopplysningerOK")
+            service.behandleSkattekortBestilling(medKort)
+            service.behandleSkattekortBestilling(utenKort)
+            service.behandleSkattekortBestilling(utenKort)
+            service.behandleSkattekortBestilling(medKort)
+
+            jdbi.useHandle<Exception> { handle ->
+                handle
+                    .createQuery("SELECT resultat_for_skattekort FROM skattekort.skattekort ORDER BY id")
+                    .mapTo(String::class.java)
+                    .list() shouldBe listOf("skattekortopplysningerOK", "ikkeSkattekort")
+                SkattekortRepository.finnes(handle, Personidentifikator(SYNTETISK_PERSONIDENT), Year.of(2026)) shouldBe false
+                val historikk = SkattekortRepository.les(handle, SYNTETISK_PERSONIDENT, 2026)
+                historikk shouldHaveSize 2
+                historikk.first().identifikator shouldBe 42
+                val siste = historikk.last()
+                siste.resultatForSkattekort shouldBe ResultatForSkattekort.IKKE_SKATTEKORT
+                siste.forskuddsTrekk.shouldBeEmpty()
+                SkattekortRepository.les(handle, requireNotNull(siste.id)) shouldBe siste
+            }
+
+            service.behandleSkattekortBestilling(medKort.copy(id = requireNotNull(utenKort.id) + 1))
+
+            jdbi.useHandle<Exception> { handle ->
+                SkattekortRepository.finnes(handle, Personidentifikator(SYNTETISK_PERSONIDENT), Year.of(2026)) shouldBe true
+                SkattekortRepository.les(handle, SYNTETISK_PERSONIDENT, 2026).last().forskuddsTrekk shouldHaveSize 1
+            }
         }
 
         test("finnes matcher eksakt person og år i samme transaksjon også uten forskuddstrekk") {
@@ -164,7 +249,7 @@ class SkattekortRepositoryTest :
                 repeat(2) {
                     SkattekortRepository.lagre(
                         handle,
-                        skattekort(inntektsaar = year.value, forskuddsTrekk = emptyList()).copy(personident = fnr.identifikator),
+                        skattekort(inntektsaar = year.value).copy(personident = fnr.identifikator),
                         "test",
                     )
                 }
@@ -190,7 +275,7 @@ class SkattekortRepositoryTest :
         }
 
         test("finnes finner historiske kort uten å bruke kalenderregler") {
-            val kort = skattekort(inntektsaar = 2000, forskuddsTrekk = emptyList())
+            val kort = skattekort(inntektsaar = 2000)
             jdbi.inTransaction<Unit, Exception> { handle ->
                 SkattekortRepository.lagre(handle, kort, "test")
                 SkattekortRepository.finnes(handle, Personidentifikator(kort.personident), Year.of(2000)) shouldBe true

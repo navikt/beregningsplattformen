@@ -84,7 +84,10 @@ internal class SkattekortApiTest :
                         skattekort.identifikator shouldBe 42
                         skattekort.id shouldBe 101L
                         skattekort.tilleggsopplysningList shouldBe listOf("oppholdPaaSvalbard")
-                        skattekort.forskuddstrekkList.single().trekktabell?.tabellnummer shouldBe "7100"
+                        skattekort.forskuddstrekkList
+                            .single()
+                            .trekktabell
+                            ?.tabellnummer shouldBe "7100"
                     },
                 )
             }

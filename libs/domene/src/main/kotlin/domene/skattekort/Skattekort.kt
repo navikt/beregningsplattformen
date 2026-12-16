@@ -25,6 +25,7 @@ data class Skattekort(
     val tidspktReg: LocalDateTimeJson = LocalDateTimeJson.now(),
     val tilleggsopplysning: Set<Tilleggsopplysning> = emptySet(),
     val forskuddsTrekk: List<Forskuddstrekk> = listOf(),
+    val resultatForSkattekort: ResultatForSkattekort? = null,
 ) {
     init {
         require(personident.length == 11 && personident.all { it in '0'..'9' }) {

@@ -13,11 +13,13 @@ internal class SkattekortService(
 
     fun behandleSkattekortBestilling(skattekortBestillingResponse: SkattekortBestillingResponse) {
         validerPersonidentOgAar(skattekortBestillingResponse.fnr, skattekortBestillingResponse.inntektsaar)
-        require(skattekortBestillingResponse.id > 0) { "Ugyldig skattekort-ID fra avsender" }
-        require(skattekortBestillingResponse.forskuddstrekkList.isNotEmpty()) { "Mottatt skattekort mangler forskuddstrekk" }
+        val kildeId = skattekortBestillingResponse.id
+        val harForskuddstrekk = skattekortBestillingResponse.forskuddstrekkList.isNotEmpty()
+        require(kildeId == null || kildeId > 0) { "Ugyldig skattekort-ID fra avsender" }
+        require(!harForskuddstrekk || kildeId != null) { "Skattekort-ID fra avsender mangler" }
         val skattekort = skattekortBestillingResponse.toSkattekort()
         transaction {
-            SkattekortRepository.lagreMottatt(this, skattekort, skattekortBestillingResponse.id)
+            SkattekortRepository.lagreMottatt(this, skattekort, kildeId)
         }
     }
 }
