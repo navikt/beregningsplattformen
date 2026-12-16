@@ -23,7 +23,22 @@ internal object SkattekortRepository {
         handle: Handle,
         skattekort: Skattekort,
         bruker: String,
-    ): SkattekortId {
+    ): SkattekortId = checkNotNull(lagre(handle, skattekort, bruker, kildeId = null))
+
+    fun lagreMottatt(
+        tx: Handle,
+        skattekort: Skattekort,
+        kildeId: Long,
+    ) {
+        lagre(tx, skattekort, bruker = "sokos-skattekort", kildeId)
+    }
+
+    private fun lagre(
+        handle: Handle,
+        skattekort: Skattekort,
+        bruker: String,
+        kildeId: Long?,
+    ): SkattekortId? {
         require(skattekort.id == null) { "Skattekort kan ikke ha id ved lagring" }
         require(skattekort.forskuddsTrekk.all { it.id == null }) { "Forskuddstrekk kan ikke ha id ved lagring" }
         require(bruker.isNotBlank()) { "Bruker kan ikke være blank" }
@@ -34,9 +49,10 @@ internal object SkattekortRepository {
                 .createUpdate(
                     """
                     INSERT INTO skattekort.skattekort
-                        (personident, inntektsaar, kilde, identifikator, utstedt_dato, tidspkt_reg, tilleggsopplysning)
+                        (personident, inntektsaar, kilde, identifikator, utstedt_dato, tidspkt_reg, tilleggsopplysning, sokos_skattekort_id)
                     VALUES
-                        (:personident, :inntektsaar, :kilde, :identifikator, :utstedtDato, :tidspktReg, :tilleggsopplysning)
+                        (:personident, :inntektsaar, :kilde, :identifikator, :utstedtDato, :tidspktReg, :tilleggsopplysning, :kildeId)
+                    ON CONFLICT (sokos_skattekort_id) DO NOTHING
                     """.trimIndent(),
                 ).bind("personident", skattekort.personident)
                 .bind("inntektsaar", skattekort.inntektsaar)
@@ -44,13 +60,15 @@ internal object SkattekortRepository {
                 .bind("identifikator", skattekort.identifikator)
                 .bind("utstedtDato", skattekort.utstedtDato)
                 .bind("tidspktReg", skattekort.tidspktReg.tilUtc())
+                .bindByType("kildeId", kildeId, Long::class.javaObjectType)
                 .bind(
                     "tilleggsopplysning",
                     KotlinxJson.encodeToString(skattekort.tilleggsopplysning.map { it.value }),
                 ).executeAndReturnGeneratedKeys("id")
                 .mapTo(Long::class.java)
-                .one()
-                .let(::SkattekortId)
+                .findOne()
+                .orElse(null)
+                ?.let(::SkattekortId) ?: return null
 
         skattekort.forskuddsTrekk.forEach { trekk ->
             handle
