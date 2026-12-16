@@ -43,47 +43,33 @@ Valideringsfeil før vedtakstransaksjonen starter endrer heller ikke lagret vedt
 |---|---|---|
 | `NULL` | `NULL` | Utfallet er ukjent. Dette gjelder nye bevis før behandling og eksisterende rader fra før V5. |
 | `true` | `NULL` | Vedtaket, periodene, fagområdene og beviskoblingen er lagret i samme transaksjon. |
-| `false` | Feilbeskrivelse | Meldingen ble avvist eller behandlingen feilet uten flere lokale retry-forsøk. |
+| `false` | Feilbeskrivelse | Behandlingen feilet. JMS-mottaket får rollback. |
 
 Vellykket lagring setter `lagring_ok = true` i vedtakstransaksjonen og fjerner en eventuell
 tidligere feilmelding. Ved feil registrerer konsumenten `lagring_ok = false` og en feilbeskrivelse
-i en egen transaksjon, etter rollback av vedtaksendringene. Midlertidige feil som etterfølges
-av et vellykket lokalt forsøk, registreres ikke som feilstatus.
+i en egen transaksjon, etter rollback av vedtaksendringene. En vellykket gjenlevering
+setter statusen til `true` og fjerner feilmeldingen.
 Feilbeskrivelsen inneholder en fast tekst og eventuelt SQLSTATE, ikke rå feilmeldinger som kan inneholde personopplysninger.
 
 Hvis også registrering av feilstatus feiler, logges dette og den opprinnelige feilen kastes videre
 med registreringsfeilen som en undertrykt feil. Da får JMS-mottaket rollback, og historikken
 beholder forrige registrerte resultat. Hvis bevislagring aldri lykkes, finnes det ingen ny rad å oppdatere.
-Statusen gjelder databaselagringen, ikke JMS-commit eller sending til feilkøen.
+Statusen gjelder databaselagringen, ikke JMS-commit eller flytting til BOQ.
 
-Konsumenten skiller mellom ugyldige meldinger og andre feil:
+Konsumenten gjør ett behandlingsforsøk per JMS-levering. Alle behandlingsfeil kastes videre
+til `DefaultMQ`, som gjør rollback av JMS-transaksjonen. Dette gjelder også ugyldig JSON,
+manglende trekkdata, valideringsfeil og SQL-datafeil. En startet vedtakstransaksjon får rollback
+før feilen kastes videre. Bevis og registrert feilstatus består i sine egne transaksjoner.
+Feil ved lesing av meldingsinnhold eller manglende JMS-meldings-ID stopper behandlingen før beviset lagres.
 
-| Feil | Håndtering |
-|---|---|
-| Ugyldig JSON, manglende trekkdata eller valideringsfeil | Send råmeldingen til feilkøen. |
-| SQL-feil med SQLSTATE som begynner med `22` (datafeil) ved behandling av trekkvedtaket | Send råmeldingen til feilkøen uten nye forsøk. |
-| Midlertidige databasefeil, også ved bevislagring | Prøv behandlingen inntil tre ganger totalt per levering. Vent 1 sekund før andre forsøk og 2 sekunder før tredje forsøk. |
-| Andre feil eller midlertidige databasefeil etter siste forsøk | Kast feilen videre, slik at MQ-transaksjonen får rollback og meldingen kan leveres på nytt. |
+Appen har ingen lokale retry-forsøk, ventetid eller egen BOQ-produsent.
+MQ-oppsettet på inngangskøen styrer gjenlevering og flytting til BOQ gjennom `BOTHRESH` og `BOQNAME`.
+Inngangskøens backout-terskel og en tilgjengelig BOQ må være konfigurert i MQ.
+IBM MQ JMS-providerens backout-håndtering flytter meldingene; appen setter ikke disse køattributtene.
+Ved ny levering gjenbrukes beviset med samme JMS-meldings-ID.
 
-Retry-grensen gjelder hele behandlingen, ikke hver databaseoperasjon for seg.
-Et nytt forsøk starter med bevislagring og gjenbruker beviset med samme JMS-meldings-ID.
-Hver databaseoperasjon får en ny transaksjon. Tjenesten gjør rollback av den feilede
-databasetransaksjonen før neste forsøk.
-
-Konsumenten regner `SQLTransientException`, `SQLRecoverableException`, SQLSTATE-klassene
-`08` (tilkoblingsfeil) og `40` (transaksjonskonflikter), samt `55P03` (lås utilgjengelig)
-og `57P01`–`57P03` (database under stans eller oppstart) som midlertidige feil.
-SQLSTATE-klassen `22` forsøkes aldri på nytt. Feil ved bevislagring som ikke kan forsøkes
-på nytt, gir rollback av JMS-mottaket, ikke sending til feilkøen.
-
-Konsumenten venter på samme JMS-lyttertråd og starter ikke bakgrunnsjobber.
-Dermed behandles ikke neste melding av denne lytteren mens den venter.
-En ny MQ-levering får tre nye forsøk. Ved avbrudd under ventingen stopper konsumenten
-de lokale forsøkene og kaster avbruddet videre.
-
-Sending til feilkøen bruker samme JMS-transaksjon som mottaket. Hvis sendingen feiler,
-får også mottaket rollback. Feil ved lesing av meldingsinnhold eller manglende JMS-meldings-ID
-stopper behandlingen før beviset lagres.
+Feiltelleren `beregningsplattform_trekk_trekk_mq_listener_feilet_total` teller feilede
+behandlingsforsøk, også ved gjenlevering. Den erstatter den tidligere telleren med suffikset `_boq_total`.
 
 Databasetransaksjonene og JMS-transaksjonen er separate. Hvis vedtaket er lagret, men MQ-commit
 feiler, kan samme melding bli behandlet igjen. Gjentatt behandling av samme tilstand dupliserer

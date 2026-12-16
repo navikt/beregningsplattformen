@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.sql.DataSource
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 import apps.trekk.Metrics
@@ -122,22 +123,20 @@ internal class TrekkConsumerTest :
                 "Ugyldig JSON eller ugyldig meldingsformat.",
             ),
         ).forEach { (beskrivelse, innhold, feilmelding) ->
-            test("$beskrivelse sendes til BOQ i samme transaksjon som mottaket") {
+            test("$beskrivelse gir rollback og registrert feilstatus") {
                 val melding = oppsett.melding(innhold)
 
-                oppsett.leverMelding(melding)
+                shouldThrow<Exception> { oppsett.leverMelding(melding) }
 
                 verifyOrder {
                     oppsett.service.lagreTrekkvedtakBevis(innhold, "ID:incoming")
                     oppsett.service.registrerFeiletLagring(42L, feilmelding)
-                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.SendAttempt("test.error", innhold))
-                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
+                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(innhold, "ID:incoming") }
                 verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
                 verify(exactly = 1) { oppsett.service.registrerFeiletLagring(any(), any()) }
-                oppsett.ventetider shouldBe emptyList()
-                oppsett.bekreftVideresending(innhold)
+                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 verify(exactly = 0) { melding.acknowledge() }
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
             }
@@ -160,40 +159,45 @@ internal class TrekkConsumerTest :
                 "Databasefeil (SQLSTATE 22001).",
             ),
         ).forEach { (beskrivelse, feil, feilmelding) ->
-            test("sender $beskrivelse til BOQ med originalt meldingsinnhold og lagrer trygg feilmelding") {
+            test("$beskrivelse gir rollback og en trygg feilmelding etter ett forsøk") {
                 val melding = oppsett.melding(gyldigMelding)
                 every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
-                oppsett.leverMelding(melding)
+                shouldThrow<Exception> { oppsett.leverMelding(melding) } shouldBeSameInstanceAs feil
 
                 verifyOrder {
                     oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
                     oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L)
                     oppsett.service.registrerFeiletLagring(42L, feilmelding)
-                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.SendAttempt("test.error", gyldigMelding))
-                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
+                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
                 }
                 verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
                 verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
                 verify(exactly = 1) { oppsett.service.registrerFeiletLagring(any(), any()) }
-                oppsett.ventetider shouldBe emptyList()
-                oppsett.bekreftVideresending(gyldigMelding)
+                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 verify(exactly = 0) { melding.acknowledge() }
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
 
         listOf(
-            Triple("tilkoblingsfeil", SQLException("Databasen er ikke tilgjengelig", "08006"), listOf(1_000L, 2_000L)),
-            Triple("deadlock", SQLException("Transaksjonen må prøves på nytt", "40P01"), listOf(1_000L, 2_000L)),
-            Triple("SQL-feil uten tilstandskode", SQLException("Ukjent databasefeil"), emptyList()),
-            Triple("integritetsbrudd", SQLException("En unik nøkkel finnes allerede", "23505"), emptyList()),
-            Triple("SQL-syntaksfeil", SQLException("Ugyldig spørring", "42601"), emptyList()),
-            Triple("uventet feil i tjenesten", IllegalStateException("En forventet rad mangler"), emptyList()),
-        ).forEach { (beskrivelse, feil, ventetider) ->
-            test("ruller tilbake mottaket ved $beskrivelse uten å sende til BOQ") {
+            "tilkoblingsfeil" to SQLException("Databasen er ikke tilgjengelig", "08006"),
+            "transaksjonskonflikt" to SQLException("Transaksjonen må prøves på nytt", "40001"),
+            "deadlock" to SQLException("Deadlock", "40P01"),
+            "låsefeil" to SQLException("Kunne ikke ta låsen", "55P03"),
+            "administrativ stans" to SQLException("Databasen stopper", "57P01"),
+            "databasekrasj" to SQLException("Databasen startet på nytt", "57P02"),
+            "database under oppstart" to SQLException("Databasen er ikke klar", "57P03"),
+            "midlertidig tilkoblingsfeil uten SQLSTATE" to SQLTransientConnectionException("Ingen ledig forbindelse"),
+            "tidsavbrudd uten SQLSTATE" to SQLTimeoutException("Spørringen tok for lang tid"),
+            "gjenopprettbar feil uten SQLSTATE" to SQLRecoverableException("Forbindelsen må gjenopprettes"),
+            "SQL-feil uten tilstandskode" to SQLException("Ukjent databasefeil"),
+            "integritetsbrudd" to SQLException("En unik nøkkel finnes allerede", "23505"),
+            "SQL-syntaksfeil" to SQLException("Ugyldig spørring", "42601"),
+            "uventet feil i tjenesten" to IllegalStateException("En forventet rad mangler"),
+        ).forEach { (beskrivelse, feil) ->
+            test("ruller tilbake mottaket etter ett forsøk ved $beskrivelse uten å sende til BOQ") {
                 val melding = oppsett.melding(gyldigMelding)
-                val antallForsoek = ventetider.size + 1
                 every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
                 shouldThrow<Exception> { oppsett.leverMelding(melding) } shouldBeSameInstanceAs feil
@@ -204,160 +208,42 @@ internal class TrekkConsumerTest :
                     oppsett.service.registrerFeiletLagring(42L, any())
                     oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
                 }
-                verify(exactly = antallForsoek) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-                verify(exactly = antallForsoek) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+                verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
+                verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
                 verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, any()) }
-                oppsett.ventetider shouldBe ventetider
                 oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 verify(exactly = 0) { melding.acknowledge() }
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
+                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
 
         listOf(
-            "tilkoblingsfeil" to SQLException("Mistet forbindelse", "08006"),
-            "serialiseringsfeil" to SQLException("Transaksjonskonflikt", "40001"),
-            "deadlock" to SQLException("Deadlock", "40P01"),
-            "låsefeil" to SQLException("Kunne ikke ta låsen", "55P03"),
-            "administrativ stans" to SQLException("Databasen stopper", "57P01"),
-            "databasekrasj" to SQLException("Databasen startet på nytt", "57P02"),
-            "database under oppstart" to SQLException("Databasen er ikke klar", "57P03"),
-            "midlertidig tilkoblingsfeil uten SQLSTATE" to SQLTransientConnectionException("Ingen ledig forbindelse"),
-            "tidsavbrudd uten SQLSTATE" to SQLTimeoutException("Spørringen tok for lang tid"),
-            "gjenopprettbar feil uten SQLSTATE" to SQLRecoverableException("Forbindelsen må gjenopprettes"),
+            "tilkoblingsfeil" to SQLException("Bevistabellen er utilgjengelig", "08006"),
+            "datafeil" to SQLException("Bevislagring feilet", "22001"),
+            "uventet feil" to IllegalStateException("Bevistabellen er ikke tilgjengelig"),
         ).forEach { (beskrivelse, feil) ->
-            test("behandler meldingen på nytt etter $beskrivelse") {
-                var antallForsoek = 0
-                every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } answers {
-                    if (++antallForsoek == 1) throw feil
-                }
+            test("ruller tilbake etter ett forsøk ved $beskrivelse i bevislagringen") {
+                every { oppsett.service.lagreTrekkvedtakBevis(any(), any()) } throws feil
 
-                oppsett.leverMelding(oppsett.melding(gyldigMelding))
+                shouldThrow<Exception> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
 
-                verify(exactly = 2) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-                verify(exactly = 2) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+                verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
+                verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
                 verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
-                oppsett.ventetider shouldBe listOf(1_000L)
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
-                oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
+                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
 
-        listOf("bevislagring" to 1, "vedtakslagring" to 3).forEach { (operasjon, antallVedtakslagringer) ->
-            test("lykkes på tredje forsøk ved midlertidig feil i $operasjon") {
-                var antallForsoek = 0
-                val feil = SQLException("Midlertidig databasefeil", "08006")
-                if (operasjon == "bevislagring") {
-                    every { oppsett.service.lagreTrekkvedtakBevis(any(), any()) } answers {
-                        if (++antallForsoek < 3) throw feil
-                        42L
-                    }
-                } else {
-                    every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } answers {
-                        if (++antallForsoek < 3) throw feil
-                    }
-                }
-
-                oppsett.leverMelding(oppsett.melding(gyldigMelding))
-
-                verify(exactly = 3) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-                verify(exactly = antallVedtakslagringer) {
-                    oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L)
-                }
-                verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
-                oppsett.ventetider shouldBe listOf(1_000L, 2_000L)
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
-                oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
-            }
-        }
-
-        test("deler forsøksgrensen mellom bevislagring og vedtakslagring") {
-            var bevisforsoek = 0
-            every { oppsett.service.lagreTrekkvedtakBevis(any(), any()) } answers {
-                if (++bevisforsoek == 1) throw SQLException("Bevislagring feilet", "08006")
-                42L
-            }
-            val feil = SQLException("Vedtakslagring feilet", "40001")
+        test("ruller tilbake SQL-datafeil selv om feiltypen er midlertidig") {
+            val feil = SQLTimeoutException("Ugyldige data", "22003")
             every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
-            shouldThrow<SQLException> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBe feil
-
-            verify(exactly = 3) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-            verify(exactly = 2) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 40001).") }
-            oppsett.ventetider shouldBe listOf(1_000L, 2_000L)
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
-        }
-
-        test("ruller tilbake etter tre mislykkede forsøk på bevislagring") {
-            val feil = SQLException("Bevistabellen er utilgjengelig", "08006")
-            every { oppsett.service.lagreTrekkvedtakBevis(any(), any()) } throws feil
-
-            shouldThrow<SQLException> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBe feil
-
-            verify(exactly = 3) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
-            oppsett.ventetider shouldBe listOf(1_000L, 2_000L)
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
-        }
-
-        test("registrerer bare siste databasefeil etter at alle forsøk er brukt opp") {
-            val feil =
-                listOf(
-                    SQLException("Første forsøk feilet", "40001"),
-                    SQLException("Andre forsøk feilet", "08006"),
-                    SQLException("Tredje forsøk feilet", "57P03"),
-                )
-            var antallForsoek = 0
-            every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } answers {
-                throw feil[antallForsoek++]
-            }
-            every { oppsett.service.registrerFeiletLagring(any(), any()) } answers {
-                antallForsoek shouldBe 3
-                oppsett.ventetider shouldBe listOf(1_000L, 2_000L)
-            }
-
-            shouldThrow<SQLException> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBeSameInstanceAs feil.last()
-
-            verify(exactly = 3) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-            verify(exactly = 3) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 57P03).") }
-            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(any(), any()) }
-            verifyOrder {
-                oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 57P03).")
-                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
-            }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
-        }
-
-        test("sender datafeil etter en midlertidig feil til BOQ uten flere forsøk") {
-            var antallForsoek = 0
-            every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } answers {
-                if (++antallForsoek == 1) throw SQLException("Midlertidig databasefeil", "08006")
-                throw SQLException("Beløpet er for stort", "22003")
-            }
-
-            oppsett.leverMelding(oppsett.melding(gyldigMelding))
-
-            verify(exactly = 2) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 22003).") }
-            oppsett.ventetider shouldBe listOf(1_000L)
-            oppsett.bekreftVideresending(gyldigMelding)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
-        }
-
-        test("forsøker ikke SQL-datafeil på nytt selv om feiltypen er midlertidig") {
-            every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws SQLTimeoutException("Ugyldige data", "22003")
-
-            oppsett.leverMelding(oppsett.melding(gyldigMelding))
+            shouldThrow<SQLTimeoutException> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
 
             verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-            oppsett.ventetider shouldBe emptyList()
-            oppsett.bekreftVideresending(gyldigMelding)
+            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 22003).") }
+            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
             oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
         }
 
@@ -386,16 +272,15 @@ internal class TrekkConsumerTest :
                 verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
                 verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, feilmelding) }
                 verify(exactly = 1) { oppsett.service.registrerFeiletLagring(any(), any()) }
-                oppsett.ventetider shouldBe emptyList()
                 oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
+                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
 
         listOf(
-            Triple("valideringsfeil", { IllegalArgumentException("Ugyldig trekk") }, 1),
-            Triple("databasefeil", { SQLException("Vedtakslagring feilet", "40001") }, 3),
-        ).forEach { (beskrivelse, lagFeil, antallForsoek) ->
+            "valideringsfeil" to { IllegalArgumentException("Ugyldig trekk") },
+            "databasefeil" to { SQLException("Vedtakslagring feilet", "40001") },
+        ).forEach { (beskrivelse, lagFeil) ->
             test("bevarer opprinnelig $beskrivelse og undertrykte feil når feilstatus ikke kan lagres") {
                 val feil = lagFeil()
                 val tidligereFeil = IllegalStateException("En tidligere feil")
@@ -408,13 +293,13 @@ internal class TrekkConsumerTest :
 
                 feil.suppressed.toList() shouldBe listOf(tidligereFeil, registreringsfeil)
                 verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, any()) }
-                verify(exactly = antallForsoek) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+                verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
                 verifyOrder {
                     oppsett.service.registrerFeiletLagring(42L, any())
                     oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
                 }
                 oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
+                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
 
@@ -428,27 +313,11 @@ internal class TrekkConsumerTest :
             feil.suppressed.toList() shouldBe emptyList()
             verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
             verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Trekkdata mangler eller er ugyldige.") }
-            oppsett.ventetider shouldBe emptyList()
             oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
+            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
         }
 
-        test("sender ikke datafeil ved bevislagring til BOQ etter et tidligere vellykket bevisforsøk") {
-            var antallForsoek = 0
-            val feil = SQLException("Bevislagring feilet", "22001")
-            every { oppsett.service.lagreTrekkvedtakBevis(any(), any()) } answers {
-                if (++antallForsoek == 1) 42L else throw feil
-            }
-            every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws SQLException("Midlertidig feil", "40001")
-
-            shouldThrow<SQLException> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBe feil
-
-            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 22001).") }
-            oppsett.ventetider shouldBe listOf(1_000L)
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-        }
-
-        test("starter med ny forsøksgrense ved ny MQ-levering") {
+        test("gjør ett nytt behandlingsforsøk ved ny MQ-levering") {
             val melding = oppsett.melding(gyldigMelding)
             every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws SQLException("Mistet forbindelse", "08006")
 
@@ -457,67 +326,11 @@ internal class TrekkConsumerTest :
 
             oppsett.leverMelding(melding)
 
-            verify(exactly = 4) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-            oppsett.ventetider shouldBe listOf(1_000L, 2_000L)
+            verify(exactly = 2) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
+            verify(exactly = 2) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Databasefeil (SQLSTATE 08006).") }
             oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback, TransactionalTestMQ.Event.CommitAttempt)
-            oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
-        }
-
-        test("avbryter retry og bevarer avbruddsflagget når ventingen avbrytes") {
-            val avbrudd = InterruptedException("Avslutter konsumenten")
-            oppsett.ventefeil = avbrudd
-            every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws SQLException("Mistet forbindelse", "08006")
-
-            try {
-                shouldThrow<InterruptedException> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBe avbrudd
-
-                Thread.currentThread().isInterrupted shouldBe true
-                verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Behandlingen ble avbrutt.") }
-                oppsett.ventetider shouldBe listOf(1_000L)
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
-            } finally {
-                Thread.interrupted()
-            }
-        }
-
-        test("ruller tilbake mottaket når lagring av bevis feiler") {
-            val melding = oppsett.melding(gyldigMelding)
-            val feil = IllegalStateException("Bevistabellen er ikke tilgjengelig")
-            every { oppsett.service.lagreTrekkvedtakBevis(any(), any()) } throws feil
-
-            shouldThrow<IllegalStateException> { oppsett.leverMelding(melding) } shouldBe feil
-
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
-        }
-
-        test("kaster exception og ruller tilbake mottaket når sending til BOQ feiler") {
-            val meldingsinnhold = "ugyldig JSON"
-            val melding = oppsett.melding(meldingsinnhold)
-            val feil = JMSRuntimeException("Feilkøen er ikke tilgjengelig")
-            oppsett.mq.sendFailure = feil
-
-            shouldThrow<JMSRuntimeException> { oppsett.leverMelding(melding) } shouldBe feil
-
-            verifyOrder {
-                oppsett.service.lagreTrekkvedtakBevis(meldingsinnhold, "ID:incoming")
-                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.SendAttempt("test.error", meldingsinnhold))
-                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
-            }
-            oppsett.mq.events shouldBe
-                listOf(
-                    TransactionalTestMQ.Event.SendAttempt("test.error", meldingsinnhold),
-                    TransactionalTestMQ.Event.Rollback,
-                )
-            verify(exactly = 0) { melding.acknowledge() }
-            verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(meldingsinnhold, "ID:incoming") }
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Ugyldig JSON eller ugyldig meldingsformat.") }
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
+            oppsett.bekreftMetrikker(suksesser = 1, feil = 1)
         }
 
         test("ruller tilbake mottaket når meldingsinnholdet ikke kan leses") {
@@ -531,11 +344,11 @@ internal class TrekkConsumerTest :
             verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
             verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
             oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
+            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
         }
 
         test("forsøker rollback når commit av mottakstransaksjonen feiler") {
-            val melding = oppsett.melding("ugyldig JSON")
+            val melding = oppsett.melding(gyldigMelding)
             val feil = JMSRuntimeException("Commit feilet")
             oppsett.mq.commitFailure = feil
 
@@ -543,10 +356,12 @@ internal class TrekkConsumerTest :
 
             oppsett.mq.events shouldBe
                 listOf(
-                    TransactionalTestMQ.Event.SendAttempt("test.error", "ugyldig JSON"),
                     TransactionalTestMQ.Event.CommitAttempt,
                     TransactionalTestMQ.Event.Rollback,
                 )
+            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
+            oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
         }
 
         test("ruller tilbake meldinger uten JMS-meldings-ID") {
@@ -559,7 +374,7 @@ internal class TrekkConsumerTest :
             verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
             verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
             oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 0)
+            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
         }
     })
 
@@ -587,44 +402,6 @@ internal class TrekkConsumerIntegrasjonTest :
             }
         }
 
-        test("ruller tilbake delvis lagring før nytt forsøk og gjenbruker beviset") {
-            val datakilde = PostgresListener.dataSource
-            val ektePeriodeRepository = TrekkperiodeRepository()
-            val periodeRepository = mockk<TrekkperiodeRepository>()
-            var innsettingsforsoek = 0
-            every { periodeRepository.insertTrekkperiode(any(), any()) } answers {
-                val id = ektePeriodeRepository.insertTrekkperiode(firstArg(), secondArg())
-                if (++innsettingsforsoek == 1) throw SQLException("Transaksjonen må prøves på nytt", "40001")
-                id
-            }
-            val oppsett = ConsumerFixture(TrekkService(datakilde, trekkperiodeRepository = periodeRepository))
-
-            oppsett.consumer.use {
-                oppsett.leverMelding(oppsett.melding(gyldigMelding))
-
-                innsettingsforsoek shouldBe 2
-                oppsett.ventetider shouldBe listOf(1_000L)
-                datakilde.hentLagringsresultat() shouldBe (true to null)
-                val vedtak =
-                    datakilde
-                        .transaction(readOnly = true) { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }
-                        .shouldNotBeNull()
-                vedtak.trekkperioder.single().sats shouldBe BigDecimal("100.00")
-                vedtak.fagomraader.single().fagomraadeKode shouldBe "AAP"
-                datakilde.transaction(readOnly = true) { tx ->
-                    listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade", "trekkvedtak_historikk").forEach { tabell ->
-                        tx.createQuery("SELECT COUNT(*) FROM $tabell").mapTo(Int::class.java).one() shouldBe 1
-                    }
-                    tx
-                        .createQuery("SELECT trekkvedtak_id FROM trekkvedtak_historikk")
-                        .mapTo(Long::class.javaObjectType)
-                        .one() shouldBe vedtak.id.shouldNotBeNull().id
-                }
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
-                oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
-            }
-        }
-
         listOf("40001", "22003").forEach { sqlState ->
             test("lagrer feilstatus etter rollback ved SQLSTATE $sqlState og fjerner feilen ved vellykket gjenlevering") {
                 val datakilde = PostgresListener.dataSource
@@ -639,15 +416,11 @@ internal class TrekkConsumerIntegrasjonTest :
                 val oppsett = ConsumerFixture(TrekkService(datakilde, trekkperiodeRepository = periodeRepository))
                 oppsett.consumer.use {
                     val melding = oppsett.melding(gyldigMelding)
-                    if (sqlState == "22003") {
-                        oppsett.leverMelding(melding)
-                        oppsett.bekreftVideresending(gyldigMelding)
-                    } else {
-                        shouldThrow<SQLException> { oppsett.leverMelding(melding) } shouldBe feil
-                        oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-                    }
+                    shouldThrow<SQLException> { oppsett.leverMelding(melding) } shouldBeSameInstanceAs feil
+                    oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
 
-                    verify(exactly = if (sqlState == "40001") 3 else 1) { periodeRepository.insertTrekkperiode(any(), any()) }
+                    verify(exactly = 1) { periodeRepository.insertTrekkperiode(any(), any()) }
+                    oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
                     datakilde.hentLagringsresultat() shouldBe (false to "Databasefeil (SQLSTATE $sqlState).")
                     datakilde.transaction(readOnly = true) { tx ->
                         listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").forEach { tabell ->
@@ -662,8 +435,12 @@ internal class TrekkConsumerIntegrasjonTest :
                     oppsett.leverMelding(melding)
 
                     datakilde.hentLagringsresultat() shouldBe (true to null)
+                    oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback, TransactionalTestMQ.Event.CommitAttempt)
+                    oppsett.bekreftMetrikker(suksesser = 1, feil = 1)
                     datakilde.transaction(readOnly = true) { tx ->
-                        tx.createQuery("SELECT COUNT(*) FROM trekkvedtak_historikk").mapTo(Int::class.java).one() shouldBe 1
+                        listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade", "trekkvedtak_historikk").forEach { tabell ->
+                            tx.createQuery("SELECT COUNT(*) FROM $tabell").mapTo(Int::class.java).one() shouldBe 1
+                        }
                         tx
                             .createQuery("SELECT trekkvedtak_id FROM trekkvedtak_historikk")
                             .mapTo(Long::class.javaObjectType)
@@ -711,12 +488,12 @@ internal class TrekkConsumerIntegrasjonTest :
             "dupliserte periodestarter" to trekk.copy(perioder = Perioder(listOf(periode, periode.copy(periodeTomDato = periode.periodeFomDato.plusDays(1))))),
             "dupliserte fagområdekoder" to trekk.copy(fagomraader = Fagomraader(listOf(fagomraade, fagomraade.copy(feilRegFagomraade = "J")))),
         ).forEach { (beskrivelse, ugyldigTrekk) ->
-            test("sender melding med $beskrivelse til BOQ uten å lagre vedtak") {
+            test("ruller tilbake melding med $beskrivelse uten å lagre vedtak") {
                 val datakilde = PostgresListener.dataSource
                 val oppsett = ConsumerFixture(TrekkService(datakilde))
                 val innhold = Json.encodeToString(TrekkDTO(ugyldigTrekk))
                 oppsett.consumer.use {
-                    oppsett.leverMelding(oppsett.melding(innhold))
+                    shouldThrow<IllegalArgumentException> { oppsett.leverMelding(oppsett.melding(innhold)) }
 
                     datakilde.hentLagringsresultat() shouldBe (false to "Trekkdata mangler eller er ugyldige.")
                     datakilde.transaction(readOnly = false) { tx ->
@@ -733,7 +510,7 @@ internal class TrekkConsumerIntegrasjonTest :
                                 .one() shouldBe 0
                         }
                     }
-                    oppsett.bekreftVideresending(innhold)
+                    oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                     oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
                 }
             }
@@ -782,7 +559,7 @@ internal class TrekkConsumerIntegrasjonTest :
             val oppsett = ConsumerFixture(TrekkService(datakilde))
             val innhold = "ugyldig JSON"
             oppsett.consumer.use {
-                oppsett.leverMelding(oppsett.melding(innhold))
+                shouldThrow<SerializationException> { oppsett.leverMelding(oppsett.melding(innhold)) }
 
                 datakilde.hentLagringsresultat() shouldBe (false to "Ugyldig JSON eller ugyldig meldingsformat.")
                 datakilde.transaction(readOnly = false) { transaksjon ->
@@ -795,7 +572,7 @@ internal class TrekkConsumerIntegrasjonTest :
                         .map { resultSet, _ -> resultSet.getInt("antall") }
                         .one() shouldBe 0
                 }
-                oppsett.bekreftVideresending(innhold)
+                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
@@ -816,9 +593,6 @@ private class ConsumerFixture(
     val service = service ?: mockk<TrekkService>()
     val mqObservator = mockk<TransactionalTestMQ.EventObserver>(relaxed = true)
     val mq = TransactionalTestMQ(mqObservator)
-    val boq = MQQueue("test.error")
-    val ventetider = mutableListOf<Long>()
-    var ventefeil: InterruptedException? = null
     val consumer: TrekkConsumer
     private val suksesserFoer = Metrics.trekkOkCounter.get()
     private val feilFoer = Metrics.trekkFeiletCounter.get()
@@ -830,11 +604,7 @@ private class ConsumerFixture(
             every { this@ConsumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } just Runs
             every { this@ConsumerFixture.service.registrerFeiletLagring(any(), any()) } just Runs
         }
-        consumer =
-            TrekkConsumer(this.service, mq, lytterkoe, boq) { ventetid ->
-                ventetider.add(ventetid)
-                ventefeil?.let { throw it }
-            }
+        consumer = TrekkConsumer(this.service, mq, lytterkoe)
     }
 
     fun melding(innhold: String): TextMessage =
@@ -845,14 +615,6 @@ private class ConsumerFixture(
 
     fun leverMelding(melding: TextMessage) {
         mq.deliver(melding)
-    }
-
-    fun bekreftVideresending(innhold: String) {
-        mq.events shouldBe
-            listOf(
-                TransactionalTestMQ.Event.SendAttempt(boq.baseQueueName, innhold),
-                TransactionalTestMQ.Event.CommitAttempt,
-            )
     }
 
     fun bekreftMetrikker(
