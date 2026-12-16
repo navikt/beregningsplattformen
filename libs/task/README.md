@@ -1,6 +1,12 @@
 # libs:task
 
-Asynkron task-kø for apper i beregningsplattformen. Persisterer tasks i Postgres med JDBI, plukker dem i batch og kjører dem i bakgrunnen. Inspirert av [motor](https://github.com/navikt/aap-kelvin-komponenter/tree/main/motor).
+Asynkron task-kø for apper i beregningsplattformen. Inspirert av [motor](https://github.com/navikt/aap-kelvin-komponenter/tree/main/motor).
+Ved å bruke denne måten å ta i mot meldinger fra feks kafka, så slipper man å stoppe alle påfølgende meldinger når en selv om ett oppdrag feiler.
+Det er også behagelig å kunne rekjøre senere hvis det oppstår feil og vi trenger og rette på funksjonalitet før vi kommer videre.
+Er også praktisk å kunne legge jobber ut i tid hvis det er noe somikke trenger å kjøre med en gang.
+Kan også lage cron jobber som kjører på faste tidspunkt. 
+
+Alle jobber har kjørehistorikk og det er lett å dokumentere hva som har skjedd når.
 
 ## Kom i gang
 
