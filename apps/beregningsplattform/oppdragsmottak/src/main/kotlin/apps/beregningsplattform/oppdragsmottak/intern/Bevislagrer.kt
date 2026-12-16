@@ -4,7 +4,7 @@ import libs.oppdrag.Oppdrag
 import org.jdbi.v3.core.Handle
 
 internal interface Bevislagrer {
-    fun lagreBevis(innsending: Innsending): Long
+    fun lagreBevis(bevis: Bevis): Long
 
     fun lagreOppdrag(
         bevisId: Long,
@@ -15,10 +15,10 @@ internal interface Bevislagrer {
 internal class DatabaseBevislagrer(
     private val transaction: (Handle.() -> Unit) -> Unit,
 ) : Bevislagrer {
-    override fun lagreBevis(innsending: Innsending): Long {
+    override fun lagreBevis(bevis: Bevis): Long {
         var bevisId: Long? = null // TODO: Vi må fikse slik at transaction kan returnere verdier.
         transaction {
-            bevisId = OppdragsmottakRepository.lagreBevis(this, innsending)
+            bevisId = OppdragsmottakRepository.lagreBevis(this, bevis)
         }
         return checkNotNull(bevisId)
     }
@@ -45,7 +45,7 @@ internal class DatabaseBevislagrer(
 }
 
 internal object NoopBevislagrer : Bevislagrer {
-    override fun lagreBevis(innsending: Innsending): Long = 0L
+    override fun lagreBevis(bevis: Bevis): Long = 0L
 
     override fun lagreOppdrag(
         bevisId: Long,

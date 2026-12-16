@@ -7,12 +7,12 @@ import libs.oppdrag.Oppdrag
 
 internal fun interface InternOppdragslytter {
     fun nyttOppdrag(
-        innsending: Innsending,
+        bevis: Bevis,
         oppdrag: Oppdrag,
     )
 }
 
-internal data class Innsending(
+internal data class Bevis(
     val xml: String,
     val id: String?,
     val tidspunkt: Instant,

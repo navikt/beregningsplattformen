@@ -40,7 +40,7 @@ internal sealed interface Skatteregel {
 internal data class Beregningsopplysninger(
     val oppdragopplysninger: Map<Oppdragsidentifikator, List<Opplysninger>>,
     @Deprecated("Denne bør fjernes når vi får innført og tatt i bruk rett skatteoppdeling")
-    private val desemberJanuarSplit: Any? = null,
+    private val desemberSplit: Any? = null,
     private val år: Year,
     val tidligereYtelsesberegninger: List<Beregning> = emptyList(),
     private val trekkperiodedel: List<Trekkperiodedel> = emptyList(),
@@ -63,8 +63,8 @@ internal fun beregningstidslinje(
             beregningsopplysnigner.copy(trekkperiodedel = trekkperiodedeler ?: emptyList())
         }.leftJoin(tidligereYtelsesberegninger(relaterteBeregninger)) { _, beregningsopplysninger, tidligereYtelsesberegnigner ->
             beregningsopplysninger.copy(tidligereYtelsesberegninger = tidligereYtelsesberegnigner ?: emptyList())
-        }.leftJoin(desemberJanuarSplit(beregningstidspunkt)) { _, beregningsopplysninger, desemberJanuarSplit ->
-            beregningsopplysninger.copy(desemberJanuarSplit = desemberJanuarSplit ?: Any())
+        }.leftJoin(desemberSplit(beregningstidspunkt)) { _, beregningsopplysninger, desemberSplit ->
+            beregningsopplysninger.copy(desemberSplit = desemberSplit ?: Any())
         }.leftJoin(skattekortSplit(beregningstidspunkt, beregningsperiode, skattekort)) { _, beregningsopplysninger, skatteregel ->
             beregningsopplysninger.copy(skatteregel = checkNotNull(skatteregel))
         }
@@ -125,13 +125,12 @@ private fun tidligereYtelsesberegninger(relaterteBeregninger: List<Beregning>): 
 }
 
 @Deprecated("Denne bør fjernes når vi får innført og tatt i bruk rett skatteoppdeling")
-private fun desemberJanuarSplit(beregningsDato: LocalDateTime) =
+private fun desemberSplit(beregningsDato: LocalDateTime) =
     Tidslinje
         .Builder<Any>()
         // Om perioden inneholder desember i fjor er det viktig at den perioden blir splittet opp
         .periode(LocalDate.of(beregningsDato.year - 1, DECEMBER, 1) til LocalDate.of(beregningsDato.year - 1, DECEMBER, 31), Any())
         // Om januar inneholder januar i år er det viktig at den perioden blir splittet opp
-        .periode(LocalDate.of(beregningsDato.year, JANUARY, 1) til LocalDate.of(beregningsDato.year, JANUARY, 31), Any())
         .build()
 
 private val Skattekort.aar get() =

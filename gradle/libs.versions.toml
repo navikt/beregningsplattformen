@@ -1,6 +1,6 @@
 [versions]
 # Kotlin
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 
 # Ktor
 ktorVersion = "3.6.2"
@@ -37,19 +37,19 @@ opentelemetry = "1.68.0"
 h2 = "2.5.252"
 kotest = "6.2.7"
 mockk = "1.14.13"
-mock-oauth2-server = "7.0.2"
+mock-oauth2-server = "8.0.0"
 testcontainers = "1.21.4"
 nimbus-jose-jwt = "10.11"
 
 # Plugins
 kover-plugin = "0.9.11"
-ktlint-plugin = "14.2.0"
+ktlint-plugin = "15.0.0"
 
 # Versjoner for midlertidige sikkerhetsoverstyringer
 commons-compress = "1.28.0"
 freemarker = "2.3.35"
-lz4-java = "1.11.4"
-snappy-java = "1.1.10.9"
+lz4-java = "1.15.0"
+snappy-java = "1.1.10.12"
 
 [libraries]
 # Kotlin
