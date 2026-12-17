@@ -150,7 +150,7 @@ private fun skattekortSplit(
     // Om vi ikke har noe skattekort er jo saken 🥩
     if (skattekort == null) return manglerSkattekort
 
-    // Om vi har skattekort for et annet år kan det kun brukes for den delen som eventuelt overlapper med det året
+    // Vi kan bruke fjorårets skattekort for ytelser i desember og januar for beregning som utføres i januar.
     if (skattekort.erFjoraarets(beregningstidspunkt)) {
         val inntektsaaret =
             Tidslinje
@@ -158,7 +158,7 @@ private fun skattekortSplit(
                 .periode(
                     Periode.LukketPeriode(
                         LocalDate.of(skattekort.inntektsaar, DECEMBER, 1),
-                        LocalDate.of(skattekort.inntektsaar, DECEMBER, 31),
+                        LocalDate.of(beregningstidspunkt.year, JANUARY, 31),
                     ),
                     Skatteregel.BrukSkattekort(skattekort),
                 ).build()
