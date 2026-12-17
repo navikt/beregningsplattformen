@@ -14,6 +14,7 @@ data class TaskInput(
     val prioritet: Int = Prioritet.NORMAL,
     val nesteKjoring: LocalDateTime = LocalDateTime.now(),
     val parameters: String? = null,
+    val unikNoekkel: String? = null,
 ) {
     override fun toString(): String = "TaskInput(type=$type, prioritet=$prioritet)"
 }
@@ -30,8 +31,9 @@ data class TaskRecord(
     val antallForsok: Int,
     val nesteKjoring: LocalDateTime,
     val parameters: String?,
+    val unikNoekkel: String? = null,
 ) {
-    fun toInput(): TaskInput = TaskInput(type, payload, prioritet, nesteKjoring, parameters)
+    fun toInput(): TaskInput = TaskInput(type, payload, prioritet, nesteKjoring, parameters, unikNoekkel)
 
     override fun toString(): String = "TaskRecord(id=$id, type=$type, status=$status, antallForsok=$antallForsok)"
 }

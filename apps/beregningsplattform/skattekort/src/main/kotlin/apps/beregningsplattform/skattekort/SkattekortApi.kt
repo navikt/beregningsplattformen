@@ -13,7 +13,7 @@ import io.ktor.server.routing.route
 
 internal const val SKATTEKORT_API_PATH = "/api/v1/skattekort"
 
-fun Route.skattekortApi(skattekort: Skattekort) = skattekortApi(skattekort.service)
+fun Route.skattekortApi(skattekort: SkattekortMottak) = skattekortApi(skattekort.service)
 
 internal fun Route.skattekortApi(skattekortService: SkattekortService) {
     route(SKATTEKORT_API_PATH) {

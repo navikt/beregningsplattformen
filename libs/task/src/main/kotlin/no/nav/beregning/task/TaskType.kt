@@ -32,5 +32,8 @@ interface TaskType {
     /** Ved fullføring reskedulerer tasken seg selv etter dette mønsteret. */
     val cron: CronExpression? get() = null
 
+    /** Frigir DB-tilkoblingen mens handleren utføres, for eksempel ved eksterne kall. */
+    val utforUtenTransaksjon: Boolean get() = false
+
     fun konstruer(): Task
 }

@@ -128,8 +128,9 @@ class TaskRunner(
         try {
             val task = type.konstruer()
             TaskTracer.span(record) {
+                if (type.utforUtenTransaksjon) task.utfor(record.toInput())
                 jdbi.useTransaction<Exception> { handle ->
-                    task.utfor(record.toInput())
+                    if (!type.utforUtenTransaksjon) task.utfor(record.toInput())
                     val repo = TaskRepository(handle)
                     val cron = type.cron
                     if (cron != null) {
@@ -158,7 +159,11 @@ class TaskRunner(
         val feilmelding = "${e.javaClass.simpleName}: ${e.message}"
         try {
             jdbi.useTransaction<Exception> { handle ->
-                TaskRepository(handle).markerFeilet(record.id, type.retries, type.retryBackoff, feilmelding)
+                val repo = TaskRepository(handle)
+                val oppbrukt = repo.markerFeilet(record.id, type.retries, type.retryBackoff, feilmelding)
+                if (oppbrukt) {
+                    type.cron?.let { repo.planleggNesteCron(record, it.nextLocalDateTimeAfter(LocalDateTime.now())) }
+                }
             }
             log.warn { "Task ${record.id} (${record.type}) feilet, forsøk registrert" }
         } catch (feilException: Exception) {

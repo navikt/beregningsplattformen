@@ -3,10 +3,16 @@ package no.nav.beregning.task
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
+import kotlin.time.Duration.Companion.seconds
+
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+
+import no.nav.beregning.task.cron.CronExpression
 
 /**
  * Ende-til-ende: en TaskType registreres, enqueues, og vi verifiserer at TaskRunner plukker
@@ -14,6 +20,43 @@ import io.kotest.matchers.shouldBe
  */
 class TaskRunnerE2ETest :
     FunSpec({
+        test("periodisk jobb fortsetter etter siste mislykkede forsøk uten å holde en databasetilkobling") {
+            val ds = TestDatabase.nyDataSource()
+            val jdbi = TestDatabase.jdbi(ds)
+            val aktiveTilkoblinger = AtomicInteger(-1)
+            val type =
+                object : TaskType {
+                    override val type = "periodisk-test"
+                    override val navn = type
+                    override val beskrivelse = type
+                    override val retries = 1
+                    override val cron = CronExpression.create("0 */10 * * * *")
+                    override val utforUtenTransaksjon = true
+
+                    override fun konstruer() =
+                        Task {
+                            aktiveTilkoblinger.set(ds.hikariPoolMXBean.activeConnections)
+                            throw IllegalStateException("Planlagt feil")
+                        }
+                }
+            val input = TaskInput(type.type, "", unikNoekkel = type.type)
+            jdbi.useTransaction<Exception> {
+                val repo = TaskRepository(it)
+                (repo.leggTilHvisIngenAktiv(input) != null) shouldBe true
+                repo.leggTilHvisIngenAktiv(input) shouldBe null
+            }
+            TaskRunner(ds, TaskRegistry(listOf(type)), antallWorkere = 1, tomKoBackoff = Duration.ofMillis(20)).use { runner ->
+                runner.start()
+                eventually(5.seconds) {
+                    jdbi.withHandle<List<String>, Exception> { handle ->
+                        handle.createQuery("SELECT status FROM JOBB ORDER BY id").mapTo(String::class.java).list()
+                    } shouldBe listOf("FEILET", "KLAR")
+                }
+                aktiveTilkoblinger.get() shouldBe 0
+            }
+            ds.close()
+        }
+
         test("en registrert TaskType blir plukket opp og kjørt") {
             val ds = TestDatabase.nyDataSource()
             val jdbi = TestDatabase.jdbi(ds)

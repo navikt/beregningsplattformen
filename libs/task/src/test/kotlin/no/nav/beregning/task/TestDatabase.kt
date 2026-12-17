@@ -20,7 +20,7 @@ object TestDatabase {
      * Hver test får sitt eget schema i den delte containeren, så parallelle tester ikke
      * går i beina på hverandre. Flyway kjører migreringene inn i schemaet.
      */
-    fun nyDataSource(): DataSource {
+    fun nyDataSource(): HikariDataSource {
         val schemaNavn = "task_test_${teller.incrementAndGet()}"
         val ds =
             HikariDataSource(

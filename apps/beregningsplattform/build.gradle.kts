@@ -18,6 +18,7 @@ dependencies {
     implementation(project(":libs:log"))
     implementation(project(":libs:http"))
     implementation(project(":libs:jdbc"))
+    implementation(project(":libs:task"))
     implementation(libs.jdbi.core)
     implementation(libs.jdbi.kotlin)
     implementation(project(":libs:kotlinx"))

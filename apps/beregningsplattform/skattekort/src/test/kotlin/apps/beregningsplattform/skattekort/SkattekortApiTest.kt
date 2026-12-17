@@ -81,6 +81,13 @@ internal class SkattekortApiTest :
                     withArg { skattekort ->
                         skattekort.fnr shouldBe SYNTETISK_PERSONIDENT
                         skattekort.inntektsaar shouldBe 2026
+                        skattekort.identifikator shouldBe 42
+                        skattekort.id shouldBe 101L
+                        skattekort.tilleggsopplysningList shouldBe listOf("oppholdPaaSvalbard")
+                        skattekort.forskuddstrekkList
+                            .single()
+                            .trekktabell
+                            ?.tabellnummer shouldBe "7100"
                     },
                 )
             }

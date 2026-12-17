@@ -10,7 +10,7 @@ import libs.log.open
 import libs.tokenclient.AzureTokenClient
 import org.jdbi.v3.core.Handle
 
-class Skattekort(
+class SkattekortMottak(
     transaction: (Handle.() -> Unit) -> Unit,
     config: Map<String, String> = System.getenv(),
     azureTokenClient: AzureTokenClient,

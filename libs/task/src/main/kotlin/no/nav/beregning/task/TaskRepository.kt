@@ -20,22 +20,32 @@ class TaskRepository(
      * Legg en task i kø. Kjøres typisk i konsumentens transaksjon sammen med forretningsdata,
      * så en rollback der også ruller tilbake tasken (utbox).
      */
-    fun leggTil(input: TaskInput): Long {
+    fun leggTil(input: TaskInput): Long = checkNotNull(settInn(input)) { "Det finnes allerede en aktiv task med samme nøkkel" }
+
+    fun leggTilHvisIngenAktiv(input: TaskInput): Long? {
+        require(!input.unikNoekkel.isNullOrBlank()) { "En unik nøkkel er påkrevd" }
+        return settInn(input)
+    }
+
+    private fun settInn(input: TaskInput): Long? {
         val id =
             handle
                 .createUpdate(
                     """
-                    INSERT INTO JOBB (type, status, neste_kjoring, parameters, payload, prioritet)
-                    VALUES (:type, 'KLAR', :nesteKjoring, :parameters, :payload, :prioritet)
+                    INSERT INTO JOBB (type, status, neste_kjoring, parameters, payload, prioritet, unik_noekkel)
+                    VALUES (:type, 'KLAR', :nesteKjoring, :parameters, :payload, :prioritet, :unikNoekkel)
+                    ON CONFLICT (unik_noekkel) WHERE unik_noekkel IS NOT NULL DO NOTHING
                     """.trimIndent(),
                 ).bind("type", input.type)
                 .bind("nesteKjoring", input.nesteKjoring)
                 .bind("parameters", input.parameters)
                 .bind("payload", input.payload)
                 .bind("prioritet", input.prioritet)
+                .bind("unikNoekkel", input.unikNoekkel)
                 .executeAndReturnGeneratedKeys("id")
                 .mapTo(Long::class.java)
-                .one()
+                .findOne()
+                .orElse(null) ?: return null
 
         skrivHistorikk(id, TaskStatus.KLAR, null)
         return id
@@ -60,7 +70,7 @@ class TaskRepository(
             handle
                 .createQuery(
                     """
-                    SELECT id, type, status, payload, prioritet, antall_forsok, neste_kjoring, parameters
+                    SELECT id, type, status, payload, prioritet, antall_forsok, neste_kjoring, parameters, unik_noekkel
                     FROM JOBB
                     WHERE status IN ('KLAR', 'FEILET') AND neste_kjoring <= now()
                     ORDER BY prioritet, neste_kjoring, id
@@ -78,6 +88,7 @@ class TaskRepository(
                         antallForsok = rs.getInt("antall_forsok"),
                         nesteKjoring = rs.getTimestamp("neste_kjoring").toLocalDateTime(),
                         parameters = rs.getString("parameters"),
+                        unikNoekkel = rs.getString("unik_noekkel"),
                     )
                 }.list()
 
@@ -139,9 +150,16 @@ class TaskRepository(
     fun reskedulerCron(
         record: TaskRecord,
         nesteKjoring: LocalDateTime,
-    ): Long {
+    ) {
         settStatus(record.id, TaskStatus.FERDIG, null)
-        return leggTil(record.toInput().copy(nesteKjoring = nesteKjoring))
+        planleggNesteCron(record, nesteKjoring)
+    }
+
+    internal fun planleggNesteCron(
+        record: TaskRecord,
+        nesteKjoring: LocalDateTime,
+    ) {
+        settInn(record.toInput().copy(nesteKjoring = nesteKjoring))
     }
 
     /**
@@ -154,7 +172,7 @@ class TaskRepository(
         maxRetries: Int,
         backoff: java.time.Duration,
         feilmelding: String?,
-    ) {
+    ): Boolean {
         val antallForsok =
             handle
                 .createQuery("SELECT antall_forsok FROM JOBB WHERE id = :id")
@@ -174,15 +192,18 @@ class TaskRepository(
             .createUpdate(
                 """
                 UPDATE JOBB
-                SET status = 'FEILET', antall_forsok = :antallForsok, neste_kjoring = :nesteKjoring, sist_endret = now()
+                SET status = 'FEILET', antall_forsok = :antallForsok, neste_kjoring = :nesteKjoring, sist_endret = now(),
+                    unik_noekkel = CASE WHEN :oppbrukt THEN NULL ELSE unik_noekkel END
                 WHERE id = :id
                 """.trimIndent(),
             ).bind("antallForsok", antallForsok)
+            .bind("oppbrukt", antallForsok >= maxRetries)
             .bind("nesteKjoring", nesteKjoring)
             .bind("id", id)
             .execute()
 
         skrivHistorikk(id, TaskStatus.FEILET, feilmelding)
+        return antallForsok >= maxRetries
     }
 
     private fun settStatus(
@@ -192,7 +213,7 @@ class TaskRepository(
     ) {
         handle
             .createUpdate(
-                "UPDATE JOBB SET status = :status, sist_endret = now() WHERE id = :id",
+                "UPDATE JOBB SET status = :status, sist_endret = now(), unik_noekkel = NULL WHERE id = :id",
             ).bind("status", status.name)
             .bind("id", id)
             .execute()

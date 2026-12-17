@@ -57,6 +57,10 @@ Disse invariantene er ikke valgfrie. Brytes de, får du dobbeltkjøring, tapte t
 
 **Ikke logg payload.** Payload er ren tekst biblioteket ikke tolker. `toString` på `TaskInput` og `TaskRecord` utelater den med vilje. Feilmeldinger lagrer kun exception-type og melding, ikke payload.
 
+**Bruk `utforUtenTransaksjon` for eksterne kall.** Da holder ikke runneren en JDBC-tilkobling mens handleren kjører. Statusendringen committes separat, så handlerens sideeffekter må tåle gjentakelse.
+
+**Bruk `leggTilHvisIngenAktiv` for sammenslåtte signaler.** Sett `unikNoekkel` på `TaskInput`. Bare én aktiv task kan ha nøkkelen, også på tvers av podder. En cron-task beholder nøkkelen ved omplanlegging og får en ny kjøring også når forrige kjøring har brukt opp forsøkene.
+
 ## Slik virker den
 
 Én poller henter inntil `batchStorrelse` klare tasks i én kort transaksjon med `FOR UPDATE SKIP LOCKED`, committer dem som PLUKKET, og legger dem på en intern kø. En worker-pool kjører hver task i sin egen transaksjon: FERDIG ved suksess, FEILET med backoff ved feil. En reaper resetter hengende PLUKKET-tasks.

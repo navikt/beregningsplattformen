@@ -15,8 +15,11 @@ import apps.beregningsplattform.config.installContentNegotiation
 import apps.beregningsplattform.config.installNaisRoutes
 import apps.beregningsplattform.config.routingConfig
 import apps.beregningsplattform.metrics.Metrics
+import apps.beregningsplattform.oppdragsmottak.Oppdragslytter
 import apps.beregningsplattform.oppdragsmottak.Oppdragsmottak
-import apps.beregningsplattform.skattekort.Skattekort
+import apps.beregningsplattform.skattekort.SkattekortInternalService
+import apps.beregningsplattform.skattekort.SkattekortMottak
+import apps.beregningsplattform.skattekort.SkattekortUtsender
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
 import domene.stormaskinberegning.Beregningsdata
@@ -33,12 +36,14 @@ import libs.kotlinx.KotlinxJson
 import libs.log.openLogger
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
+import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
 import libs.tokenclient.AzureTokenClient
 
 internal fun Application.devApplication(applicationState: ApplicationState) {
     // Database
-    val dataSource = initializeDatabase(PropertiesConfig.postgresProperties)
+    val postgresProperties = PropertiesConfig.postgresProperties
+    val dataSource = initializeDatabase(postgresProperties)
 
     fun migrate(
         schema: String,
@@ -69,20 +74,54 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
         )
 
     // Modules
+    val skattekortConfig = PropertiesConfig.configFor("skattekort")
     val skattekort =
-        Skattekort(
+        SkattekortMottak(
             transaction = transactionProvider::transaction,
-            config = PropertiesConfig.configFor("skattekort"),
+            config = skattekortConfig,
             azureTokenClient = azureTokenClient,
             migrate = ::migrate,
         )
 
+    val utsendingAktivert = skattekortUtsendingAktivert(PropertiesConfig.applicationProperties.profile, skattekortConfig)
+    val jobbDataSource =
+        if (utsendingAktivert) {
+            migrate("task", "classpath:no/nav/beregning/task/db/migration")
+            Jdbc
+                .initialize(postgresProperties.toJdbcConfig()) {
+                    schema = "task"
+                    poolName = "${postgresProperties.name}-task"
+                    maximumPoolSize = 2
+                }.also { pool -> monitor.subscribe(ApplicationStopped) { pool.close() } }
+        } else {
+            null
+        }
+    val utsender =
+        jobbDataSource?.let {
+            SkattekortUtsender(
+                dataSource,
+                skattekortConfig,
+                Metrics.prometheusMeterRegistry,
+                PropertiesConfig.azureAdProperties.toAzureTokenClientConfig(),
+            )
+        }
+    val planlegging = jobbDataSource?.let { SkattekortPlanlegging(it, checkNotNull(utsender)::toem) }
+    val skattekortInternalService = SkattekortInternalService()
     val oppdragsmottak =
         Oppdragsmottak(
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
             transaction = transactionProvider::transaction,
+            bestillSkattekort = skattekortInternalService::bestillSkattekort,
             migrate = ::migrate,
+            oppdragslyttere =
+                listOf(
+                    object : Oppdragslytter {
+                        override fun nyttOppdrag(oppdrag: Oppdrag) {
+                            planlegging?.signaliser()
+                        }
+                    },
+                ),
         )
 
     val beregningsmottak =
@@ -116,6 +155,8 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
 
     monitor.subscribe(ApplicationStarted) {
         log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
+        planlegging?.start()
+        utsender?.startKoemaaling()
         oppdragsmottak.start()
         beregningsmottak.start()
     }
@@ -123,6 +164,11 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
         log.info("Beregningsplattform applikasjonen stopper")
         oppdragsmottak.stop()
         beregningsmottak.stop()
+        try {
+            planlegging?.close()
+        } finally {
+            utsender?.close()
+        }
         skattekort.close()
         authHttpKlient.close()
     }

@@ -8,7 +8,8 @@ import java.time.Year
 import java.time.ZoneOffset
 import java.util.TimeZone
 
-import com.zaxxer.hikari.HikariDataSource
+import apps.beregningsplattform.skattekort.TestUtil.SYNTETISK_PERSONIDENT
+import apps.beregningsplattform.skattekort.TestUtil.readFromResource
 import domene.identifikator.Personidentifikator
 import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkId
@@ -23,11 +24,11 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import org.flywaydb.core.Flyway
+import io.mockk.mockk
+import libs.kotlinx.KotlinxJson
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.statement.UnableToCreateStatementException
 import org.jdbi.v3.core.statement.UnableToExecuteStatementException
-import org.testcontainers.containers.PostgreSQLContainer
 
 private fun skattekort(
     id: SkattekortId? = null,
@@ -85,41 +86,48 @@ private fun barn(id: ForskuddstrekkId? = null) =
 
 class SkattekortRepositoryTest :
     FunSpec({
-        val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
-        var dataSource: HikariDataSource? = null
-        lateinit var jdbi: Jdbi
+        val testdatabase = lazy { SkattekortTestdatabase() }
+        val db by testdatabase
+        val jdbi: Jdbi by lazy { db.jdbi }
 
-        beforeSpec {
-            postgres.start()
-            val database =
-                HikariDataSource().apply {
-                    jdbcUrl = postgres.jdbcUrl
-                    username = postgres.username
-                    password = postgres.password
-                }
-            dataSource = database
-            Flyway
-                .configure()
-                .dataSource(database)
-                .schemas("skattekort")
-                .locations("classpath:db/migration/skattekort")
-                .load()
-                .migrate()
-            jdbi = Jdbi.create(database)
-        }
-
-        afterSpec {
-            try {
-                dataSource?.close()
-            } finally {
-                postgres.stop()
-            }
-        }
+        beforeSpec { db.migrer() }
+        afterSpec { if (testdatabase.isInitialized()) db.close() }
 
         beforeEach {
             jdbi.useHandle<Exception> { handle ->
                 handle.execute("TRUNCATE TABLE skattekort.forskuddstrekk, skattekort.skattekort")
             }
+        }
+
+        test("mottak lagrer kort og trekk, hopper over ny levering av samme kort og bevarer nye kort") {
+            val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
+            val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+
+            fun kort() = jdbi.withHandle<List<Skattekort>, Exception> { SkattekortRepository.les(it, SYNTETISK_PERSONIDENT, 2026) }
+
+            service.behandleSkattekortBestilling(melding)
+            service.behandleSkattekortBestilling(melding)
+
+            kort().single().apply {
+                identifikator shouldBe 42
+                forskuddsTrekk.single().trekktabell shouldBe "7100"
+                forskuddsTrekk.single().prosentsats shouldBe BigDecimal("25.75")
+                tilleggsopplysning shouldBe setOf(Tilleggsopplysning.OPPHOLD_PAA_SVALBARD)
+            }
+
+            service.behandleSkattekortBestilling(melding.copy(id = melding.id + 1, identifikator = null))
+            kort().map { it.identifikator } shouldBe listOf(42, null)
+        }
+
+        test("mottak uten forskuddstrekk registreres ikke som et skattekort") {
+            val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
+            val melding = KotlinxJson.decodeFromString<SkattekortBestillingResponse>("motta-skattekort-bestilling.json".readFromResource())
+
+            shouldThrow<IllegalArgumentException> { service.behandleSkattekortBestilling(melding.copy(forskuddstrekkList = emptyList())) }
+
+            jdbi.withHandle<Boolean, Exception> {
+                SkattekortRepository.finnes(it, Personidentifikator(SYNTETISK_PERSONIDENT), Year.of(2026))
+            } shouldBe false
         }
 
         test("finnes matcher eksakt person og år i samme transaksjon også uten forskuddstrekk") {

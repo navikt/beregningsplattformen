@@ -18,13 +18,14 @@ internal class SkattekortMapperTest :
 
         val respons =
             SkattekortBestillingResponse(
+                id = 102,
                 fnr = TestUtil.SYNTETISK_PERSONIDENT,
                 inntektsaar = 2026,
                 kilde = "SKE",
                 identifikator = 42,
                 utstedtDato = LocalDate.of(2026, 1, 1),
                 resultatForSkattekort = null,
-                tillegsopplysningList = listOf("oppholdPaaSvalbard"),
+                tilleggsopplysningList = listOf("oppholdPaaSvalbard"),
                 forskuddstrekkList =
                     listOf(
                         ForskuddstrekkResponse(
@@ -208,7 +209,7 @@ internal class SkattekortMapperTest :
         ).forEach { (kode, forventet) ->
             test("skal mappe og deduplisere tilleggsopplysningen $kode") {
                 respons
-                    .copy(tillegsopplysningList = listOf(kode, kode))
+                    .copy(tilleggsopplysningList = listOf(kode, kode))
                     .toSkattekort()
                     .tilleggsopplysning shouldBe setOf(forventet)
             }
@@ -221,7 +222,7 @@ internal class SkattekortMapperTest :
             }
             test("skal avvise ukjent tilleggsopplysning '$kode' som ugyldig input") {
                 shouldThrow<IllegalArgumentException> {
-                    respons.copy(tillegsopplysningList = listOf(kode)).toSkattekort()
+                    respons.copy(tilleggsopplysningList = listOf(kode)).toSkattekort()
                 }.message shouldBe "Ukjent tilleggsopplysning"
             }
         }
@@ -233,7 +234,7 @@ internal class SkattekortMapperTest :
                         identifikator = null,
                         utstedtDato = null,
                         forskuddstrekkList = emptyList(),
-                        tillegsopplysningList = emptyList(),
+                        tilleggsopplysningList = emptyList(),
                     ).toSkattekort()
 
             skattekort.identifikator shouldBe null

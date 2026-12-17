@@ -1,14 +1,15 @@
 package apps.beregningsplattform.oppdragsmottak
 
 import java.time.Instant
+import java.time.Year
 
-import apps.beregningsplattform.oppdragsmottak.intern.DatabaseBevislagrer
 import apps.beregningsplattform.oppdragsmottak.intern.MetricsLytter
-import apps.beregningsplattform.oppdragsmottak.intern.NoopBevislagrer
 import apps.beregningsplattform.oppdragsmottak.intern.OppdragXmlConsumer
 import apps.beregningsplattform.oppdragsmottak.intern.OppdragsmottakRepository
 import apps.beregningsplattform.oppdragsmottak.intern.UgyldigOppdragLoggeLytter
+import apps.beregningsplattform.oppdragsmottak.intern.opprettOppdragslagrer
 import apps.beregningsplattform.oppdragsmottak.intern.somIntern
+import domene.identifikator.Personidentifikator
 import io.micrometer.core.instrument.MeterRegistry
 import libs.log.open
 import libs.oppdrag.Oppdrag
@@ -22,6 +23,7 @@ class Oppdragsmottak(
     oppdragslyttere: List<Oppdragslytter> = emptyList(),
     private val transaction: ((Handle.() -> Unit) -> Unit)?,
     migrate: ((schema: String, location: String) -> Unit)?,
+    bestillSkattekort: ((Handle, Personidentifikator, Year) -> Unit)? = null,
 ) {
     init {
         migrate?.let {
@@ -40,7 +42,7 @@ class Oppdragsmottak(
     private val oppdragXmlConsumer =
         OppdragXmlConsumer(
             config = config,
-            bevislagrer = transaction?.let(::DatabaseBevislagrer) ?: NoopBevislagrer,
+            oppdragslagrer = opprettOppdragslagrer(transaction, bestillSkattekort),
             oppdragslyttere = interneOppdragslyttere,
         )
 
