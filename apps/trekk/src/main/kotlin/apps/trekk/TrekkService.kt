@@ -86,6 +86,15 @@ class TrekkService(
         open.info("Trekkvedtak med OS-trekkId ${validertTrekk.trekk.trekkvedtakId} lagret")
     }
 
+    fun registrerFeiletLagring(
+        trekkBevisId: Long,
+        feilmelding: String,
+    ) {
+        transactionProvider.transaction(readOnly = false) { session ->
+            trekkvedtakHistorikkRepository.registrerFeiletLagring(trekkBevisId, feilmelding, session)
+        }
+    }
+
     private fun lagTrekkvedtak(
         validertTrekk: ValidertTrekk,
         tx: Handle,

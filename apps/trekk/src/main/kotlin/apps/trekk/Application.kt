@@ -75,7 +75,6 @@ private fun Application.trekk() {
             trekkService = trekkService,
             mq = mqConfig,
             listenerQueue = MQQueue(PropertiesConfig.mqProperties.trekkQueue),
-            errorQueue = MQQueue(PropertiesConfig.mqProperties.trekkfeilQueue),
         )
 
     monitor.subscribe(ApplicationStarted) {

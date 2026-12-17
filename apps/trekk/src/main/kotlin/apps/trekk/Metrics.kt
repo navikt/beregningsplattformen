@@ -21,8 +21,8 @@ object Metrics {
     val trekkFeiletCounter: Counter =
         Counter
             .builder()
-            .name("${NAMESPACE}_trekk_mq_listener_boq")
-            .help("Antall mottatte trekk fra OS Z som feiler og sendes til BOQ")
+            .name("${NAMESPACE}_trekk_mq_listener_feilet")
+            .help("Antall forsøk på å behandle trekk fra OS Z som feiler")
             .withoutExemplars()
             .register(prometheusMeterRegistry.prometheusRegistry)
 }
