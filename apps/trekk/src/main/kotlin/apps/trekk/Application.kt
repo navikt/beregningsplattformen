@@ -10,6 +10,7 @@ import apps.trekk.config.applicationLifecycleConfig
 import apps.trekk.config.commonConfig
 import apps.trekk.config.loadEnv
 import apps.trekk.config.routingConfig
+import apps.trekk.jobb.BehandleTrekkmeldingJobb
 import apps.trekk.mq.TrekkConsumer
 import com.ibm.mq.jakarta.jms.MQQueue
 import com.zaxxer.hikari.HikariDataSource
@@ -29,6 +30,9 @@ import libs.jdbc.migrate
 import libs.log.openLogger
 import libs.mq.DefaultMQ
 import libs.mq.MQConfig
+
+import no.nav.beregning.jobb.Jobbmotor
+import no.nav.beregning.jobb.Jobbregister
 
 fun main() {
     embeddedServer(
@@ -55,7 +59,10 @@ private fun Application.trekk() {
 
     log.info("=== Kjører database migrasjoner ===")
     dataSource.migrate()
+    Metrics.registrerJobbmetrikker(dataSource)
     log.info("=== Database migrasjoner fullført ===")
+    //Setter opp Jobbmotor.
+    val jobbMotor = Jobbmotor(dataSource, Jobbregister(listOf(BehandleTrekkmeldingJobb(trekkService))), antallWorkere = 1, batchStorrelse = 1)
 
     val mqConfig =
         DefaultMQ(
@@ -75,17 +82,21 @@ private fun Application.trekk() {
             trekkService = trekkService,
             mq = mqConfig,
             listenerQueue = MQQueue(PropertiesConfig.mqProperties.trekkQueue),
-            errorQueue = MQQueue(PropertiesConfig.mqProperties.trekkfeilQueue),
         )
 
     monitor.subscribe(ApplicationStarted) {
         log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
+        jobbMotor.start()
         trekkConsumer.start()
         log.info("Trekk startet og lytter på kø: ${PropertiesConfig.mqProperties.trekkQueue}")
     }
     monitor.subscribe(ApplicationStopping) {
         log.info("Trekk applikasjonen stopper")
-        trekkConsumer.close()
+        try {
+            trekkConsumer.close()
+        } finally {
+            jobbMotor.close()
+        }
         log.info("MQ-konsument avsluttet lytting på kø: ${PropertiesConfig.mqProperties.trekkQueue}")
     }
 }
@@ -96,6 +107,7 @@ internal fun Application.initializeDatabase(postgresProperties: PropertiesConfig
             config = postgresProperties.toJdbcConfig(),
         ) {
             poolName = postgresProperties.name
+            maximumPoolSize = 5
             metricsTrackerFactory = MicrometerMetricsTrackerFactory(prometheusMeterRegistry)
         }
     monitor.subscribe(ApplicationStopped) {

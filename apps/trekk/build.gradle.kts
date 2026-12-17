@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":libs:kotlinx"))
     implementation(project(":libs:mq"))
     implementation(project(":libs:jdbc"))
+    implementation(project(":libs:jobb"))
 
     // Ktor
     implementation(libs.ktor.server.netty)

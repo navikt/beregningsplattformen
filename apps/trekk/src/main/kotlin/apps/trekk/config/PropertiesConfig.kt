@@ -74,7 +74,6 @@ object PropertiesConfig {
         val manager: String,
         val channel: String,
         val trekkQueue: String,
-        val trekkfeilQueue: String,
         val username: String,
         val password: String,
     )

@@ -8,56 +8,46 @@ men utfører ikke selve beregningen.
 ## Meldingsflyt og transaksjoner
 
 [TrekkConsumer](../apps/trekk/src/main/kotlin/apps/trekk/mq/TrekkConsumer.kt)
-lagrer råmeldingen som bevis før den dekoder JSON.
-`lagreTrekkvedtakBevis` bruker en egen transaksjon og returnerer bevis-IDen.
-Samme JMS-meldings-ID gir samme bevis-ID uten å overskrive råmeldingen.
-Dette hindrer duplisering av bevis, men hopper ikke over behandlingen ved ny levering.
+lagrer råmeldingen i `trekkvedtak_historikk` og legger en jobb i køen i samme databasetransaksjon.
+Payloaden i jobben er bevis-ID-en. MQ får først kvittering når transaksjonen er committet.
+Hvis MQ-commit feiler, kan meldingen leveres på nytt. Samme JMS-meldings-ID gir ikke en ny jobb eller et nytt bevis.
 
 ```mermaid
 sequenceDiagram
     participant C as TrekkConsumer
     participant S as TrekkService
     participant DB as PostgreSQL
-    C->>S: lagreTrekkvedtakBevis(råmelding, meldingsId)
-    S->>DB: Lagre eller finn bevis i egen transaksjon
-    DB-->>S: Bevis-ID etter commit
-    S-->>C: trekkBevisId
-    C->>C: Dekod JSON
-    C->>S: lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId)
-    S->>S: Valider og normaliser trekkvedtak
-    Note over S,DB: Ny databasetransaksjon
-    S->>DB: Hent eksisterende trekkvedtak
-    S->>DB: Opprett eller oppdater trekkvedtak og tilhørende rader
-    S->>DB: Knytt beviset til trekkvedtaket
-    S->>DB: Commit
-    S-->>C: Ferdig
+    participant T as Jobbmotor
+    C->>S: lagreTrekkvedtakBevisOgJobb(trekkJson, meldingsId)
+    S->>DB: Lagre bevis og jobb i samme transaksjon
+    DB-->>C: DB-commit, deretter kvittering til MQ
+    T->>DB: Plukk jobb og hent trekkvedtaksbevis med bevis-ID
+    T->>T: Dekod JSON
+    T->>S: lagEllerOppdaterTrekkvedtak(trekk, trekkBevisId)
+    S->>DB: Lås beviset, lagre vedtak og koble beviset til vedtaket
+    T->>DB: Marker jobben som ferdig og commit transaksjonen
 ```
 
-Feil inne i trekkvedtakstransaksjonen gir rollback av vedtaksendringer og beviskobling.
-Beviset består fordi det allerede er lagret i en egen transaksjon.
-Valideringsfeil før vedtakstransaksjonen starter endrer heller ikke lagret vedtak.
+Jobben gjør ingen ny vedtaksoppdatering hvis beviset allerede er koblet til vedtaket.
+Jobben bruker motorens transaksjon til å lese beviset og skrive vedtaket. Vedtaksendringer, beviskobling og ferdigstatus committes samlet. Hvis én av skrivingene feiler, rulles alle tilbake. Råmeldingen ligger igjen i `trekkvedtak_historikk`, siden mottaket lagret den i en tidligere transaksjon.
+Jobbmotoren plukker alle jobber som er klare til å kjøre.
+Ved retry kan en tidligere mottatt melding behandles etter en senere melding for samme vedtak og overskrive resultatet.
+Eksisterende rader i historikken får ingen jobber.
 
-Konsumenten skiller mellom ugyldige meldinger og andre feil:
+### Feil og verifisering i dev
 
-| Feil | Håndtering |
-|---|---|
-| Ugyldig JSON, manglende trekkdata eller valideringsfeil | Send råmeldingen til feilkøen. |
-| SQL-feil med SQLSTATE som begynner med `22` (datafeil) | Send råmeldingen til feilkøen. |
-| Andre feil, inkludert feil ved bevislagring | Kast feilen videre, slik at MQ-transaksjonen får rollback og meldingen kan leveres på nytt. |
+Ugyldige trekkmeldinger feiler i jobben og sendes ikke til MQ-feilkøen. Jobben prøves opptil tre ganger.
+Varselet `TrekkTaskHarBruktOppForsokene` utløses når minst én jobb har brukt opp forsøkene.
+Finn jobber med status `FEILET` og `antall_forsok >= 3` i `jobb`. `jobb_historikk` har feilkoden, og jobbens payload peker til beviset.
+Råmeldingen skal ikke kopieres til logger, spor eller varsel.
 
-Sending til feilkøen bruker samme JMS-transaksjon som mottaket. Hvis sendingen feiler,
-får også mottaket rollback. Feil ved lesing av meldingsinnhold eller manglende JMS-meldings-ID
-stopper behandlingen før beviset lagres.
-
-Databasetransaksjonene og JMS-transaksjonen er separate. Hvis vedtaket er lagret, men MQ-commit
-feiler, kan samme melding bli behandlet igjen. Gjentatt behandling av samme tilstand dupliserer
-ikke vedtak, perioder eller fagområder, men oppdaterer `mottatt`.
-Et bevis som allerede er koblet til et vedtak, kan ikke kobles til et annet vedtak.
+Verifiser med testmeldinger i dev at en gyldig melding gir vedtak. Sjekk at en ugyldig melding utløser varselet etter siste forsøk, og at du finner jobben fra varselet.
+Ved rollback beholder vi jobbtabellene: meldinger som allerede er kvittert til MQ, ligger ikke lenger på MQ-køen.
 
 ## Validering og normalisering
 
 [TrekkValidering](../apps/trekk/src/main/kotlin/apps/trekk/TrekkValidering.kt)
-validerer og normaliserer meldingen før tjenesten starter vedtakstransaksjonen.
+validerer og normaliserer meldingen før tjenesten skriver vedtaksendringer.
 Det gjelder også perioder og fagområder som er markert som feilregistrerte.
 
 | Felt | Regel |
@@ -152,7 +142,7 @@ Gjentatt behandling av samme tilstand beholder dermed kvalifiseringstidspunktet.
 | Databasefelt | Betydning |
 |---|---|
 | `tidspkt_reg` | Kildetidspunktet `tidsPktReg` fra Oppdrag Z. Tjenesten tolker det i tidssonen `Europe/Oslo`. |
-| `mottatt` | Databasens tidspunkt for siste opprettelse eller oppdatering, også ved gjentatt behandling. |
+| `mottatt` | Databasens tidspunkt for siste opprettelse eller oppdatering. Gjenkjøring av samme bevis endrer ikke tidspunktet. |
 | `tidspkt_reberegn_kvalifisert` | Databasens tidspunkt for opprettelse eller siste oppdatering som kvalifiserte for reberegning. |
 
 ## Oppslag i gjeldende trekk
@@ -175,7 +165,7 @@ følger ikke med. Hvis ingen vedtak oppfyller kravene, returnerer API-et en tom 
 
 ## Databasemodell
 
-Modellen viser trekk-tabellene etter Flyway-migrasjonene V1–V4.
+Modellen viser trekk-tabellene fra Flyway-migrasjonene V1–V4. V5 oppretter jobbtabellene i samme databaseskjema.
 Radens tilstedeværelse angir gyldig tilstand. J/N-flagg lagres bare i råmeldingshistorikken,
 ikke som egne kolonner i perioder og fagområdetilordninger.
 Et bevis i `trekkvedtak_historikk` kan eksistere uten kobling til et trekkvedtak.

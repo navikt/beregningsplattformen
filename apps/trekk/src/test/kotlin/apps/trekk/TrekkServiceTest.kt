@@ -615,16 +615,17 @@ internal class TrekkServiceTest :
             }
         }
 
-        test("gjentatt behandling oppdaterer mottatt uten å duplisere trekkvedtaket, perioder eller fagområder") {
+        test("gjentatt behandling av samme bevis endrer ikke mottatt eller dupliserer vedtaket") {
             val opprinnelig = dataSource.lagreGrunnlag(grunnlag)
 
             val bevisId = service.lagreTrekkvedtakBevis("bevis", "ID:gjentatt")
-            repeat(2) {
-                service.lagreTrekkvedtakBevis("bevis", "ID:gjentatt") shouldBe bevisId
-                service.lagEllerOppdaterTrekkvedtak(grunnlag, bevisId)
-            }
+            service.lagEllerOppdaterTrekkvedtak(grunnlag, bevisId)
+            val førsteBehandling = dataSource.hentVedtak(grunnlag)
+            service.lagreTrekkvedtakBevis("bevis", "ID:gjentatt") shouldBe bevisId
+            service.lagEllerOppdaterTrekkvedtak(grunnlag, bevisId)
 
             val lagret = dataSource.hentVedtak(grunnlag)
+            lagret shouldBe førsteBehandling
             lagret.copy(mottatt = opprinnelig.mottatt) shouldBe opprinnelig
             lagret.mottatt.shouldNotBeNull().isAfter(tidspunktIFortid) shouldBe true
             dataSource.antallRader() shouldBe listOf(1, 1, 1)
