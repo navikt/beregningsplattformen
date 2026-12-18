@@ -83,3 +83,5 @@ object BigDecimalUtils {
         return values.toList()
     }
 }
+
+fun BigDecimal.roundToInt(): Int = this.setScale(0, RoundingMode.HALF_UP).toInt()
