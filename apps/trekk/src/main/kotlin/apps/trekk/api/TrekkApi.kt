@@ -1,5 +1,8 @@
 package apps.trekk.api
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import apps.trekk.TrekkService
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -19,7 +22,10 @@ fun Route.trekkApi(trekkService: TrekkService) {
                 hasAppRole("trekk-read")
             }
             val request = call.receive<TrekkOppslagRequest>()
-            val trekk = trekkService.hentTrekkForBruker(request.fodselsnummer)
+            val trekk =
+                withContext(Dispatchers.IO) {
+                    trekkService.hentTrekkForBruker(request.fodselsnummer)
+                }
             call.respond(trekk)
         }
     }

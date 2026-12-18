@@ -2,8 +2,11 @@ package apps.trekk.api
 
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.concurrent.Executors
 
 import kotlin.time.Instant
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -14,6 +17,7 @@ import apps.trekk.config.requestValidationTrekkConfig
 import apps.trekk.config.statusPageConfig
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -122,6 +126,36 @@ internal class TrekkApiTest :
 
                 response.status shouldBe HttpStatusCode.OK
                 response.bodyAsText() shouldBe "[]"
+            }
+        }
+
+        test("databaseoppslaget blokkerer ikke forespørselstråden") {
+            Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { requestDispatcher ->
+                val requestThread = withContext(requestDispatcher) { Thread.currentThread() }
+                every { service.hentTrekkForBruker(FODSELSNUMMER) } answers {
+                    Thread.currentThread() shouldNotBe requestThread
+                    emptyList()
+                }
+
+                testApplication {
+                    engine {
+                        dispatcher = requestDispatcher
+                    }
+                    application {
+                        trekkTestModule(service)
+                    }
+
+                    val response =
+                        client.post(ENDPOINT) {
+                            contentType(ContentType.Application.Json)
+                            setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
+                        }
+
+                    response.status shouldBe HttpStatusCode.OK
+                    response.bodyAsText() shouldBe "[]"
+                }
+
+                verify(exactly = 1) { service.hentTrekkForBruker(FODSELSNUMMER) }
             }
         }
 
