@@ -28,6 +28,74 @@ internal class TrekkOppslagTest :
     FunSpec({
         extensions(PostgresListener)
 
+        listOf(null, LocalDate.of(2026, 12, 1)).forEach { dato ->
+            test("filtrerer perioder på sluttdato bare når dato er angitt: $dato") {
+                val dataSource = PostgresListener.dataSource
+                val idag = LocalDate.of(2026, 12, 1)
+                val bruker = "syntetisk-debitor-periodefilter"
+                val perioder =
+                    listOf(
+                        TestTrekkperiode(idag.minusDays(3), idag.minusDays(1)),
+                        TestTrekkperiode(idag.minusDays(2), idag),
+                        TestTrekkperiode(idag.minusDays(1), idag.plusDays(1)),
+                        TestTrekkperiode(idag, null),
+                    )
+                dataSource.lagreOppslagVedtak(
+                    eksternTrekkId = 92001,
+                    debitorId = bruker,
+                    perioder = perioder,
+                )
+                dataSource.lagreOppslagVedtak(
+                    eksternTrekkId = 92002,
+                    debitorId = bruker,
+                    perioder = listOf(TestTrekkperiode(idag.minusDays(4), idag.minusDays(1))),
+                )
+
+                val vedtak =
+                    dataSource.transaction(readOnly = true) { handle ->
+                        TrekkvedtakRepository().findGjeldendeForDebitor(bruker, dato, handle)
+                    }
+
+                vedtak.map { it.eksternTrekkId } shouldContainExactly
+                    if (dato == null) listOf(92001L, 92002L) else listOf(92001L)
+                vedtak.first().trekkperioder.map { TestTrekkperiode(it.datoFom, it.datoTom) } shouldContainExactly
+                    if (dato == null) perioder else perioder.drop(1)
+            }
+
+            test("filtrerer vedtak på gyldighet bare når dato er angitt: $dato") {
+                val dataSource = PostgresListener.dataSource
+                val idag = LocalDate.of(2026, 12, 1)
+                val bruker = "syntetisk-debitor-datofilter"
+                listOf(idag.minusDays(1), idag, idag.plusDays(1), null).forEachIndexed { indeks, gyldigTom ->
+                    dataSource.lagreOppslagVedtak(
+                        eksternTrekkId = 91001L + indeks,
+                        debitorId = bruker,
+                        gyldigTom = gyldigTom,
+                        perioder = listOf(TestTrekkperiode(idag, null)),
+                    )
+                }
+                dataSource.lagreOppslagVedtak(
+                    eksternTrekkId = 91005,
+                    debitorId = bruker,
+                    trekkstatus = Trekkstatus.HVIL,
+                    perioder = listOf(TestTrekkperiode(idag, null)),
+                )
+                dataSource.lagreOppslagVedtak(
+                    eksternTrekkId = 91006,
+                    debitorId = "annen-syntetisk-debitor",
+                    perioder = listOf(TestTrekkperiode(idag, null)),
+                )
+
+                val vedtak =
+                    dataSource.transaction(readOnly = true) { handle ->
+                        TrekkvedtakRepository().findGjeldendeForDebitor(bruker, dato, handle)
+                    }
+
+                vedtak.map { it.eksternTrekkId } shouldContainExactly
+                    if (dato == null) listOf(91001L, 91002L, 91003L, 91004L) else listOf(91002L, 91003L, 91004L)
+            }
+        }
+
         test("returnerer tom liste når debitoren ikke har vedtak") {
             val dataSource = PostgresListener.dataSource
             val service = TrekkService(dataSource, clock = Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneId.of("Europe/Oslo")))
@@ -54,7 +122,7 @@ internal class TrekkOppslagTest :
             vedtak.single().fagomraader shouldBe emptyList()
         }
 
-        test("henter alle gjeldende vedtak for brukeren med aktive perioder") {
+        test("henter gjeldende vedtak for brukeren med perioder som inkluderer fra-datoen") {
             val dataSource = PostgresListener.dataSource
             val idag = LocalDate.of(2026, 12, 1)
             val service = TrekkService(dataSource, clock = Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneId.of("Europe/Oslo")))
@@ -109,7 +177,7 @@ internal class TrekkOppslagTest :
             )
             dataSource.lagreOppslagVedtak(eksternTrekkId = 90008, debitorId = bruker)
 
-            val vedtak = service.hentTrekkForBruker(bruker)
+            val vedtak = service.hentTrekkForBruker(bruker, fom = idag)
 
             vedtak.map { it.eksternTrekkId } shouldContainExactly listOf(90001, 90002)
             vedtak[0].gyldigTom shouldBe idag

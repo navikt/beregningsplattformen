@@ -6,9 +6,12 @@ import java.time.LocalDate
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
+import libs.kotlinx.LocalDateJson
+
 @Serializable
 data class TrekkOppslagRequest(
     val fodselsnummer: String,
+    val fom: LocalDateJson? = null, // når fom=null finner vi alle periodene for trekkene til personen, ellers finner vi kun trekkene som har gyldige perioder som omfatter fom-datoen.
 )
 
 @Serializable

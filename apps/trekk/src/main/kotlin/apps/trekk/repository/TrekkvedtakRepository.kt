@@ -19,7 +19,7 @@ import org.jdbi.v3.core.Handle
 class TrekkvedtakRepository {
     fun findGjeldendeForDebitor(
         debitorId: String,
-        dato: LocalDate,
+        dato: LocalDate? = null,
         handle: Handle,
     ): List<Trekkvedtak> {
         val vedtak = hentGjeldendeVedtakForDebitor(debitorId, dato, handle)
@@ -45,45 +45,53 @@ class TrekkvedtakRepository {
 
     private fun hentGjeldendeVedtakForDebitor(
         debitorId: String,
-        dato: LocalDate,
+        dato: LocalDate? = null,
         handle: Handle,
-    ): List<Trekkvedtak> =
-        handle
-            .createQuery(
-                """
-                SELECT id, ekstern_trekk_id, trekktype, trekkalternativ, kreditor_tss_id,
-                       kreditor_trekk_id, kreditor_ref, belop_saldo, kreditor_kid,
-                       gyldig_tom, ansv_enhet, debitor_id, dato_pri_fom, kilde,
-                       trekkstatus, bruker, tidspkt_reg, mottatt, tidspkt_reberegn_kvalifisert
-                FROM trekkvedtak
-                WHERE debitor_id = :debitorId
-                  AND trekkstatus = 'LOPE'
-                  AND (gyldig_tom IS NULL OR gyldig_tom >= :dato)
-                ORDER BY id
-                """.trimIndent(),
-            ).bindMap(mapOf("debitorId" to debitorId, "dato" to dato))
+    ): List<Trekkvedtak> {
+        val gyldighetsfilter = if (dato == null) "" else "AND (gyldig_tom IS NULL OR gyldig_tom >= :dato)"
+        val query =
+            handle
+                .createQuery(
+                    """
+                    SELECT id, ekstern_trekk_id, trekktype, trekkalternativ, kreditor_tss_id,
+                           kreditor_trekk_id, kreditor_ref, belop_saldo, kreditor_kid,
+                           gyldig_tom, ansv_enhet, debitor_id, dato_pri_fom, kilde,
+                           trekkstatus, bruker, tidspkt_reg, mottatt, tidspkt_reberegn_kvalifisert
+                    FROM trekkvedtak
+                    WHERE debitor_id = :debitorId
+                      AND trekkstatus = 'LOPE'
+                      $gyldighetsfilter
+                    ORDER BY id
+                    """.trimIndent(),
+                ).bind("debitorId", debitorId)
+        if (dato != null) query.bind("dato", dato)
+        return query
             .map { row, _ -> row.tilTrekkvedtak() }
             .list()
+    }
 
     private fun hentGjeldendeTrekkperioder(
         vedtaksIder: List<Long>,
-        dato: LocalDate,
+        dato: LocalDate? = null,
         handle: Handle,
-    ): List<Trekkperiode> =
-        handle
-            .createQuery(
-                """
-                SELECT id, trekkvedtak_id, dato_fom, dato_tom, sats, satstype, bruker, tidspkt_reg
-                FROM trekkperiode
-                WHERE trekkvedtak_id IN (<vedtaksIder>)
-                  AND dato_fom <= :dato
-                  AND (dato_tom IS NULL OR dato_tom >= :dato)
-                ORDER BY id
-                """.trimIndent(),
-            ).bind("dato", dato)
-            .bindList("vedtaksIder", vedtaksIder)
+    ): List<Trekkperiode> {
+        val gyldighetsfilter = if (dato == null) "" else "AND dato_fom <= :dato AND (dato_tom IS NULL OR dato_tom >= :dato)"
+        val query =
+            handle
+                .createQuery(
+                    """
+                    SELECT id, trekkvedtak_id, dato_fom, dato_tom, sats, satstype, bruker, tidspkt_reg
+                    FROM trekkperiode
+                    WHERE trekkvedtak_id IN (<vedtaksIder>)
+                      $gyldighetsfilter
+                    ORDER BY id
+                    """.trimIndent(),
+                ).bindList("vedtaksIder", vedtaksIder)
+        if (dato != null) query.bind("dato", dato)
+        return query
             .map { row, _ -> row.tilTrekkperiode() }
             .list()
+    }
 
     private fun hentTrekkFagomraader(
         vedtaksIder: List<Long>,
