@@ -13,16 +13,12 @@ internal data class SkattTabellDagerPartition(
             vedtakssats = vedtakssats ?: periode.vedtakssats,
         )
 
-    fun beregnDager(): Int {
+    fun beregnGrunnlag(): BigDecimal {
         requireNotNull(vedtakssats) { "Vedtakssats mangler for verdiberegnet tabellkortdager" }
         require(vedtakssats > BigDecimal.ZERO) {
             "Vedtakssats må være større enn null for verdiberegnet tabellkortdager"
         }
 
-        return bruttoYtelse
-            .divide(vedtakssats, 10, RoundingMode.HALF_UP)
-            .multiply(BigDecimal("1.4"))
-            .setScale(0, RoundingMode.HALF_UP)
-            .toInt()
+        return bruttoYtelse.divide(vedtakssats, 10, RoundingMode.HALF_UP)
     }
 }
