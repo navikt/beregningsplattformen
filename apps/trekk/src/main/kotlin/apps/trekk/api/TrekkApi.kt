@@ -24,7 +24,7 @@ fun Route.trekkApi(trekkService: TrekkService) {
             val request = call.receive<TrekkOppslagRequest>()
             val trekk =
                 withContext(Dispatchers.IO) {
-                    trekkService.hentTrekkForBruker(request.fodselsnummer)
+                    trekkService.hentTrekkForBruker(request.fodselsnummer, request.fom)
                 }
             call.respond(trekk)
         }

@@ -183,19 +183,32 @@ Gjentatt behandling av samme tilstand beholder dermed kvalifiseringstidspunktet.
 HTTP-routen kjører serviceoppslaget med `withContext(Dispatchers.IO)`, slik at blokkerende
 JDBC-kall ikke opptar tråden som håndterer HTTP-forespørselen. Servicemetoden er fortsatt synkron.
 [API-et](../apps/trekk/src/main/kotlin/apps/trekk/api/TrekkApi.kt) tilbyr metoden via
-`POST /api/v1/trekkvedtak`, med `fodselsnummer` i JSON-kroppen og krav om applikasjonsrollen `trekk-read`.
+`POST /api/v1/trekkvedtak`, med `fodselsnummer` og valgfri `fom` i JSON-kroppen
+og krav om applikasjonsrollen `trekk-read`.
 Fødselsnummeret må bestå av 11 sifre. Dette er en formatkontroll, ikke en kontroll av kontrollsifrene.
 
-Oppslaget bruker dagens dato i `Europe/Oslo` og returnerer bare vedtak som:
+`fom` er en dato på formatet `YYYY-MM-DD`. HTTP-routen sender datoen videre til
+`hentTrekkForBruker(fodselsnummer, fom)`.
 
-- tilhører den oppgitte debitoren
-- har status `LOPE`
-- har `gyldigTom` lik eller etter dagens dato, eller mangler sluttdato
-- har minst én periode som inkluderer dagens dato
+| `fom` | Filtrering |
+|---|---|
+| Oppgitt dato | Vedtakets `gyldig_tom` må være lik eller etter datoen, eller være `NULL`. Periodenes `dato_fom` må være lik eller før datoen, og `dato_tom` må være lik eller etter datoen, eller være `NULL`. |
+| Utelatt eller `null` | Ingen datofiltrering på vedtak eller perioder. Både historiske og fremtidige perioder følger med. |
 
-Start- og sluttdatoer er inklusive. Responsen inneholder bare periodene som gjelder i dag,
-men alle lagrede fagområdetilordninger for vedtaket. Historiske og fremtidige perioder
-følger ikke med. Hvis ingen vedtak oppfyller kravene, returnerer API-et en tom liste.
+[TrekkvedtakRepository](../apps/trekk/src/main/kotlin/apps/trekk/repository/TrekkvedtakRepository.kt)
+legger bare til datofiltrene og binder datoparameteren når `fom` er oppgitt.
+
+Oppslaget returnerer i begge tilfeller bare vedtak som tilhører den oppgitte debitoren,
+har status `LOPE` og har minst én periode etter eventuell datofiltrering.
+Vedtak uten perioder utelates. Alle lagrede fagområdetilordninger for vedtakene følger med.
+
+Start- og sluttdatoer er inklusive. Selv om parameteren heter `fom`, er den en oppslagsdato,
+ikke starten på et intervall: perioder som starter etter datoen, følger ikke med når datoen er oppgitt.
+Hvis ingen vedtak oppfyller kravene, returnerer API-et en tom liste.
+
+Responsen inneholder vedtakets ID, eksterne trekk-ID, trekktypekode, saldo, gyldighetsdato,
+prioritetsdato, perioder og fagområder. Periodene inneholder startdato, sluttdato, sats og satstype,
+mens fagområdene inneholder kode.
 
 ## Databasemodell
 

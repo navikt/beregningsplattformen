@@ -33,10 +33,13 @@ class TrekkService(
     private val transactionProvider = TransactionProvider(dataSource)
     private val endringsplanlegger = TrekkvedtakEndringsplanlegger()
 
-    fun hentTrekkForBruker(fodselsnummer: String): List<TrekkVedtakResponse> =
+    fun hentTrekkForBruker(
+        fodselsnummer: String,
+        fom: LocalDate? = null,
+    ): List<TrekkVedtakResponse> =
         transactionProvider.transaction(readOnly = true) { session ->
             trekkvedtakRepository
-                .findGjeldendeForDebitor(fodselsnummer, LocalDate.now(clock), session)
+                .findGjeldendeForDebitor(fodselsnummer, fom, session)
                 .map { vedtak ->
                     TrekkVedtakResponse(
                         id = checkNotNull(vedtak.id).id,
