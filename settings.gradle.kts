@@ -9,7 +9,7 @@ include(
     "apps:beregningsplattform:oppdragsmottak",
     "apps:beregningsplattform:beregningsmottak",
     "apps:beregningsplattform:beregningssammenlikner",
-    "apps:beregningsplattform:skattekort",
+    "apps:beregningsplattform:skattekortmottak",
     "apps:trekk",
     "apps:lab:backend",
 )

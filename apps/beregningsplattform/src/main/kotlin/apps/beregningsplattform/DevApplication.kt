@@ -16,8 +16,8 @@ import apps.beregningsplattform.config.installNaisRoutes
 import apps.beregningsplattform.config.routingConfig
 import apps.beregningsplattform.metrics.Metrics
 import apps.beregningsplattform.oppdragsmottak.Oppdragsmottak
-import apps.beregningsplattform.skattekort.Skattekort
-import apps.beregningsplattform.skattekort.SkattekortInternalService
+import apps.beregningsplattform.skattekortmottak.Skattekortmottak
+import apps.beregningsplattform.skattekortmottak.SkattekortInternalService
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
 import domene.stormaskinberegning.Beregningsdata
@@ -70,8 +70,8 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
         )
 
     // Modules
-    val skattekort =
-        Skattekort(
+    val skattekortmottak =
+        Skattekortmottak(
             transaction = transactionProvider::transaction,
             config = PropertiesConfig.configFor("skattekort"),
             azureTokenClient = azureTokenClient,
@@ -115,7 +115,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
 
     // Rest API's
     installContentNegotiation()
-    routingConfig(skattekort)
+    routingConfig(skattekortmottak)
 
     monitor.subscribe(ApplicationStarted) {
         log.info("Bruker profil: ${PropertiesConfig.applicationProperties.profile}")
@@ -126,7 +126,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
         log.info("Beregningsplattform applikasjonen stopper")
         oppdragsmottak.stop()
         beregningsmottak.stop()
-        skattekort.close()
+        skattekortmottak.close()
         authHttpKlient.close()
     }
 }

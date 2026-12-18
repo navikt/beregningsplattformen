@@ -9,7 +9,7 @@ dependencies {
     implementation(project(":apps:beregningsplattform:oppdragsmottak"))
     implementation(project(":apps:beregningsplattform:beregningsmottak"))
     implementation(project(":apps:beregningsplattform:beregningssammenlikner"))
-    implementation(project(":apps:beregningsplattform:skattekort"))
+    implementation(project(":apps:beregningsplattform:skattekortmottak"))
 
     // Libs
     implementation(project(":libs:authentication"))
