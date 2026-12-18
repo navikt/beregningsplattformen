@@ -12,6 +12,7 @@ import com.ibm.msg.client.jakarta.jms.JmsConstants
 import com.ibm.msg.client.jakarta.wmq.WMQConstants
 import io.opentelemetry.api.trace.SpanBuilder
 import io.opentelemetry.api.trace.SpanKind
+import io.opentelemetry.api.trace.StatusCode
 import jakarta.jms.ExceptionListener
 import jakarta.jms.JMSConsumer
 import jakarta.jms.JMSContext
@@ -114,9 +115,15 @@ open class DefaultMQConsumer(
                 queue.baseQueueName,
                 { builder -> receiveSpan(builder, message) },
             ) { span ->
-                span.addEvent("message received")
-                onMessage(message, receivingContext)
-                span.addEvent("message processed")
+                try {
+                    span.addEvent("message received")
+                    onMessage(message, receivingContext)
+                    span.addEvent("message processed")
+                } catch (e: Exception) {
+                    span.recordException(e)
+                    span.setStatus(StatusCode.ERROR)
+                    throw e
+                }
             }
         }
     }
