@@ -22,6 +22,31 @@ class TidslinjeTest :
         val verdi2 = MinVerdi("B", 6.august)
         val verdi3 = MinVerdi("C", 6.august)
 
+        context("fraPeriode") {
+            test("skal opprette en tidslinje med én lukket periode") {
+                val periode = 5.januar til 10.januar
+
+                val tidslinje = Tidslinje.fraPeriode(periode, verdi1)
+
+                tidslinje.toList() shouldContainExactly listOf(periode to verdi1)
+                tidslinje[4.januar].shouldBeNull()
+                tidslinje[5.januar] shouldBe verdi1
+                tidslinje[10.januar] shouldBe verdi1
+                tidslinje[11.januar].shouldBeNull()
+            }
+
+            test("skal opprette en tidslinje med én åpen periode") {
+                val periode = ÅpenPeriode(5.januar)
+
+                val tidslinje = Tidslinje.fraPeriode(periode, verdi1)
+
+                tidslinje.toList() shouldContainExactly listOf(periode to verdi1)
+                tidslinje[4.januar].shouldBeNull()
+                tidslinje[5.januar] shouldBe verdi1
+                tidslinje[LocalDate.MAX] shouldBe verdi1
+            }
+        }
+
         context("Builder") {
             test("skal avvise overlappende perioder for ulike verdier") {
                 shouldThrow<IllegalArgumentException> {
