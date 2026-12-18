@@ -5,12 +5,10 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.TreeSet
-
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
-
 import com.fasterxml.jackson.annotation.JsonIgnore
-import libs.beregning.LocalDateJson
+import libs.tid.Periode
 
 @Serializable
 data class DatoIntervall(
@@ -131,6 +129,11 @@ data class DatoIntervall(
         }
 
     fun isOpen(): Boolean = tom == null
+
+    fun tilLukketPeriode(): Periode.LukketPeriode {
+        if (isOpen()) throw IllegalStateException("Kan ikke konvertere åpent intervall til lukket periode")
+        return Periode.LukketPeriode(fom, tom!!)
+    }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
