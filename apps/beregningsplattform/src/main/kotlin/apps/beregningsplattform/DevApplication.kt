@@ -16,8 +16,8 @@ import apps.beregningsplattform.config.installNaisRoutes
 import apps.beregningsplattform.config.routingConfig
 import apps.beregningsplattform.metrics.Metrics
 import apps.beregningsplattform.oppdragsmottak.Oppdragsmottak
-import apps.beregningsplattform.skattekortmottak.Skattekortmottak
 import apps.beregningsplattform.skattekortmottak.SkattekortInternalService
+import apps.beregningsplattform.skattekortmottak.Skattekortmottak
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
 import domene.stormaskinberegning.Beregningsdata

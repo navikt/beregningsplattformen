@@ -148,7 +148,7 @@ Migreringsfilene ligger i `skattekortmottak`-modulen:
 
 ```text
 apps/beregningsplattform/skattekortmottak/
-  src/main/resources/db/migration/skattekort/
+  src/main/resources/db/migration/skattekortmottak/
     V1__init.sql
 ```
 
@@ -156,7 +156,7 @@ Hovedappen har avhengighet til modulen og finner ressursene i modulens jar-fil.
 Modulen kaller den injiserte migreringsfunksjonen ved opprettelse:
 
 ```kotlin
-migrate("skattekortmottak", "classpath:db/migration/skattekort")
+migrate("skattekortmottak", "classpath:db/migration/skattekortmottak")
 ```
 
 Flyway oppretter skjemaet hvis det mangler og databasebrukeren har nødvendige
@@ -170,12 +170,12 @@ ALTER SCHEMA skattekort RENAME TO skattekortmottak;
 
 ## Hvorfor har hver modul sin egen mappe?
 
-Mappen trenger ikke hete akkurat `db/migration/skattekort`. Det er en navnekonvensjon
+Mappen trenger ikke hete akkurat `db/migration/skattekortmottak`. Det er en navnekonvensjon
 vi bruker for å skille modulenes migreringsfiler.
 
 Flyway søker på appens samlede classpath, også i jar-filer fra modulene, og søker
 rekursivt under valgt mappe. Det finnes ingen automatisk kobling mellom
-Gradle-modulen `skattekort` og migreringsfilene Flyway velger.
+Gradle-modulen `skattekortmottak` og migreringsfilene Flyway velger.
 
 Hvis både skattekort og en modul `abc` legger hver sin `V1` under
 `db/migration`, vil et søk på rotmappen finne begge. Da får Flyway to migreringer
@@ -184,13 +184,13 @@ med samme versjon i samme migreringskjøring.
 Bruk derfor en unik mappe og et eksplisitt kall for hver modul:
 
 ```text
-skattekort/src/main/resources/db/migration/skattekort/V1__init.sql
+skattekortmottak/src/main/resources/db/migration/skattekortmottak/V1__init.sql
 abc/src/main/resources/db/migration/abc/V1__init.sql
 ```
 
 ```kotlin
-dataSource.migrate(schema = "skattekort") {
-    locations("classpath:db/migration/skattekort")
+dataSource.migrate(schema = "skattekortmottak") {
+    locations("classpath:db/migration/skattekortmottak")
 }
 dataSource.migrate(schema = "abc") {
     locations("classpath:db/migration/abc")
@@ -246,4 +246,4 @@ transaksjon.
 - [Oppstart i Trekk](../apps/trekk/src/main/kotlin/no/nav/utbetaling/beregning/trekk/Application.kt)
 - [Transaksjoner i hovedappen](../apps/beregningsplattform/src/main/kotlin/no/nav/utbetaling/beregning/beregningsplattform/TransactionProvider.kt)
 - [Transaksjoner i Trekk](../apps/trekk/src/main/kotlin/no/nav/utbetaling/beregning/trekk/TransactionProvider.kt)
-- [Skattekort-migreringen](../apps/beregningsplattform/skattekortmottak/src/main/resources/db/migration/skattekort/V1__init.sql)
+- [Skattekort-migreringen](../apps/beregningsplattform/skattekortmottak/src/main/resources/db/migration/skattekortmottak/V1__init.sql)

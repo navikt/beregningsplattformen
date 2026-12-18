@@ -107,7 +107,7 @@ class SkattekortRepositoryTest :
                 .configure()
                 .dataSource(database)
                 .schemas("skattekortmottak")
-                .locations("classpath:db/migration/skattekort")
+                .locations("classpath:db/migration/skattekortmottak")
                 .load()
                 .migrate()
             jdbi = Jdbi.create(database)

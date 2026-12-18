@@ -20,7 +20,7 @@ internal class SkattekortTestdatabase : AutoCloseable {
             .configure()
             .dataSource(dataSource)
             .schemas("skattekortmottak")
-            .locations("classpath:db/migration/skattekort")
+            .locations("classpath:db/migration/skattekortmottak")
             .target(tilVersjon)
             .load()
             .migrate()

@@ -21,7 +21,7 @@ class Skattekortmottak(
 
     init {
         open.info("Kjører migreringer for skattekort")
-        migrate("skattekortmottak", "classpath:db/migration/skattekort")
+        migrate("skattekortmottak", "classpath:db/migration/skattekortmottak")
         open.info("Migreringer for skattekort er fullført")
     }
 
