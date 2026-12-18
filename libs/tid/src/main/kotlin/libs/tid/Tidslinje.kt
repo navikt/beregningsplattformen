@@ -153,8 +153,13 @@ class Tidslinje<T> private constructor(
         }
     }
 
-    private companion object {
-        fun <T> TreeMap<LocalDate, T?>.komprimert(): TreeMap<LocalDate, T?> {
+    companion object {
+        fun <T> fraPeriode(
+            periode: Periode,
+            verdi: T,
+        ): Tidslinje<T> = Builder<T>().periode(periode, verdi).build()
+
+        private fun <T> TreeMap<LocalDate, T?>.komprimert(): TreeMap<LocalDate, T?> {
             val resultat = TreeMap<LocalDate, T?>()
             var forrigeVerdi: T? = null
             forEach { (dato, verdi) ->
