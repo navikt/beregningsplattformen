@@ -17,15 +17,15 @@ internal data class SkattekortBestillingRequest(
 
 @Serializable
 internal data class SkattekortBestillingResponse(
-    val id: Long,
+    val id: Long? = null,
     val fnr: String,
     val inntektsaar: Int,
     val kilde: String,
-    val identifikator: Int?,
+    val identifikator: Int? = null,
     @Contextual
-    val utstedtDato: LocalDate?,
-    val resultatForSkattekort: String?,
-    val forskuddstrekkList: List<ForskuddstrekkResponse>,
+    val utstedtDato: LocalDate? = null,
+    val resultatForSkattekort: String? = null,
+    val forskuddstrekkList: List<ForskuddstrekkResponse> = emptyList(),
     val tilleggsopplysningList: List<String> = emptyList(),
 )
 
