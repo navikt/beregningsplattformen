@@ -2,11 +2,14 @@ package apps.beregningsplattform.skattekort.intern
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.Year
 import java.time.ZoneId
 
 import apps.beregningsplattform.skattekort.SkattekortInternalService
 import domene.identifikator.Personidentifikator
+import domene.skattekort.Skattekort
+import domene.skattekort.Tilleggsopplysning
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.extensions.time.withConstantNow
@@ -40,6 +43,47 @@ class SkattekortInternalServiceTest :
         beforeSpec { db.migrer() }
         beforeEach { db.toem() }
         afterSpec { if (testdatabase.isInitialized()) db.close() }
+
+        fun kort(inntektsaar: Int) =
+            Skattekort(
+                personident = fnr.identifikator,
+                inntektsaar = inntektsaar,
+                kilde = "test",
+                identifikator = inntektsaar,
+                utstedtDato = null,
+            )
+
+        test("henter siste svar for personen for beregningsåret, også uten forskuddstrekk") {
+            db.jdbi.inTransaction<Unit, Exception> { handle ->
+                SkattekortRepository.lagre(handle, kort(2026), "test")
+                val opplysning = Tilleggsopplysning.OPPHOLD_PAA_SVALBARD
+                val siste =
+                    SkattekortRepository.lagre(
+                        handle,
+                        kort(2026).copy(identifikator = null, tilleggsopplysning = setOf(opplysning)),
+                        "test",
+                    )
+                SkattekortRepository.lagre(handle, kort(2026).copy(personident = "11111111111"), "test")
+
+                val svar = service.hentSkattekort(handle, fnr, LocalDateTime.of(2026, 6, 1, 0, 0))
+                svar?.id shouldBe siste
+                svar?.tilleggsopplysning shouldBe setOf(opplysning)
+            }
+        }
+
+        test("bruker forrige års svar bare i januar og bare hvis årets svar mangler") {
+            db.jdbi.inTransaction<Unit, Exception> { handle ->
+                val januar = LocalDateTime.of(2026, 1, 31, 23, 59)
+                service.hentSkattekort(handle, fnr, januar) shouldBe null
+
+                val fjorarets = SkattekortRepository.lagre(handle, kort(2025), "test")
+                service.hentSkattekort(handle, fnr, januar)?.id shouldBe fjorarets
+                service.hentSkattekort(handle, fnr, LocalDateTime.of(2026, 2, 1, 0, 0)) shouldBe null
+
+                val aarets = SkattekortRepository.lagre(handle, kort(2026).copy(identifikator = null), "test")
+                service.hentSkattekort(handle, fnr, januar)?.id shouldBe aarets
+            }
+        }
 
         listOf(
             Tilfelle("2026-12-16", 2025, forventet = emptySet()),

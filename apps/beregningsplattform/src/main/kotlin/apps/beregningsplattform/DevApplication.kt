@@ -20,6 +20,7 @@ import apps.beregningsplattform.skattekort.Skattekort
 import apps.beregningsplattform.skattekort.SkattekortInternalService
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
+import domene.identifikator.Personidentifikator
 import domene.stormaskinberegning.Beregningsdata
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
@@ -101,11 +102,26 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
                                     .map { OppdragId(Fagområde(it.kodeFagomraade), FagsystemId(it.fagsystemId)) }
                                     .toSet()
                             runCatching {
-                                oppdragsmottak.hentOppdragstidslinje(oppdrag, beregning.tidsPktReg.atZone(ZoneId.of("Europe/Oslo")).toInstant())
+                                val tidslinje =
+                                    oppdragsmottak.hentOppdragstidslinje(oppdrag, beregning.tidsPktReg.atZone(ZoneId.of("Europe/Oslo")).toInstant())
+                                val skattekort =
+                                    if (tidslinje.isEmpty()) {
+                                        null
+                                    } else {
+                                        transactionProvider.transaction {
+                                            //TODO: Det her bør nok inn i en egen dings sammen med trekkvedtak og slikt. La oss snakke sammen.
+                                            skattekortInternalService.hentSkattekort(
+                                                this,
+                                                Personidentifikator(beregning.oppdragGjelder),
+                                                beregning.tidsPktReg,
+                                            )
+                                        }
+                                    }
+                                tidslinje to skattekort
                             }.onFailure {
-                                log.error("Feil ved sammenlikning av oppdrag ${it.message}")
-                            }.onSuccess { tidslinje ->
-                                Sammenlikningsflyt.sammenlikne(oppdrag, beregning, tidslinje)
+                                log.error("Feil ved henting av grunnlag for sammenlikning av oppdrag: ${it.javaClass.simpleName}")
+                            }.onSuccess { (tidslinje, skattekort) ->
+                                Sammenlikningsflyt.sammenlikne(oppdrag, beregning, tidslinje, skattekort)
                             }
                         }
                     },

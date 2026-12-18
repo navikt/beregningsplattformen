@@ -96,6 +96,29 @@ internal object SkattekortRepository {
         return skattekortId
     }
 
+    fun lesSiste(
+        handle: Handle,
+        fnr: Personidentifikator,
+        inntektsaar: Int,
+    ): Skattekort? {
+        validerPersonidentOgAar(fnr.identifikator, inntektsaar)
+        return handle
+            .createQuery(
+                """
+                SELECT *
+                FROM skattekort.skattekort
+                WHERE personident = :personident AND inntektsaar = :inntektsaar
+                ORDER BY id DESC
+                LIMIT 1
+                """.trimIndent(),
+            ).bind("personident", fnr.identifikator)
+            .bind("inntektsaar", inntektsaar)
+            .map { rs, _ -> rs.tilSkattekort() }
+            .findOne()
+            .orElse(null)
+            ?.let { handle.medForskuddstrekk(it) }
+    }
+
     fun les(
         handle: Handle,
         id: SkattekortId,
