@@ -120,7 +120,14 @@ class SkattekortBestillingRepositoryTest :
                 oppgradering.migrer(tilVersjon = "1")
                 oppgradering.jdbi.useHandle<Exception> {
                     it.execute(
-                        "INSERT INTO skattekort.skattekort (personident, inntektsaar, kilde) VALUES (?, ?, 'test')",
+                        """
+                        WITH kort AS (
+                            INSERT INTO skattekort.skattekort (personident, inntektsaar, kilde)
+                            VALUES (?, ?, 'test') RETURNING id
+                        )
+                        INSERT INTO skattekort.forskuddstrekk (skattekort_id, type_forskuddstrekk, trekkode, prosentsats, bruker, tidspkt_reg)
+                        SELECT id, 'prosent', 'loennFraNAV', 25, 'test', now() FROM kort
+                        """.trimIndent(),
                         fnr.identifikator,
                         year.value,
                     )

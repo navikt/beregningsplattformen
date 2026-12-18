@@ -12,6 +12,7 @@ import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkId
 import domene.skattekort.ForskuddstrekkKode
 import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.ResultatForSkattekort
 import domene.skattekort.Skattekort
 import domene.skattekort.SkattekortId
 import domene.skattekort.Tilleggsopplysning
@@ -28,7 +29,7 @@ internal object SkattekortRepository {
     fun lagreMottatt(
         tx: Handle,
         skattekort: Skattekort,
-        kildeId: Long,
+        kildeId: Long?,
     ) {
         lagre(tx, skattekort, bruker = "sokos-skattekort", kildeId)
     }
@@ -49,9 +50,11 @@ internal object SkattekortRepository {
                 .createUpdate(
                     """
                     INSERT INTO skattekort.skattekort
-                        (personident, inntektsaar, kilde, identifikator, utstedt_dato, tidspkt_reg, tilleggsopplysning, sokos_skattekort_id)
+                        (personident, inntektsaar, kilde, identifikator, utstedt_dato, tidspkt_reg, tilleggsopplysning,
+                         sokos_skattekort_id, resultat_for_skattekort)
                     VALUES
-                        (:personident, :inntektsaar, :kilde, :identifikator, :utstedtDato, :tidspktReg, :tilleggsopplysning, :kildeId)
+                        (:personident, :inntektsaar, :kilde, :identifikator, :utstedtDato, :tidspktReg, :tilleggsopplysning,
+                         :kildeId, :resultat)
                     ON CONFLICT (sokos_skattekort_id) DO NOTHING
                     """.trimIndent(),
                 ).bind("personident", skattekort.personident)
@@ -61,6 +64,7 @@ internal object SkattekortRepository {
                 .bind("utstedtDato", skattekort.utstedtDato)
                 .bind("tidspktReg", skattekort.tidspktReg.tilUtc())
                 .bindByType("kildeId", kildeId, Long::class.javaObjectType)
+                .bind("resultat", skattekort.resultatForSkattekort?.value)
                 .bind(
                     "tilleggsopplysning",
                     KotlinxJson.encodeToString(skattekort.tilleggsopplysning.map { it.value }),
@@ -148,14 +152,18 @@ internal object SkattekortRepository {
             .createQuery(
                 """
                 SELECT EXISTS (
-                    SELECT 1 FROM skattekort.skattekort
-                    WHERE personident = :personident AND inntektsaar = :inntektsaar
+                    SELECT 1 FROM skattekort.forskuddstrekk trekk WHERE trekk.skattekort_id = kort.id
                 )
+                FROM skattekort.skattekort kort
+                WHERE kort.personident = :personident AND kort.inntektsaar = :inntektsaar
+                ORDER BY kort.id DESC
+                LIMIT 1
                 """.trimIndent(),
             ).bind("personident", fnr.identifikator)
             .bind("inntektsaar", year.value)
             .mapTo(Boolean::class.java)
-            .one()
+            .findOne()
+            .orElse(false)
     }
 
     private fun Handle.medForskuddstrekk(forelder: Skattekort): Skattekort {
@@ -183,6 +191,7 @@ internal object SkattekortRepository {
             utstedtDato = getObject("utstedt_dato", LocalDate::class.java),
             tidspktReg = tilUtc("tidspkt_reg"),
             tilleggsopplysning = tilTilleggsopplysning(getString("tilleggsopplysning")),
+            resultatForSkattekort = getString("resultat_for_skattekort")?.let(ResultatForSkattekort::fromValue),
         )
 
     private fun ResultSet.tilForskuddstrekk(): Forskuddstrekk =

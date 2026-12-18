@@ -5,6 +5,7 @@ import java.math.BigDecimal
 import domene.skattekort.Forskuddstrekk
 import domene.skattekort.ForskuddstrekkKode
 import domene.skattekort.ForskuddstrekkType
+import domene.skattekort.ResultatForSkattekort
 import domene.skattekort.Skattekort
 import domene.skattekort.Tilleggsopplysning
 
@@ -15,6 +16,7 @@ internal fun SkattekortBestillingResponse.toSkattekort(): Skattekort =
         kilde = kilde,
         identifikator = identifikator,
         utstedtDato = utstedtDato,
+        resultatForSkattekort = resultatForSkattekort?.let(ResultatForSkattekort::fromValue),
         tilleggsopplysning =
             tilleggsopplysningList
                 .map { verdi ->
