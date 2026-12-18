@@ -19,6 +19,7 @@ dependencies {
 
     testFixturesApi(libs.kotest.assertions.core)
     testFixturesImplementation(libs.bundles.jackson)
+    testImplementation(testFixtures(project(":libs:tid")))
     testRuntimeOnly(libs.logback.classic)
 }
 

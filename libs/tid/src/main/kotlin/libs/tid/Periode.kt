@@ -71,6 +71,10 @@ sealed interface Periode {
         override fun iterator() = generateSequence(fom) { dag -> dag.nesteDag.takeIf { it <= tom } }.iterator()
 
         override fun toString(): String = fom.format(FORMATTER) + " til " + tom.format(FORMATTER)
+
+        fun dager(): Int = (tom.toEpochDay() - fom.toEpochDay() + 1).toInt()
+
+        fun ukedager(): Int = count { !it.erHelg }
     }
 
     private companion object {
