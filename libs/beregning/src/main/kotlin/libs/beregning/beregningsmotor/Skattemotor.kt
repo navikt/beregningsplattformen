@@ -6,7 +6,6 @@ import java.math.RoundingMode
 import java.time.Month
 import java.time.Month.DECEMBER
 import java.time.Month.JANUARY
-
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType
 import libs.beregning.Delberegningslinje
@@ -24,7 +23,6 @@ import libs.beregning.fordeler.OppdragDelperiode
 import libs.beregning.skattetrekk.SkatteKonto
 import libs.beregning.skattetrekk.SkatteTabell
 import libs.beregning.skattetrekk.skattekonto
-import libs.tid.Periode
 import libs.domene.skattekort.Forskuddstrekk
 import libs.domene.skattekort.ForskuddstrekkKode
 import libs.domene.skattekort.ForskuddstrekkType
@@ -364,13 +362,14 @@ class Skattemotor {
         val tabellNummer = requireNotNull(tabellkortPerioder.first().forskuddstrekk.trekktabell) { "Tabellkort mangler tabellnummer" }
         val totalGrunnlag = tabellkortPerioder.sumOf { it.skatteGrunnlag }
         if (totalGrunnlag <= ZERO) return
-        val (totalDager, partitionEkstraInfo) = tabellkortPerioder.beregnTabellkortDager()
+        val skatteDager = tabellkortPerioder.beregnTabellkortDager()
+        val partitionEkstraInfo: List<EkstraInfo> = tabellkortPerioder.samleEkstraInfo()
 
         tabellkortPerioder.map { it.scratchpad }.distinctBy { System.identityHashCode(it) }.forEach { scratchpad ->
             scratchpad.ekstraInfo.addAll(partitionEkstraInfo)
         }
 
-        val tabelltrekkBeregning = SkatteTabell.beregnTabellTrekk(tabellNummer, totalDager, totalGrunnlag)
+        val tabelltrekkBeregning = SkatteTabell.beregnTabellTrekk(tabellNummer, skatteDager, totalGrunnlag)
         val totalSkatt = tabelltrekkBeregning.trekkbeloep
 
         tabellkortPerioder
@@ -394,7 +393,7 @@ class Skattemotor {
                                     mapOf(
                                         "trekktabell" verdi tabellNummer,
                                         "trekkgrunnlag" verdi totalGrunnlag,
-                                        "skattedager" verdi totalDager,
+                                        "skattedager" verdi skatteDager,
                                         "totalSkatt" verdi totalSkatt,
                                         "skattegrunnlag" verdi periode.skatteGrunnlag,
                                         "lokalSkatt" verdi lokalSkatt,
@@ -641,42 +640,6 @@ class Skattemotor {
         scratchpad.beregninger.getOrPut(periode) { mutableListOf() }.add(-skattDelberegningslinje)
         if (beloep > ZERO) {
             scratchpad.kapasitetStyring.consumeSkatt(periode, beloep)
-        }
-    }
-}
-
-sealed interface TabellRegel {
-    object TomPeriode : TabellRegel {
-        override fun skattedager(periode: Periode.LukketPeriode): BigDecimal = BigDecimal.ZERO
-    }
-
-    fun skattedager(periode: Periode.LukketPeriode): BigDecimal
-
-    data class KalenderBasert(
-        val beloep: BigDecimal,
-    ) : TabellRegel {
-        override fun skattedager(periode: Periode.LukketPeriode) = periode.count().toBigDecimal()
-    }
-
-    data class TidligereUtbetaling(
-        val beloep: BigDecimal,
-    ) : TabellRegel {
-        override fun skattedager(periode: Periode.LukketPeriode) = BigDecimal.ZERO
-    }
-
-    data class VedtakssatsBasert(
-        val linjer: List<Ytelsessats>,
-    ) : TabellRegel {
-        override fun skattedager(periode: Periode.LukketPeriode): BigDecimal {
-            val sats = linjer.sumOf { it.sats }
-            val vedtakssats = linjer.sumOf { it.vedtakssats }
-            // OBS! Dette er regler gjenskapt fra hvordan dette gjøres i OppdragZ for å ha best mulig sammenlikning.
-            // Det er ikke nødvendigvis slik vi ønsker å gjøre det.
-            return sats.divide(
-                vedtakssats,
-                2,
-                RoundingMode.DOWN,
-            )
         }
     }
 }

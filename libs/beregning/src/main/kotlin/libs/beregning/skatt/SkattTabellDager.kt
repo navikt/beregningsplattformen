@@ -3,6 +3,7 @@ package libs.beregning.skatt
 import java.math.BigDecimal
 
 import kotlinx.serialization.Serializable
+
 import libs.beregning.beregningsmotor.verdiBeregnetDager
 
 @Serializable
@@ -14,7 +15,8 @@ enum class TabellkortPeriodetype {
                 .values
                 .map { perioderForPartition ->
                     perioderForPartition.fold(SkattTabellDagerPartition()) { partition, periode -> partition.leggTil(periode) }
-                }.sumOf { partition -> partition.beregnGrunnlag() }.verdiBeregnetDager()
+                }.sumOf { partition -> partition.beregnGrunnlag() }
+                .verdiBeregnetDager()
     },
     KALENDERBEREGNET {
         override fun beregnAntallDager(perioder: List<SkattTabellDagerPeriode>): Int = perioder.sumOf { it.antallKalenderdager }

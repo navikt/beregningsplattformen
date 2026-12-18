@@ -40,10 +40,25 @@ class TabellkortPeriodeTest :
             periode.tabellkortPeriodetype() shouldBe FagomraadeKode.AAP.tabellkortPeriodetype
             periode.tilSkattTabellDagerPerioder() shouldHaveSize 1
 
-            val (dager, ekstraInfo) = listOf(periode).beregnTabellkortDager()
+            val dager = listOf(periode).beregnTabellkortDager()
+            val ekstraInfo = listOf(periode).samleEkstraInfo()
 
             dager shouldBe 3
             ekstraInfo shouldHaveSize 1
+        }
+
+        test("To overlappende tabellkortperioder skal regnes riktig") {
+            val days =
+                (DatoIntervall("2026-05-05", "2026-05-08").hverdager.size * 100) / 100.0 +
+                    (DatoIntervall("2026-05-09", "2026-05-15").hverdager.size * (100 + 125)) / (100.0 + 200.0) +
+                    (DatoIntervall("2026-05-16", "2026-05-25").hverdager.size * (125)) / (200.0)
+
+            val verdiberegnetPeriode1 = tabellkortPeriode(FagomraadeKode.AAP, DatoIntervall("2026-05-05", "2026-05-15"), sats = "100", vedtakssats = "100")
+            val verdiberegnetPeriode2 = tabellkortPeriode(FagomraadeKode.DP, DatoIntervall("2026-05-09", "2026-05-25"), sats = "125", vedtakssats = "200")
+
+            val dager = listOf(verdiberegnetPeriode1, verdiberegnetPeriode2).beregnTabellkortDager()
+            val ekstraInfo = listOf(verdiberegnetPeriode1, verdiberegnetPeriode2).samleEkstraInfo()
+            dager shouldBe Math.round(days * 1.4).toInt()
         }
 
         test("kalenderberegnet should derive day count from tabellkort periode") {
@@ -52,7 +67,8 @@ class TabellkortPeriodeTest :
             periode.tabellkortPeriodetype() shouldBe FagomraadeKode.SP.tabellkortPeriodetype
             periode.tilSkattTabellDagerPerioder() shouldHaveSize 1
 
-            val (dager, ekstraInfo) = listOf(periode).beregnTabellkortDager()
+            val dager = listOf(periode).beregnTabellkortDager()
+            val ekstraInfo = listOf(periode).samleEkstraInfo()
 
             dager shouldBe 2
             ekstraInfo shouldHaveSize 0
@@ -62,9 +78,10 @@ class TabellkortPeriodeTest :
             val verdiberegnetPeriode = tabellkortPeriode(FagomraadeKode.AAP)
             val kalenderberegnetPeriode = tabellkortPeriode(FagomraadeKode.SP)
 
-            val (dager, ekstraInfo) = listOf(verdiberegnetPeriode, kalenderberegnetPeriode).beregnTabellkortDager()
+            val dager = listOf(verdiberegnetPeriode, kalenderberegnetPeriode).beregnTabellkortDager()
+            val ekstraInfo = listOf(verdiberegnetPeriode, kalenderberegnetPeriode).samleEkstraInfo()
 
-            dager shouldBe 5
+            dager shouldBe 2
             ekstraInfo shouldHaveSize 1
         }
 
@@ -121,7 +138,16 @@ class TabellkortPeriodeTest :
         }
     })
 
-private fun tabellkortPeriode(fagomraade: FagomraadeKode): TabellkortPeriode {
+private fun tabellkortPeriode(
+    fagomraade: FagomraadeKode,
+    periode: DatoIntervall =
+        DatoIntervall(
+            fom = LocalDate.parse("2026-01-05"),
+            tom = LocalDate.parse("2026-01-06"),
+        ),
+    sats: String = "100",
+    vedtakssats: String = "100",
+): TabellkortPeriode {
     val oppdrag =
         Oppdrag(
             id = OppdragId(1),
@@ -134,25 +160,21 @@ private fun tabellkortPeriode(fagomraade: FagomraadeKode): TabellkortPeriode {
                 Oppdragslinje(
                     linjeId = 1,
                     delytelseId = "1",
-                    sats = BigDecimal("100"),
+                    sats = BigDecimal(sats),
                     typeSats = TypeSats.DAG,
                     datoVedtakFom = LocalDate.parse("2026-01-05"),
                     vedtakId = "vedtak-1",
                     kodeKlasse = YtelseKlasseKode(kode = YtelseKlasseKodeRef("KLASSE"), beskrivelse = "Test", grunnlagSkatt = false, grunnlagTrekk = false, fagomraader = emptyList()),
                     bruker = "test",
                     tidspktReg = LocalDateTime.parse("2026-01-01T00:00:00"),
-                    vedtakssats = BigDecimal("100"),
+                    vedtakssats = BigDecimal(vedtakssats),
                 ),
             ),
         )
 
     val delperiode =
         OppdragDelperiode(
-            periode =
-                DatoIntervall(
-                    fom = LocalDate.parse("2026-01-05"),
-                    tom = LocalDate.parse("2026-01-06"),
-                ),
+            periode = periode,
             konto = "1234",
             gjelder = AktoerId(1),
             beregnet = LocalDateTime.parse("2026-01-01T00:00:00"),
