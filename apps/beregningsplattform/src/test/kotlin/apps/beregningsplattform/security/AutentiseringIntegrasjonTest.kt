@@ -7,7 +7,7 @@ import java.util.Base64
 import apps.beregningsplattform.config.installAzureAuthentication
 import apps.beregningsplattform.config.installContentNegotiation
 import apps.beregningsplattform.config.routingConfig
-import apps.beregningsplattform.skattekort.Skattekort
+import apps.beregningsplattform.skattekortmottak.Skattekortmottak
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.bearerAuth
@@ -28,7 +28,7 @@ private const val AUDIENCE = "skattekort-test"
 
 internal class AutentiseringIntegrasjonTest :
     FunSpec({
-        val skattekort = mockk<Skattekort>(relaxed = true)
+        val skattekortmottak = mockk<Skattekortmottak>(relaxed = true)
 
         fun setupTestApplication(
             config: TokenValidationConfig,
@@ -37,7 +37,7 @@ internal class AutentiseringIntegrasjonTest :
             application {
                 installContentNegotiation()
                 installAzureAuthentication(config)
-                routingConfig(skattekort)
+                routingConfig(skattekortmottak)
             }
             testblock()
         }
