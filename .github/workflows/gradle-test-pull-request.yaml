@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: true # Å avbryte kjøringer på pull requesten er trygt, siden vi ikke deployer noe.
 
 jobs:
-  finn-moduler:
+  finn-paavirkede-moduler:
+    name: Finn påvirkede moduler
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -43,14 +44,20 @@ jobs:
           MODULER=$(./gradlew -q paavirkedeModuler "--siden=origin/$GITHUB_BASE_REF" | tail -n1 | jq -c .alle)
           echo "Påvirkede moduler: $MODULER"
           echo "moduler=$MODULER" >> "$GITHUB_OUTPUT"
+          jq -r '
+            if . == [] then "Ingen påvirkede Gradle-moduler."
+            else "### Moduler som skal testes (\(length))", (.[] | "- `\(.)`")
+            end
+          ' <<< "$MODULER" >> "$GITHUB_STEP_SUMMARY"
 
-  test:
-    needs: finn-moduler
-    if: needs.finn-moduler.outputs.moduler != '[]'
+  test-modul:
+    name: Test ${{ matrix.modul }}
+    needs: finn-paavirkede-moduler
+    if: needs.finn-paavirkede-moduler.outputs.moduler != '[]'
     strategy:
       fail-fast: false
       matrix:
-        modul: ${{ fromJson(needs.finn-moduler.outputs.moduler) }}
+        modul: ${{ fromJson(needs.finn-paavirkede-moduler.outputs.moduler) }}
     permissions:
       contents: read
     uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5

@@ -21,7 +21,8 @@ concurrency:
   cancel-in-progress: false # Må la en påstartet deploy kjøre ferdig
 
 jobs:
-  finn-app:
+  finn-app-og-miljo:
+    name: Finn app og miljø
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -57,9 +58,9 @@ jobs:
           echo "App: $VALGT"
           echo "app=$VALGT" >> "$GITHUB_OUTPUT"
 
-  deploy:
-    name: Deploy ${{ inputs.app }}
-    needs: finn-app
+  deploy-app-til-miljo:
+    name: Deploy ${{ fromJson(needs.finn-app-og-miljo.outputs.app).navn }} til ${{ inputs.miljo }}
+    needs: finn-app-og-miljo
     permissions:
       contents: read
       id-token: write
@@ -67,8 +68,8 @@ jobs:
       deployments: write
     uses: $/.github/workflows/gradle-deploy-app.yaml
     with:
-      modul: ${{ fromJson(needs.finn-app.outputs.app).modul }}
-      katalog: ${{ fromJson(needs.finn-app.outputs.app).katalog }}
-      navn: ${{ fromJson(needs.finn-app.outputs.app).navn }}
-      testmiljoer: ${{ toJson(fromJson(needs.finn-app.outputs.app).testmiljoer) }}
-      prodmiljoer: ${{ toJson(fromJson(needs.finn-app.outputs.app).prodmiljoer) }}
+      modul: ${{ fromJson(needs.finn-app-og-miljo.outputs.app).modul }}
+      katalog: ${{ fromJson(needs.finn-app-og-miljo.outputs.app).katalog }}
+      navn: ${{ fromJson(needs.finn-app-og-miljo.outputs.app).navn }}
+      testmiljoer: ${{ toJson(fromJson(needs.finn-app-og-miljo.outputs.app).testmiljoer) }}
+      prodmiljoer: ${{ toJson(fromJson(needs.finn-app-og-miljo.outputs.app).prodmiljoer) }}

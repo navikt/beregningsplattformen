@@ -29,8 +29,8 @@ on:
 permissions: {}
 
 jobs:
-  bygg:
-    name: Bygg og test
+  bygg-og-test-med-gradle:
+    name: Bygg og test med Gradle
     permissions:
       contents: read
     uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
@@ -40,9 +40,9 @@ jobs:
       artifact-directory: ${{ inputs.katalog }}
       artifact-name: ${{ inputs.navn }}
 
-  bygg-image:
-    name: Bygg image
-    needs: bygg
+  bygg-og-publiser-docker-image:
+    name: Bygg og publiser Docker-image
+    needs: bygg-og-test-med-gradle
     permissions:
       contents: read
       id-token: write
@@ -54,9 +54,9 @@ jobs:
       image-suffix: ${{ inputs.navn }}
       artifact-name: ${{ inputs.navn }}
 
-  deploy-test:
-    name: Deploy ${{ matrix.miljo.cluster }}
-    needs: bygg-image
+  deploy-til-dev:
+    name: Deploy til dev (${{ matrix.miljo.cluster }})
+    needs: bygg-og-publiser-docker-image
     if: inputs.testmiljoer != '[]'
     strategy:
       fail-fast: false
@@ -71,17 +71,17 @@ jobs:
     with:
       cluster: ${{ matrix.miljo.cluster }}
       resource: ${{ matrix.miljo.naiseratorPath }}
-      image: ${{ needs.bygg-image.outputs.image }}
+      image: ${{ needs.bygg-og-publiser-docker-image.outputs.image }}
 
-  deploy-prod:
-    name: Deploy ${{ matrix.miljo.cluster }}
-    needs: [bygg-image, deploy-test]
-    # Kjører også når appen ikke har testmiljøer (deploy-test er da skipped), men aldri når et testmiljø feilet.
+  deploy-til-prod:
+    name: Deploy til prod (${{ matrix.miljo.cluster }})
+    needs: [bygg-og-publiser-docker-image, deploy-til-dev]
+    # Kjører også når appen ikke har testmiljøer (deploy-til-dev er da skipped), men aldri når et testmiljø feilet.
     if: >-
       !cancelled()
       && inputs.prodmiljoer != '[]'
-      && needs.bygg-image.result == 'success'
-      && (needs.deploy-test.result == 'success' || needs.deploy-test.result == 'skipped')
+      && needs.bygg-og-publiser-docker-image.result == 'success'
+      && (needs.deploy-til-dev.result == 'success' || needs.deploy-til-dev.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
@@ -95,4 +95,4 @@ jobs:
     with:
       cluster: ${{ matrix.miljo.cluster }}
       resource: ${{ matrix.miljo.naiseratorPath }}
-      image: ${{ needs.bygg-image.outputs.image }}
+      image: ${{ needs.bygg-og-publiser-docker-image.outputs.image }}

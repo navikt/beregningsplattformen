@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: false # Må la en påstartet deploy kjøre ferdig
 
 jobs:
-  finn-moduler:
+  finn-paavirkede-moduler:
+    name: Finn påvirkede moduler
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -49,15 +50,24 @@ jobs:
           echo "Påvirkede moduler: $(cat moduler.json)"
           echo "apper=$(jq -c .apper moduler.json)" >> "$GITHUB_OUTPUT"
           echo "resten=$(jq -c .resten moduler.json)" >> "$GITHUB_OUTPUT"
+          jq -r '
+            if .alle == [] then "Ingen påvirkede Gradle-moduler."
+            else
+              "### Planlagt bygg, test og deploy (\(.apper | length))",
+              (.apper[] | "- `\(.navn)` → \([.testmiljoer[], .prodmiljoer[]] | map(.cluster) | unique | join(", "))"),
+              "", "### Planlagte tester uten deploy (\(.resten | length))",
+              (.resten[] | "- `\(.)`")
+            end
+          ' moduler.json >> "$GITHUB_STEP_SUMMARY"
 
-  deploy:
+  deploy-app:
     name: Deploy ${{ matrix.app.navn }}
-    needs: finn-moduler
-    if: needs.finn-moduler.outputs.apper != '[]'
+    needs: finn-paavirkede-moduler
+    if: needs.finn-paavirkede-moduler.outputs.apper != '[]'
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJson(needs.finn-moduler.outputs.apper) }}
+        app: ${{ fromJson(needs.finn-paavirkede-moduler.outputs.apper) }}
     permissions:
       contents: read
       id-token: write
@@ -71,14 +81,14 @@ jobs:
       testmiljoer: ${{ toJson(matrix.app.testmiljoer) }}
       prodmiljoer: ${{ toJson(matrix.app.prodmiljoer) }}
 
-  test:
+  test-modul:
     name: Test ${{ matrix.modul }}
-    needs: finn-moduler
-    if: needs.finn-moduler.outputs.resten != '[]'
+    needs: finn-paavirkede-moduler
+    if: needs.finn-paavirkede-moduler.outputs.resten != '[]'
     strategy:
       fail-fast: false
       matrix:
-        modul: ${{ fromJson(needs.finn-moduler.outputs.resten) }}
+        modul: ${{ fromJson(needs.finn-paavirkede-moduler.outputs.resten) }}
     permissions:
       contents: read
     uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5

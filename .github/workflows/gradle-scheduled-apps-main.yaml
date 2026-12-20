@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: false # Må la en påstartet deploy kjøre ferdig
 
 jobs:
-  finn-apper:
+  finn-alle-apper-for-ukentlig-deploy:
+    name: Finn alle apper for ukentlig deploy
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -44,14 +45,14 @@ jobs:
           echo "Apper: $APPER"
           echo "apper=$APPER" >> "$GITHUB_OUTPUT"
 
-  deploy:
+  deploy-app:
     name: Deploy ${{ matrix.app.navn }}
-    needs: finn-apper
-    if: needs.finn-apper.outputs.apper != '[]'
+    needs: finn-alle-apper-for-ukentlig-deploy
+    if: needs.finn-alle-apper-for-ukentlig-deploy.outputs.apper != '[]'
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJson(needs.finn-apper.outputs.apper) }}
+        app: ${{ fromJson(needs.finn-alle-apper-for-ukentlig-deploy.outputs.apper) }}
     permissions:
       contents: read
       id-token: write
