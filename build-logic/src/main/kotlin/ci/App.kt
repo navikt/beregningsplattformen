@@ -41,30 +41,27 @@ internal data class App (
                 ?: apper.singleOrNull { it.navn.contains(navn) }
                 ?: return null // Ikke unikt nok navn/ fant ikke app
 
-            val testmiljø = app.testmiljøer.velg(miljø)
-            val prodmiljø = app.prodmiljøer.velg(miljø)
-
-            return when {
-                testmiljø != null && prodmiljø != null -> null // Ikke unikt nok miljønavn
-                testmiljø != null -> app.copy(testmiljøer = listOf(testmiljø), prodmiljøer = emptyList())
-                prodmiljø != null -> app.copy(testmiljøer = emptyList(), prodmiljøer = listOf(prodmiljø))
-                else -> null // Fant ikke miljø/ ikke unikt nok miljønavn
-            }
+            val valgt = (app.testmiljøer + app.prodmiljøer).velg(miljø) ?: return null
+            return app.copy(
+                testmiljøer = app.testmiljøer.filter { it == valgt },
+                prodmiljøer = app.prodmiljøer.filter { it == valgt },
+            )
         }
 
         private val Miljø.filnavn get() = naiseratorPath.substringAfterLast('/').substringBeforeLast('.')
-        private fun List<Miljø>.velg(miljø: String) = singleOrNull { it.filnavn == miljø } ?: singleOrNull { it.filnavn.contains(miljø) }
+        private fun List<Miljø>.velg(miljø: String) =
+            singleOrNull { it.filnavn == miljø } ?: singleOrNull { it.cluster == miljø || it.filnavn.contains(miljø) }
 
-        // Naiserator-filer heter <hva-som-helst>_<cluster>.yaml, for eksempel q1_dev-gcp.yaml.
+        private val naiserator = Regex("naiserator-(dev|prod)(?:-q[0-9]+)?")
+
         private fun miljøer(rot: Path, modulKatalog: Path): List<Miljø> {
             val naisKatalog = modulKatalog.resolve(".nais")
             if (!naisKatalog.exists()) return emptyList()
             return naisKatalog.listDirectoryEntries("*.yaml")
                 .mapNotNull { naiseratorPath ->
-                    val deler = naiseratorPath.nameWithoutExtension.split("_")
-                    if (deler.size != 2 || deler.any { it.isBlank() }) return@mapNotNull null
+                    val treff = naiserator.matchEntire(naiseratorPath.nameWithoutExtension) ?: return@mapNotNull null
                     Miljø(
-                        cluster = deler[1],
+                        cluster = "${treff.groupValues[1]}-gcp",
                         naiseratorPath = naiseratorPath.relativTil(rot),
                     )
                 }

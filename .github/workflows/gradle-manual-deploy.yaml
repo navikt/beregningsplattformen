@@ -10,7 +10,7 @@ on:
         required: true
         type: string
       miljo:
-        description: Miljøet, for eksempel dev-gcp. Holder at det er unikt.
+        description: Miljøet, for eksempel dev eller dev-q2. Må være unikt.
         required: true
         type: string
 

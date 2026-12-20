@@ -60,8 +60,8 @@ class PåvirkedeModulerPluginTest :
                 dependencies { implementation(project(":libs:beregning")) }
                 """.trimIndent(),
             )
-            rot.fil("apps/trekk/.nais/app_dev-gcp.yaml")
-            rot.fil("apps/trekk/.nais/app_prod-gcp.yaml")
+            rot.fil("apps/trekk/.nais/naiserator-dev.yaml")
+            rot.fil("apps/trekk/.nais/naiserator-prod.yaml")
             return rot
         }
 
@@ -88,8 +88,8 @@ class PåvirkedeModulerPluginTest :
             return påvirkedeModulerSiden(if (endretFil == null) "HEAD" else "HEAD~1")
         }
 
-        val testmiljø = mapOf("cluster" to "dev-gcp", "naiseratorPath" to "apps/trekk/.nais/app_dev-gcp.yaml")
-        val prodmiljø = mapOf("cluster" to "prod-gcp", "naiseratorPath" to "apps/trekk/.nais/app_prod-gcp.yaml")
+        val testmiljø = mapOf("cluster" to "dev-gcp", "naiseratorPath" to "apps/trekk/.nais/naiserator-dev.yaml")
+        val prodmiljø = mapOf("cluster" to "prod-gcp", "naiseratorPath" to "apps/trekk/.nais/naiserator-prod.yaml")
         val trekk =
             mapOf(
                 "modul" to ":apps:trekk",
@@ -198,7 +198,7 @@ class PåvirkedeModulerPluginTest :
         }
 
         test("appDeployConfig avviser miljønavn som treffer både test og prod") {
-            val resultat = prosjekt().gradle("appDeployConfig", "--app=trekk", "--miljo=gcp").buildAndFail()
+            val resultat = prosjekt().gradle("appDeployConfig", "--app=trekk", "--miljo=naiserator").buildAndFail()
             resultat.output shouldContain "Fant ingen unik app og ett unikt miljø"
         }
     })

@@ -1,4 +1,4 @@
-# Redeployer alle apper (moduler under :apps med <navn>_<cluster>.yaml i .nais) fra main ukentlig,
+# Redeployer alle Gradle-apper med Naiserator-filer i .nais fra main ukentlig,
 # slik at de får med oppdaterte baseimages og avhengigheter selv om koden ikke er endret.
 # Endrede moduler på main håndteres av gradle-push-main.yaml.
 name: "Redeployer alle apper på main"

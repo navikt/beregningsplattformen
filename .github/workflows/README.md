@@ -36,11 +36,11 @@ Med `--alle-apper` kommer alle apper med i `apper`, også de som ikke er endret.
 
 ## Apper
 
-En modul under `:apps` regnes som en app når `.nais`-katalogen har naiserator-filer som heter `<navn>_<cluster>.yaml`, for eksempel `q1_dev-gcp.yaml`. Moduler uten slike filer testes, men deployes ikke.
+Gradle deployer moduler under `:apps` som har Naiserator-filer i `.nais`. `naiserator-dev.yaml` går til `dev-gcp` og `naiserator-prod.yaml` til `prod-gcp`. Gradle tester moduler uten slike filer, men deployer dem ikke.
 
-Man kan ha flere naiserator-filer for samme app & cluster, for eksempel `q1_dev-gcp.yaml` og `q2_dev-gcp.yaml`. Da deployes appen til begge miljøene.
+For flere miljøer i samme cluster kan du legge til `-q` og et tall før `.yaml`. For eksempel går både `naiserator-dev-q1.yaml` og `naiserator-dev-q2.yaml` til `dev-gcp`.
 
-Hver fil blir ett miljø. Clustere som starter med `prod` er prodmiljøer, de andre er testmiljøer. 
+Ved manuell deploy kan du oppgi filnavnet uten `.yaml`, en unik del av navnet eller clusternavnet hvis det finnes ett miljø i clusteret.
 
 `gradle-deploy-app.yaml` deployer først alle testmiljøene. Prodmiljøene deployes bare hvis ingen testmiljøer feilet, eller hvis appen ikke har noen.
 
@@ -115,7 +115,7 @@ zizmor .github/workflows/
 ./gradlew -q paavirkedeModuler
 
 # Finne app deploy config
-./gradlew -q appDeployConfig --app=mottak --miljo=dev-gcp
+./gradlew -q appDeployConfig --app=trekk --miljo=dev
 
 # Testene for build-logic
 ./gradlew :build-logic:test

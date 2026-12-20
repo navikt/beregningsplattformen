@@ -26,12 +26,11 @@ class AppTest :
                 ":libs:beregning" to "libs/beregning",
             )
 
-        test("clustere som starter med prod blir prodmiljøer, de andre testmiljøer, underkataloger ignoreres") {
-            fil("apps/beregningsplattform/.nais/app_prod-gcp.yaml")
-            fil("apps/beregningsplattform/.nais/app_prod-fss.yaml")
-            fil("apps/beregningsplattform/.nais/app_dev-gcp.yaml")
-            fil("apps/beregningsplattform/.nais/test/app_test-gcp.yaml")
-            fil("apps/beregningsplattform/.nais/app_dev-fss.json")
+        test("dev og prod får riktig cluster, underkataloger og andre filtyper ignoreres") {
+            fil("apps/beregningsplattform/.nais/naiserator-prod.yaml")
+            fil("apps/beregningsplattform/.nais/naiserator-dev.yaml")
+            fil("apps/beregningsplattform/.nais/test/naiserator-dev-q1.yaml")
+            fil("apps/beregningsplattform/.nais/naiserator-dev-q2.json")
 
             setOf(":apps:beregningsplattform").apper(rot, kataloger) shouldBe
                 listOf(
@@ -39,34 +38,25 @@ class AppTest :
                         ":apps:beregningsplattform",
                         "apps/beregningsplattform",
                         "beregningsplattform",
-                        testmiljøer = listOf(Miljø("dev-gcp", "apps/beregningsplattform/.nais/app_dev-gcp.yaml")),
-                        prodmiljøer =
-                            listOf(
-                                Miljø("prod-fss", "apps/beregningsplattform/.nais/app_prod-fss.yaml"),
-                                Miljø("prod-gcp", "apps/beregningsplattform/.nais/app_prod-gcp.yaml"),
-                            ),
+                        testmiljøer = listOf(Miljø("dev-gcp", "apps/beregningsplattform/.nais/naiserator-dev.yaml")),
+                        prodmiljøer = listOf(Miljø("prod-gcp", "apps/beregningsplattform/.nais/naiserator-prod.yaml")),
                     ),
                 )
         }
 
-        test("bare filer med nøyaktig én _ og ikke-blanke deler er naiserator-filer") {
-            fil("apps/beregningsplattform/.nais/q1_dev-fss.yaml")
-            fil("apps/beregningsplattform/.nais/q2_dev-fss.yaml")
-            fil("apps/beregningsplattform/.nais/naiserator-dev.yaml")
-            fil("apps/beregningsplattform/.nais/a_b_dev-gcp.yaml")
-            fil("apps/beregningsplattform/.nais/_dev-gcp.yaml")
-            fil("apps/beregningsplattform/.nais/app_.yaml")
-            fil("apps/beregningsplattform/.nais/ _dev-gcp.yaml")
+        test("flere q-miljøer kan bruke samme cluster") {
+            fil("apps/beregningsplattform/.nais/naiserator-dev-q1.yaml")
+            fil("apps/beregningsplattform/.nais/naiserator-dev-q2.yaml")
 
             setOf(":apps:beregningsplattform").apper(rot, kataloger).single().testmiljøer shouldBe
                 listOf(
-                    Miljø("dev-fss", "apps/beregningsplattform/.nais/q1_dev-fss.yaml"),
-                    Miljø("dev-fss", "apps/beregningsplattform/.nais/q2_dev-fss.yaml"),
+                    Miljø("dev-gcp", "apps/beregningsplattform/.nais/naiserator-dev-q1.yaml"),
+                    Miljø("dev-gcp", "apps/beregningsplattform/.nais/naiserator-dev-q2.yaml"),
                 )
         }
 
         test("navn er modulstien uten :apps: med bindestrek, katalog er relativ til roten") {
-            fil("apps/lab/backend/.nais/lab-backend_dev-gcp.yaml")
+            fil("apps/lab/backend/.nais/naiserator-dev.yaml")
 
             setOf(":apps:lab:backend").apper(rot, mapOf(":apps:lab:backend" to "apps/lab/backend")) shouldBe
                 listOf(
@@ -74,7 +64,7 @@ class AppTest :
                         ":apps:lab:backend",
                         "apps/lab/backend",
                         "lab-backend",
-                        testmiljøer = listOf(Miljø("dev-gcp", "apps/lab/backend/.nais/lab-backend_dev-gcp.yaml")),
+                        testmiljøer = listOf(Miljø("dev-gcp", "apps/lab/backend/.nais/naiserator-dev.yaml")),
                         prodmiljøer = emptyList(),
                     ),
                 )
@@ -84,12 +74,16 @@ class AppTest :
             fil("apps/backend/build.gradle.kts")
             fil("apps/backend/.nais/Dockerfile")
             fil("apps/backend/.nais/alerts.yaml")
+            fil("apps/backend/.nais/naiserator_prod-gcp.yaml")
+            fil("apps/backend/.nais/naiserator-test.yaml")
+            fil("apps/backend/.nais/naiserator-dev-q.yaml")
+            fil("apps/backend/.nais/naiserator-prod-backup.yaml")
 
             setOf(":apps:backend").apper(rot, kataloger).shouldBeEmpty()
         }
 
         test("moduler utenfor :apps tas ikke med") {
-            fil("libs/beregning/.nais/app_dev-gcp.yaml")
+            fil("libs/beregning/.nais/naiserator-dev.yaml")
 
             setOf(":libs:beregning").apper(rot, kataloger).shouldBeEmpty()
         }
@@ -99,11 +93,11 @@ class AppTest :
             val alleKataloger = kataloger + (":apps:lab:backend" to "apps/lab/backend")
 
             fun naisFiler() {
-                fil("apps/beregningsplattform/.nais/q1_dev-fss.yaml")
-                fil("apps/beregningsplattform/.nais/q2_dev-fss.yaml")
-                fil("apps/beregningsplattform/.nais/app_prod-fss.yaml")
-                fil("apps/backend/.nais/app_dev-gcp.yaml")
-                fil("apps/lab/backend/.nais/app_dev-gcp.yaml")
+                fil("apps/beregningsplattform/.nais/naiserator-dev-q1.yaml")
+                fil("apps/beregningsplattform/.nais/naiserator-dev-q2.yaml")
+                fil("apps/beregningsplattform/.nais/naiserator-prod.yaml")
+                fil("apps/backend/.nais/naiserator-dev.yaml")
+                fil("apps/lab/backend/.nais/naiserator-dev.yaml")
             }
 
             test("gir appen med bare testmiljøet som matcher") {
@@ -113,7 +107,7 @@ class AppTest :
                         ":apps:beregningsplattform",
                         "apps/beregningsplattform",
                         "beregningsplattform",
-                        testmiljøer = listOf(Miljø("dev-fss", "apps/beregningsplattform/.nais/q1_dev-fss.yaml")),
+                        testmiljøer = listOf(Miljø("dev-gcp", "apps/beregningsplattform/.nais/naiserator-dev-q1.yaml")),
                         prodmiljøer = emptyList(),
                     )
             }
@@ -126,7 +120,7 @@ class AppTest :
                         "apps/beregningsplattform",
                         "beregningsplattform",
                         testmiljøer = emptyList(),
-                        prodmiljøer = listOf(Miljø("prod-fss", "apps/beregningsplattform/.nais/app_prod-fss.yaml")),
+                        prodmiljøer = listOf(Miljø("prod-gcp", "apps/beregningsplattform/.nais/naiserator-prod.yaml")),
                     )
             }
 
@@ -147,32 +141,40 @@ class AppTest :
                         ":apps:backend",
                         "apps/backend",
                         "backend",
-                        testmiljøer = listOf(Miljø("dev-gcp", "apps/backend/.nais/app_dev-gcp.yaml")),
+                        testmiljøer = listOf(Miljø("dev-gcp", "apps/backend/.nais/naiserator-dev.yaml")),
                         prodmiljøer = emptyList(),
                     )
             }
 
             test("null når miljøet ikke finnes") {
                 naisFiler()
-                moduler.app(rot, alleKataloger, navn = "beregningsplattform", miljø = "dev-gcp").shouldBeNull()
+                moduler.app(rot, alleKataloger, navn = "beregningsplattform", miljø = "q3").shouldBeNull()
+            }
+
+            test("clusternavn velger et unikt miljø ved manuell deploy") {
+                naisFiler()
+                moduler.app(rot, alleKataloger, navn = "backend", miljø = "dev-gcp")?.testmiljøer shouldBe
+                    listOf(Miljø("dev-gcp", "apps/backend/.nais/naiserator-dev.yaml"))
+                moduler.app(rot, alleKataloger, navn = "beregningsplattform", miljø = "prod-gcp")?.prodmiljøer shouldBe
+                    listOf(Miljø("prod-gcp", "apps/beregningsplattform/.nais/naiserator-prod.yaml"))
             }
 
             test("null når miljøet matcher flere testmiljøer") {
                 naisFiler()
-                moduler.app(rot, alleKataloger, navn = "beregningsplattform", miljø = "dev-fss").shouldBeNull()
+                moduler.app(rot, alleKataloger, navn = "beregningsplattform", miljø = "dev-gcp").shouldBeNull()
             }
 
             test("eksakt filnavn velges selv om det også er en del av et annet filnavn") {
                 naisFiler()
-                fil("apps/beregningsplattform/.nais/q1_dev-fss-2.yaml")
+                fil("apps/beregningsplattform/.nais/naiserator-dev-q10.yaml")
 
-                moduler.app(rot, alleKataloger, navn = "beregningsplattform", miljø = "q1_dev-fss")?.testmiljøer shouldBe
-                    listOf(Miljø("dev-fss", "apps/beregningsplattform/.nais/q1_dev-fss.yaml"))
+                moduler.app(rot, alleKataloger, navn = "beregningsplattform", miljø = "naiserator-dev-q1")?.testmiljøer shouldBe
+                    listOf(Miljø("dev-gcp", "apps/beregningsplattform/.nais/naiserator-dev-q1.yaml"))
             }
 
             test("null når miljøet matcher både et testmiljø og et prodmiljø") {
                 naisFiler()
-                fil("apps/beregningsplattform/.nais/q1_prod-fss.yaml")
+                fil("apps/beregningsplattform/.nais/naiserator-prod-q1.yaml")
 
                 moduler.app(rot, alleKataloger, navn = "beregningsplattform", miljø = "q1").shouldBeNull()
             }

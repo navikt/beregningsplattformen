@@ -1,5 +1,5 @@
 # Finner Gradle-modulene som er endret i pushen til main (siden `github.event.before`) med `./gradlew paavirkedeModuler`, og
-# - deployer apper (moduler under :apps med <navn>_<cluster>.yaml i .nais) via gradle-deploy-app.yaml
+# - deployer apper med Naiserator-filer i .nais via gradle-deploy-app.yaml
 # - kjører `:test` på resten
 # Alle apper redeployes ukentlig av gradle-scheduled-apps-main.yaml.
 name: "Deployer og tester påvirkede Gradle-moduler på main"
