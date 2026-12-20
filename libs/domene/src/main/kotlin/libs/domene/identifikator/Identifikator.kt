@@ -1,4 +1,4 @@
-package domene.identifikator
+package libs.domene.identifikator
 
 /**
  * Rollene gjenspeiler hva vi forventer at fagsystemene sender inn til

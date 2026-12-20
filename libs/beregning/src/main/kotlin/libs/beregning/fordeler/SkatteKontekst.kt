@@ -2,9 +2,9 @@ package libs.beregning.fordeler
 
 import kotlinx.serialization.Serializable
 
-import domene.skattekort.ForskuddstrekkKode
-import domene.skattekort.Skattekort
 import libs.beregning.trekk.Faggruppe
+import libs.domene.skattekort.ForskuddstrekkKode
+import libs.domene.skattekort.Skattekort
 
 @Serializable
 data class SkatteKontekst(

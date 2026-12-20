@@ -8,7 +8,7 @@ import java.time.ZoneId
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortBestillingRepository
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortRepository
 import apps.beregningsplattform.skattekortmottak.intern.validerPersonidentOgAar
-import domene.identifikator.Personidentifikator
+import libs.domene.identifikator.Personidentifikator
 import org.jdbi.v3.core.Handle
 
 private val SKATTEKORT_TIDSSONE: ZoneId = ZoneId.of("Europe/Oslo")

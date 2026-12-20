@@ -5,10 +5,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 import apps.lab.backend.beregning.Feilmelding.feilResponse
-import domene.identifikator.Personidentifikator
-import domene.skattekort.Forskuddstrekk
-import domene.skattekort.ForskuddstrekkType
-import domene.skattekort.Skattekort
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -17,6 +13,10 @@ import io.ktor.server.routing.route
 import libs.beregning.fordeler.SkatteKontekst
 import libs.beregningsflyt.Beregningsflyt
 import libs.beregningsflyt.Beregningsgrunnlag
+import libs.domene.identifikator.Personidentifikator
+import libs.domene.skattekort.Forskuddstrekk
+import libs.domene.skattekort.ForskuddstrekkType
+import libs.domene.skattekort.Skattekort
 import libs.oppdrag.Oppdragstidslinje
 import libs.tid.Periode
 

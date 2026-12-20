@@ -1,6 +1,6 @@
 package libs.beregningsflyt
 
-import domene.identifikator.UtbetalesTil
+import libs.domene.identifikator.UtbetalesTil
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId

@@ -20,12 +20,12 @@ import apps.beregningsplattform.skattekortmottak.SkattekortInternalService
 import apps.beregningsplattform.skattekortmottak.Skattekortmottak
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
-import domene.stormaskinberegning.Beregningsdata
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.application.log
+import libs.domene.stormaskinberegning.Beregningsdata
 import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
 import libs.jdbc.isHealthy

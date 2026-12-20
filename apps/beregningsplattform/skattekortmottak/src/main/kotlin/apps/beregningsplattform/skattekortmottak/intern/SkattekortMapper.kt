@@ -2,12 +2,12 @@ package apps.beregningsplattform.skattekortmottak.intern
 
 import java.math.BigDecimal
 
-import domene.skattekort.Forskuddstrekk
-import domene.skattekort.ForskuddstrekkKode
-import domene.skattekort.ForskuddstrekkType
-import domene.skattekort.ResultatForSkattekort
-import domene.skattekort.Skattekort
-import domene.skattekort.Tilleggsopplysning
+import libs.domene.skattekort.Forskuddstrekk
+import libs.domene.skattekort.ForskuddstrekkKode
+import libs.domene.skattekort.ForskuddstrekkType
+import libs.domene.skattekort.ResultatForSkattekort
+import libs.domene.skattekort.Skattekort
+import libs.domene.skattekort.Tilleggsopplysning
 
 internal fun SkattekortBestillingResponse.toSkattekort(): Skattekort =
     Skattekort(

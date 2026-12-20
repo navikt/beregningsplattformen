@@ -4,11 +4,11 @@ import java.time.LocalDate
 import java.time.Year
 import java.util.UUID
 
-import domene.identifikator.Personidentifikator
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.Opplysninger
 import libs.tid.DefaultTidslinjesamling

@@ -6,13 +6,13 @@ import java.time.Year
 import java.time.ZoneId
 
 import apps.beregningsplattform.skattekortmottak.SkattekortInternalService
-import domene.identifikator.Personidentifikator
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.extensions.time.withConstantNow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import libs.domene.identifikator.Personidentifikator
 
 private val oslo = ZoneId.of("Europe/Oslo")
 

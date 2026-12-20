@@ -2,9 +2,9 @@ package libs.oppdrag.intern
 
 import java.time.LocalDate
 
-import domene.identifikator.Gjelder
-import domene.identifikator.RefunderesTil
-import domene.identifikator.UtbetalesTil
+import libs.domene.identifikator.Gjelder
+import libs.domene.identifikator.RefunderesTil
+import libs.domene.identifikator.UtbetalesTil
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.BehandlendeEnhet
 import libs.oppdrag.Bostedsenhet

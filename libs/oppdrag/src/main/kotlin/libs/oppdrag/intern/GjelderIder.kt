@@ -1,6 +1,6 @@
 package libs.oppdrag.intern
 
-import domene.identifikator.Personidentifikator
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.xml.Oppdrag110
 import libs.tid.Periode
 import libs.tid.Tidslinje

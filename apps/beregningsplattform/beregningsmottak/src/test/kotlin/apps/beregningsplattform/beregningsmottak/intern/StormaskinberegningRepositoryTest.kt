@@ -5,13 +5,13 @@ import java.time.Instant
 import java.time.LocalDateTime
 
 import com.zaxxer.hikari.HikariDataSource
-import domene.stormaskinberegning.Beregningsdata
-import domene.stormaskinberegning.Detaljer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import libs.domene.stormaskinberegning.Beregningsdata
+import libs.domene.stormaskinberegning.Detaljer
 import libs.jdbc.Jdbc
 import libs.jdbc.JdbcConfig
 import libs.jdbc.migrate

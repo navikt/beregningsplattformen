@@ -7,15 +7,15 @@ import java.time.OffsetDateTime
 import java.time.Year
 import java.time.ZoneOffset
 
-import domene.identifikator.Personidentifikator
-import domene.skattekort.Forskuddstrekk
-import domene.skattekort.ForskuddstrekkId
-import domene.skattekort.ForskuddstrekkKode
-import domene.skattekort.ForskuddstrekkType
-import domene.skattekort.ResultatForSkattekort
-import domene.skattekort.Skattekort
-import domene.skattekort.SkattekortId
-import domene.skattekort.Tilleggsopplysning
+import libs.domene.identifikator.Personidentifikator
+import libs.domene.skattekort.Forskuddstrekk
+import libs.domene.skattekort.ForskuddstrekkId
+import libs.domene.skattekort.ForskuddstrekkKode
+import libs.domene.skattekort.ForskuddstrekkType
+import libs.domene.skattekort.ResultatForSkattekort
+import libs.domene.skattekort.Skattekort
+import libs.domene.skattekort.SkattekortId
+import libs.domene.skattekort.Tilleggsopplysning
 import libs.kotlinx.KotlinxJson
 import org.jdbi.v3.core.Handle
 

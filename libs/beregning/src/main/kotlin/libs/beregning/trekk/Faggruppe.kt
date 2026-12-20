@@ -2,8 +2,8 @@ package libs.beregning.trekk
 
 import kotlinx.serialization.Serializable
 
-import domene.skattekort.ForskuddstrekkKode
 import libs.beregning.BigDecimalJson
+import libs.domene.skattekort.ForskuddstrekkKode
 
 @Serializable
 enum class Faggruppe(

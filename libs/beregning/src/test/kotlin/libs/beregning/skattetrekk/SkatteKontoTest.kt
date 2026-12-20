@@ -1,10 +1,10 @@
 package libs.beregning.skattetrekk
 
-import domene.skattekort.Skattekort
-import domene.skattekort.Tilleggsopplysning
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import libs.domene.skattekort.Skattekort
+import libs.domene.skattekort.Tilleggsopplysning
 
 class SkatteKontoTest :
     FunSpec({

@@ -4,11 +4,11 @@ import java.time.Instant
 import java.time.Year
 
 import com.zaxxer.hikari.HikariDataSource
-import domene.identifikator.Personidentifikator
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Oppdrag
 import org.flywaydb.core.Flyway
 import org.jdbi.v3.core.Handle

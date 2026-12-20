@@ -1,6 +1,6 @@
 package libs.oppdrag.intern
 
-import domene.identifikator.UtbetalesTil
+import libs.domene.identifikator.UtbetalesTil
 import libs.tid.Periode
 import libs.tid.Tidslinje
 

@@ -5,11 +5,6 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-import domene.skattekort.Forskuddstrekk
-import domene.skattekort.ForskuddstrekkKode
-import domene.skattekort.ForskuddstrekkType
-import domene.skattekort.Skattekort
-import domene.skattekort.Tilleggsopplysning
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSingleElement
 import io.kotest.matchers.collections.shouldHaveSize
@@ -40,6 +35,11 @@ import libs.beregning.trekk.Faggruppe
 import libs.beregning.trekk.FagomraadeKode
 import libs.beregning.trekk.TrekkAlternativ
 import libs.beregning.trekk.Trekkvedtak
+import libs.domene.skattekort.Forskuddstrekk
+import libs.domene.skattekort.ForskuddstrekkKode
+import libs.domene.skattekort.ForskuddstrekkType
+import libs.domene.skattekort.Skattekort
+import libs.domene.skattekort.Tilleggsopplysning
 
 class SkattemotorTest :
     FunSpec({

@@ -1,4 +1,4 @@
-package domene.identifikator
+package libs.domene.identifikator
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe

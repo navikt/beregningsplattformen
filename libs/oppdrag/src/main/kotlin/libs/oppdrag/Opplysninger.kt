@@ -4,9 +4,9 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 
-import domene.identifikator.Gjelder
-import domene.identifikator.RefunderesTil
-import domene.identifikator.UtbetalesTil
+import libs.domene.identifikator.Gjelder
+import libs.domene.identifikator.RefunderesTil
+import libs.domene.identifikator.UtbetalesTil
 
 sealed interface Skyldner
 

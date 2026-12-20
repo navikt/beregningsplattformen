@@ -9,8 +9,8 @@ import apps.beregningsplattform.oppdragsmottak.intern.OppdragsmottakRepository
 import apps.beregningsplattform.oppdragsmottak.intern.UgyldigOppdragLoggeLytter
 import apps.beregningsplattform.oppdragsmottak.intern.opprettOppdragslagrer
 import apps.beregningsplattform.oppdragsmottak.intern.somIntern
-import domene.identifikator.Personidentifikator
 import io.micrometer.core.instrument.MeterRegistry
+import libs.domene.identifikator.Personidentifikator
 import libs.log.open
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId

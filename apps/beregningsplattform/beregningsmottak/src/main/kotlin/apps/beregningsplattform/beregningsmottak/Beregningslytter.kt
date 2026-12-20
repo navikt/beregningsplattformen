@@ -1,6 +1,6 @@
 package apps.beregningsplattform.beregningsmottak
 
-import domene.stormaskinberegning.Beregningsdata
+import libs.domene.stormaskinberegning.Beregningsdata
 
 interface Beregningslytter {
     fun nyBeregning(beregning: Beregningsdata)

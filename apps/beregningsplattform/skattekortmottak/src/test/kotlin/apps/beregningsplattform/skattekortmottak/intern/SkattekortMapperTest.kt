@@ -5,12 +5,12 @@ import java.time.LocalDate
 
 import apps.beregningsplattform.skattekortmottak.TestUtil
 import apps.beregningsplattform.skattekortmottak.TestUtil.readFromResource
-import domene.skattekort.ForskuddstrekkKode
-import domene.skattekort.ForskuddstrekkType
-import domene.skattekort.Tilleggsopplysning
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import libs.domene.skattekort.ForskuddstrekkKode
+import libs.domene.skattekort.ForskuddstrekkType
+import libs.domene.skattekort.Tilleggsopplysning
 import libs.kotlinx.KotlinxJson
 
 internal class SkattekortMapperTest :

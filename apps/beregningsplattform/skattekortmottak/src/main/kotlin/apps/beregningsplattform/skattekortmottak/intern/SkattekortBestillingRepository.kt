@@ -2,7 +2,7 @@ package apps.beregningsplattform.skattekortmottak.intern
 
 import java.time.Year
 
-import domene.identifikator.Personidentifikator
+import libs.domene.identifikator.Personidentifikator
 import org.jdbi.v3.core.Handle
 
 internal object SkattekortBestillingRepository {

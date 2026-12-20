@@ -8,8 +8,8 @@ import java.util.UUID
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
-import domene.identifikator.Organisasjonsnummer
-import domene.identifikator.Personidentifikator
+import libs.domene.identifikator.Organisasjonsnummer
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.Oppdragstidslinje
 import libs.oppdrag.Opplysning

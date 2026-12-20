@@ -4,8 +4,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 
-import domene.identifikator.Organisasjonsnummer
-import domene.identifikator.Personidentifikator
 import libs.beregning.Beregning
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType
@@ -36,6 +34,8 @@ import libs.beregning.trekk.Trekkperiode
 import libs.beregning.trekk.Trekkvedtak
 import libs.beregning.trekk.TrekkvedtakId
 import libs.beregningsflyt.Avventinger.medAvventing
+import libs.domene.identifikator.Organisasjonsnummer
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Opplysninger
 import libs.tid.Periode
 

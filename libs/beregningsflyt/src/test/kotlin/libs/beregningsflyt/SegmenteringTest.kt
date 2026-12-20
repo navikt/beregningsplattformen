@@ -1,11 +1,11 @@
 package libs.beregningsflyt
 
-import domene.identifikator.Personidentifikator
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
 import libs.beregningsflyt.testhjelpere.oppdragstidslinje
 import libs.beregningsflyt.testhjelpere.opplysninger
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.Kidnummer
 import libs.tid.april

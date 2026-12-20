@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.Year
 import java.time.ZoneId
 
-import domene.identifikator.Personidentifikator
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Oppdrag
 import org.jdbi.v3.core.Handle
 

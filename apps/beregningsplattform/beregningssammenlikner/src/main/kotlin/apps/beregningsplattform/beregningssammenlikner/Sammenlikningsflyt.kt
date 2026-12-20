@@ -3,11 +3,11 @@ package apps.beregningsplattform.beregningssammenlikner
 import java.math.BigDecimal
 import java.time.LocalDate
 
-import domene.stormaskinberegning.Beregningsdata
 import libs.beregning.DelberegningType
 import libs.beregning.fordeler.SkatteKontekst
 import libs.beregningsflyt.Beregningsflyt
 import libs.beregningsflyt.Beregningsgrunnlag
+import libs.domene.stormaskinberegning.Beregningsdata
 import libs.log.open
 import libs.log.sensitive
 import libs.oppdrag.OppdragId

@@ -2,9 +2,9 @@ package libs.oppdrag.intern
 
 import java.util.UUID
 
-import domene.identifikator.Organisasjonsnummer
-import domene.identifikator.Personidentifikator
 import io.kotest.core.spec.style.FunSpec
+import libs.domene.identifikator.Organisasjonsnummer
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Oppdragstidslinje
 import libs.oppdrag.hjelpefunksjoner.linje
 import libs.oppdrag.hjelpefunksjoner.oppdragstidslinje

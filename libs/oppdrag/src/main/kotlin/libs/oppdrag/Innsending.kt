@@ -1,6 +1,6 @@
 package libs.oppdrag
 
-import domene.identifikator.Gjelder
+import libs.domene.identifikator.Gjelder
 import libs.oppdrag.Oppdrag.Metrikk
 import libs.oppdrag.intern.FraXmlFormat
 import libs.oppdrag.intern.mapVerdi

@@ -11,7 +11,6 @@ import java.time.YearMonth
 import kotlin.collections.contains
 import kotlin.collections.map
 
-import domene.skattekort.Skattekort
 import libs.beregning.Beregning
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType.YTELSE
@@ -19,6 +18,7 @@ import libs.beregning.oppdrag.OppdragId
 import libs.beregning.trekk.SatsType
 import libs.beregning.trekk.Trekkperiode
 import libs.beregning.trekk.Trekkvedtak
+import libs.domene.skattekort.Skattekort
 import libs.oppdrag.Opplysninger
 import libs.tid.Periode
 import libs.tid.Tidslinje

@@ -2,8 +2,8 @@ package libs.beregningsflyt.testhjelpere
 
 import java.math.BigDecimal
 
-import domene.identifikator.Personidentifikator
-import domene.identifikator.UtbetalesTil
+import libs.domene.identifikator.Personidentifikator
+import libs.domene.identifikator.UtbetalesTil
 import libs.oppdrag.Avventingsårsak
 import libs.oppdrag.BrukKjøreplan
 import libs.oppdrag.DelytelseId

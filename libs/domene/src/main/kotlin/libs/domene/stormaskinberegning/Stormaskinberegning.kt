@@ -1,4 +1,4 @@
-package domene.stormaskinberegning
+package libs.domene.stormaskinberegning
 
 import java.math.BigDecimal
 import java.time.LocalDate

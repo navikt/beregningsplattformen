@@ -8,8 +8,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonTransformingSerializer
 
-import domene.stormaskinberegning.Beregningsdata
-import domene.stormaskinberegning.Korrigeringsdata
+import libs.domene.stormaskinberegning.Beregningsdata
+import libs.domene.stormaskinberegning.Korrigeringsdata
 
 @Serializable
 internal data class StormaskinberegningsMelding(

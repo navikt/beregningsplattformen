@@ -1,6 +1,6 @@
 package libs.oppdrag.intern
 
-import domene.identifikator.RefunderesTil
+import libs.domene.identifikator.RefunderesTil
 import libs.tid.Periode
 import libs.tid.Tidslinje
 

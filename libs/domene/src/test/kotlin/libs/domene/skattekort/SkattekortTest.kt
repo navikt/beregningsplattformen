@@ -1,4 +1,4 @@
-package domene.skattekort
+package libs.domene.skattekort
 
 import java.time.LocalDateTime
 

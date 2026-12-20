@@ -3,7 +3,7 @@ package apps.beregningsplattform.oppdragsmottak.intern
 import java.time.Year
 import java.util.UUID
 
-import domene.identifikator.Personidentifikator
+import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Opplysninger
 import libs.tid.Periode
 import libs.tid.Tidslinjesamling

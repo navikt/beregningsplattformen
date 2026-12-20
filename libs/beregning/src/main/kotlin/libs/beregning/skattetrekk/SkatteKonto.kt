@@ -1,7 +1,7 @@
 package libs.beregning.skattetrekk
 
-import domene.skattekort.Skattekort
-import domene.skattekort.Tilleggsopplysning
+import libs.domene.skattekort.Skattekort
+import libs.domene.skattekort.Tilleggsopplysning
 
 fun Skattekort.skattekonto(): SkatteKonto = SkatteKonto.from(tilleggsopplysning)
 

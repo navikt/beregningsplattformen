@@ -1,6 +1,6 @@
 plugins {
     id("kotlin-conventions")
-    kotlin("plugin.serialization")
+    alias(libs.plugins.kotlin.serialization)
     `java-library`
 }
 

@@ -4,10 +4,6 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-import domene.skattekort.Forskuddstrekk
-import domene.skattekort.ForskuddstrekkKode
-import domene.skattekort.ForskuddstrekkType
-import domene.skattekort.Skattekort
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import libs.beregning.DatoIntervall
@@ -18,6 +14,10 @@ import libs.beregning.beregningsmotor.Trekkmotor
 import libs.beregning.beregningsmotor.Ytelsesmotor
 import libs.beregning.testFordelingInput
 import libs.beregning.trekk.Faggruppe
+import libs.domene.skattekort.Forskuddstrekk
+import libs.domene.skattekort.ForskuddstrekkKode
+import libs.domene.skattekort.ForskuddstrekkType
+import libs.domene.skattekort.Skattekort
 
 class BeregningsFordelerSkattekortTest :
     FunSpec({

@@ -2,7 +2,7 @@ package apps.beregningsplattform.beregningsmottak.intern
 
 import java.time.Instant
 
-import domene.stormaskinberegning.Beregningsdata
+import libs.domene.stormaskinberegning.Beregningsdata
 import libs.kotlinx.KotlinxJson
 import org.jdbi.v3.core.Handle
 

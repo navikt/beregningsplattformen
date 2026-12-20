@@ -1,4 +1,4 @@
-package domene.skattekort
+package libs.domene.skattekort
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

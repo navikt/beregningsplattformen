@@ -7,12 +7,12 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-import domene.identifikator.Personidentifikator
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import libs.domene.identifikator.Personidentifikator
 import org.jdbi.v3.core.statement.UnableToExecuteStatementException
 
 class SkattekortBestillingRepositoryTest :
