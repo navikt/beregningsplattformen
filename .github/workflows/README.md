@@ -1,24 +1,32 @@
 # Workflows
 
-Du trenger ikke lage egne workflows når du lager nye libs/apper i Gradle. Det skal fanges automatisk opp av de etablerte workflowene.
+De eksisterende workflowene fanger opp nye Gradle-moduler automatisk. Du trenger ikke lage en egen workflow for hver app eller hvert bibliotek.
 
-Ved push til `main` finner Gradle-tasken `paavirkedeModuler` i `build-logic` modulene som endringen påvirker. Workflowen deployer appene i `apper` og kjører `:test` for modulene i `resten`, inkludert alle påvirkede biblioteker.
+Ved push til `main` finner Gradle-oppgaven `paavirkedeModuler` de påvirkede modulene. Workflowen deployer appene i `apper` og kjører `:test` for modulene i `resten`, inkludert alle påvirkede biblioteker.
 
-| Workflow                          | Trigger                | Gjør                                                                                                                                                                                                                                                     |
-|-----------------------------------|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `gradle-test-pull-request.yaml`   | pull request           | Kjører `:test` på alle påvirkede moduler                                                                                                                                                                                                                 |
-| `gradle-push-main.yaml`           | push til main          | Deployer påvirkede apper og tester de øvrige påvirkede modulene |
-| `gradle-scheduled-apps-main.yaml` | mandag kl. 05 UTC      | Redeployer alle apper (selv om de ikke er endret), slik at de får nye baseimages og avhengigheter                                                                                                                                                        |
-| `gradle-manual-deploy.yaml`       | manuelt, alle brancher | Deployer én app til ett miljø, prod bare fra main (input `app` og `miljo` blir brukt som input til `./gradlew appDeployConfig`). Det du skriver inn av app og miljø må ikke være helt ordrett, men være unikt nok til å identifisere én app i ett miljø. |
-| `gradle-deploy-app.yaml`          | `workflow_call`        | Bygger, lager image og deployer én app. Brukes av de tre over                                                                                                                                                                                            |
+| Workflow | Når den kjører | Hva den gjør |
+|---|---|---|
+| `gradle-test-pull-request.yaml` | pull request | Kjører `:test` på alle påvirkede moduler. |
+| `gradle-push-main.yaml` | push til `main` | Deployer påvirkede apper og tester de øvrige påvirkede modulene. |
+| `gradle-scheduled-apps-main.yaml` | mandag kl. 05 UTC | Deployer alle Gradle-apper på nytt, også når de ikke er endret. |
+| `gradle-manual-deploy.yaml` | manuelt | Deployer én app til ett miljø. `app` og `miljo` sendes til `./gradlew appDeployConfig`. Deploy til prod krever `main`. |
+| `gradle-deploy-app.yaml` | `workflow_call` | Bygger og tester appen, bygger og publiserer Docker-imaget og deployer til valgte miljøer. Brukes av Gradle-workflowene for push, ukentlig og manuell deploy. |
+| `deploy-lab-frontend-dev.yaml` | mandag kl. 05 UTC, relevante push til `main`, manuelt eller via `workflow_call` | Bygger og deployer lab-frontenden til `dev-gcp`. |
+| `gradle-dependency-submission.yaml` | push til `main` eller manuelt fra `main` | Rapporterer Gradle-avhengigheter til GitHub. |
 | `dependabot-automerge.yaml` | hverdager kl. 08 UTC, manuelt | Automerger kvalifiserte Dependabot-PR-er for frontend-avhengigheter med labelen `javascript`. |
 | `zizmor-scan.yaml` | pull request og push til main ved workflow-endringer, manuelt | Skanner alle filer i `.github/workflows/` med zizmor for sikkerhetsproblemer. |
 
 De gjenbrukbare stegene (bygg, image, Nais-deploy og automerge) ligger i [navikt/beregningsplattform-gha-workflows](https://github.com/navikt/beregningsplattform-gha-workflows).
 
+## Sammendrag i GitHub Actions
+
+Jobben «Finn påvirkede moduler» viser hva workflowen planlegger å kjøre. For pull requests viser sammendraget modulene som skal testes. Ved push til `main` viser det appene med deploymiljøer og grupperer påvirkede undermoduler under appen de tilhører. Biblioteker og andre moduler, som `:build-logic`, vises separat.
+
+Undermodulene har egne testjobber. Se jobbene i Actions for å sjekke om testene og deployen lyktes.
+
 ## Påvirkede moduler
 
-Tasken sammenligner `HEAD` med felles stamfar til `--siden` (lokalt mot origin/main om du ikke sender inn noe) og skriver ut JSON:
+Oppgaven sammenligner `HEAD` med den felles stamfaren til `HEAD` og referansen du oppgir med `--siden`. Standardreferansen er `origin/main`. Resultatet er JSON:
 
 ```json
 {"alle": [...], "apper": [...], "resten": [...]}
@@ -32,7 +40,7 @@ Endringer i `build-logic/build.gradle.kts`, `build-logic/settings.gradle.kts` el
 
 Hvis Git ikke finner en felles stamfar, for eksempel etter en force-push, regnes alle moduler som påvirket, inkludert `:build-logic`.
 
-Med `--alle-apper` kommer alle apper med i `apper`, også de som ikke er endret. Den scheduled-workflowen bruker dette.
+Den ukentlige workflowen bruker `--alle-apper` for å ta med alle apper i `apper`, også de som ikke er endret.
 
 ## Apper
 
@@ -64,17 +72,17 @@ I dette repoet gjelder det `apps/lab/frontend` og `apps/lab/frontend/server`.
 Ikke sett labelen på PR-er for backend eller GitHub Actions.
 Eksisterende PR-er uten labelen blir ikke vurdert.
 
-Det eneste eksplisitte inputet til den delte workflowen er frontend-filteret:
+Workflowen angir hvilken label PR-en må ha, og hvordan den merges:
 
 ```yaml
 with:
+  merge-method: squash
   required-labels: javascript
 ```
 
 Resten bruker standardverdiene i den pinnede versjonen av den delte workflowen:
 PR-ene må være minst to dager gamle, og alle avhengighetene i PR-en må være patch- eller minor-oppdateringer.
-Kvalifiserte PR-er godkjennes automatisk og merges med merge-commit
-når sjekkene i automerge-actionen og repoets branch-regler tillater det.
+Workflowen godkjenner og merger kvalifiserte PR-er med squash når sjekkene i automerge-actionen og repoets branchregler tillater det.
 Major-oppdateringer må håndteres manuelt.
 Påkrevde frontend-bygg og tester må konfigureres som CI-sjekker; automerge-workflowen kjører dem ikke selv.
 

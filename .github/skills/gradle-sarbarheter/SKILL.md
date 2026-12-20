@@ -74,7 +74,7 @@ Bruk [Gradle-scriptet](scripts/dependency-audit.init.gradle) til å hente invent
   vulnerabilityAuditGraph
 ```
 
-Inventaret viser byggeclasspathen, men grafoppgaven løser bare prosjektkonfigurasjoner i det valgte bygget. Rapporten fra hovedbygget dekker ikke det inkluderte bygget `build-logic`. Bruk Gradles egne rapportoppgaver i det inkluderte bygget når det er berørt, eller rapporter manglende dekning. Bruk `buildEnvironment` for byggeclasspathen, blant annet for FreeMarker i `:libs:beregning`. Bruk `dependencyInsight` til å forklare versjonsvalg og avhengighetsstier:
+Inventaret viser byggeclasspathen, men grafoppgaven løser bare prosjektkonfigurasjoner i det valgte bygget. Rapporten fra hovedbygget dekker ikke det inkluderte bygget `build-logic`. Bruk Gradles egne rapportoppgaver i det inkluderte bygget når det er berørt, eller rapporter manglende dekning. Bruk `buildEnvironment` for byggeclasspathen og `dependencyInsight` for å forklare versjonsvalg og avhengighetsstier:
 
 ```sh
 ./gradlew --console=plain :libs:log:dependencyInsight --configuration runtimeClasspath --dependency ch.qos.logback:logback-classic
@@ -87,9 +87,9 @@ Disse kommandoene er eksempler, ikke en fast liste over hva som skal sjekkes. La
 
 1. Oppgrader først den direkte avhengigheten som trekker inn pakken, eller den eksisterende BOM-en hvis den styrer versjonen. Velg minste nødvendige stabile patch- eller minor-versjon som løser funnet.
 2. Bruk eksisterende alias og `version.ref` i `gradle/libs.versions.toml`. Finn alle aliaser, moduler og plugin-er som deler nøkkelen før du endrer den. Sjekk også berørte konsumenter i `build-logic`. Ikke oppgrader urelaterte konsumenter for å unngå en lokal deklarasjon, og ikke spre versjonsnumre i modulenes byggfiler.
-3. Hvis en direkte oppgradering eller BOM ikke løser varselet, bruk en målrettet constraint. Behold delte og eksisterende prosjektspesifikke sikkerhetsregler i rotens `build.gradle.kts`. Endre en modulfil bare når deklarasjonen må ligge der. Ikke utvid en regel til andre moduler eller konfigurasjoner for å holde endringen i rotfila.
+3. Hvis en direkte oppgradering eller BOM ikke løser varselet, bruk en målrettet constraint. Delte regler ligger i `kotlin-conventions.gradle.kts` under `build-logic/src/main/kotlin/`. Modulspesifikke regler ligger i byggfila til modulen. Ikke utvid en regel til andre moduler eller konfigurasjoner.
 
-Bruk eksisterende avgrensning som mønster: Jackson-BOM-en gjelder `:libs:log`, FreeMarker gjelder byggeclasspathen til `:libs:beregning`, og ktlint-regelen for Logback gjelder `ktlint`-konfigurasjonen. Logback-aliaset brukes også utenfor ktlint, så en katalogendring krever kontroll av begge bruksområdene. Ikke flytt reglene som del av en versjonsoppdatering.
+Bruk eksisterende avgrensning som mønster: Jackson-BOM-en gjelder `:libs:log`, og ktlint-regelen for Logback gjelder `ktlint`-konfigurasjonen. Logback-aliaset brukes også utenfor ktlint, så en katalogendring krever kontroll av begge bruksområdene. Ikke flytt reglene som del av en versjonsoppdatering.
 
 Bekreft at kandidatversjonen finnes i Maven-repositoryet prosjektet faktisk bruker. Verifiser konkret POM eller Gradle-metadata, og oppgi lenke uten innloggingsinformasjon. Bekreft så hva Gradle velger, og sjekk valgt versjon mot relevante advisories. Ikke gjett en versjon eller bytt pakkekilde for å fullføre kontrollen.
 
@@ -109,9 +109,9 @@ Gjør dette også når den åpne varsellisten er tom. Bruk grafen etter eventuel
   vulnerabilityAuditGraph
 ```
 
-`GROUP:ARTIFACT` er Maven-koordinaten uten versjon. Bruk prosjektet der constrainten gjelder, ikke nødvendigvis fila som deklarerer den. En regel i rotfilas `subprojects`-blokk kan gjelde flere prosjekter. Sjekk `removedConstraints` i JSON: scriptet kan fjerne flere deklarasjoner for samme pakke i det valgte prosjektet. Hvis forsøket ikke isolerer endringen du vil gjøre, prøv den konkrete endringen i en tillatt, isolert kopi av samme kildetilstand.
+`GROUP:ARTIFACT` er Maven-koordinaten uten versjon. Bruk prosjektet der constrainten gjelder, ikke nødvendigvis fila som deklarerer den. En regel i convention-pluginen kan gjelde flere prosjekter. Sjekk `removedConstraints` i JSON: scriptet kan fjerne flere deklarasjoner for samme pakke i det valgte prosjektet. Hvis forsøket ikke isolerer endringen du vil gjøre, prøv den konkrete endringen i en tillatt, isolert kopi av samme kildetilstand.
 
-Scriptet kan ikke fjerne Jackson-BOM-en, FreeMarker-constrainten på byggeclasspathen eller constraints fra en ekstern plattform. Prøv eventuelle lokale deklarasjoner separat i en tillatt, isolert kopi. Behold regelen og rapporter kontrollen som uavklart hvis du ikke kan verifisere endringen uten å berøre brukerens arbeid.
+Scriptet kan ikke fjerne Jackson-BOM-en, constraints på byggeclasspathen eller constraints fra en ekstern plattform. Prøv eventuelle lokale deklarasjoner separat i en tillatt, isolert kopi. Behold regelen og rapporter kontrollen som uavklart hvis du ikke kan verifisere endringen uten å berøre brukerens arbeid.
 
 Sammenlign hele grafen for de samme konfigurasjonene med og uten regelen. Kontroller den opprinnelige advisoryen og alle nye eller endrede modulversjoner. Behold regelen hvis grafen er ufullstendig, det finnes nye sårbarhetstreff, eller regelen fortsatt trengs for kompatibilitet, alignment eller et tilsiktet minimumskrav. Samme versjon etter fjerning er ikke nok hvis en låsefil holder den på plass. Ikke start en ny retting for å få fjernet en regel.
 

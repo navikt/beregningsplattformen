@@ -1,6 +1,6 @@
 # AGENTS.md — beregningsplattformen
 
-Denne applikasjonen mottar og beregner oppdrag for NAVs økonomiplattform. Den består av flere moduler, som sammarbeider om å ta ett oppdrag igjennom en beregningsflyt
+Beregningsplattformen mottar oppdrag og beregner utbetalinger for Navs økonomiplattform. Se [README-en](README.md#struktur) for oversikt over appene og bibliotekene.
 
 ## Build & Test Commands
 
@@ -14,7 +14,6 @@ Denne applikasjonen mottar og beregner oppdrag for NAVs økonomiplattform. Den b
 ```text
 apps/
 build-logic/
-docs/
 dokumentasjon/
 gradle/
 libs/
@@ -57,7 +56,7 @@ Keep diffs small and focused so they are easy to review.
 - Changing authentication mechanisms
 - Adding new dependencies
 - Modifying database schema
-- Creating new Flyway migrations (check `apps/beregningsplattform/module-xxx/src/main/resources/db/migration/` for the next available version number)
+- Creating new Flyway migrations (check the existing versions under `src/main/resources/db/migration/` in the module that owns the migration)
 
 ### 🚫 Never
 

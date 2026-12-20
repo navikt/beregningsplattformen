@@ -1,8 +1,10 @@
-# Oppdrag-bibliotek
+# Oppdragsbiblioteket
+
+Biblioteket leser oppdrag fra XML eller JSON og bygger tidslinjer for utbetaling og simulering. Bruk `Oppdrag.fraXml(...)` eller `Oppdrag.fraJson(...)` fra pakken `libs.oppdrag`.
 
 ## Feltoversikt for oppdrags-XML
 
-### Oppdrag-felter (`oppdrag-110.*`)
+### Oppdragsfelter (`oppdrag-110.*`)
 
 | Felt                                          | Status | Beskrivelse                                                                                                                                 |
 |-----------------------------------------------|:------:|---------------------------------------------------------------------------------------------------------------------------------------------|
