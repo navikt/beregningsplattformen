@@ -5,6 +5,8 @@ Beregningsplattformen mottar oppdrag og beregner utbetalinger for Navs økonomip
 ## Build & Test Commands
 
 Følg [gradle-oppsett](.github/skills/gradle-oppsett/SKILL.md) når du endrer Gradle-filer eller legger til moduler.
+Følg [bruk-av-biblioteker](.github/skills/bruk-av-biblioteker/SKILL.md) når du velger eller bruker interne biblioteker under `libs/`, eller endrer et biblioteks offentlige API.
+Ved endringer i `libs/` som kan påvirke funksjonaliteten, skal du alltid oppdatere `bruk-av-biblioteker` i samme endring. Oppdater også andre skills som beskriver den berørte funksjonaliteten.
 
 Endrer du bare Markdown eller filer under `dokumentasjon/`, kontroller dokumentasjonen uten å kjøre Gradle-bygg, tester eller deploy.
 
@@ -52,7 +54,7 @@ Keep diffs small and focused so they are easy to review.
 - Follow existing code patterns in the project
 - Preserve existing code structure — do not reorganize or refactor beyond the task
 - Validate all external input
-- Use `secureLogger` when logging national identity numbers (fødselsnummer) or other PII — never the standard logger
+- Use `sensitiveLogger` from `libs.log` for logs that belong in the restricted channel. Never use the standard logger for national identity numbers (fødselsnummer) or other PII.
 - Keep this file in sync with the codebase when making changes that affect the information described here
 
 ### ⚠️ Ask First
