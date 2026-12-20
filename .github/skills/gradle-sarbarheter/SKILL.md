@@ -57,7 +57,7 @@ Ikke bruk tekstsortering, generisk SemVer eller en hjemmelaget Maven-versjonssam
 
 ## 3. Finn versjonene Gradle faktisk velger
 
-Bruk `settings.gradle.kts` til å finne prosjektene i `apps/` og `libs/`. Ta med `build-logic` når det berøres: det er et inkludert build som leser den samme versjonskatalogen. Velg konfigurasjoner etter hvordan pakken brukes, for eksempel `compileClasspath`, `runtimeClasspath`, `testCompileClasspath`, `testRuntimeClasspath` eller `ktlint`. Sjekk også nedstrømsmoduler som får endringen transitivt.
+Følg [gradle-oppsett](../gradle-oppsett/SKILL.md) for å finne hvor avhengigheten er deklarert og hvilke moduler som kan bli påvirket. Bruk `settings.gradle.kts` til å finne prosjektene i `apps/` og `libs/`. Ta med `build-logic` hvis en avhengighet i det inkluderte bygget eller et delt katalogalias berøres. Velg konfigurasjoner etter bruksområdet, for eksempel `compileClasspath`, `runtimeClasspath`, `testCompileClasspath`, `testRuntimeClasspath` eller `ktlint`. Sjekk også moduler som får avhengigheten transitivt.
 
 Bruk [Gradle-scriptet](scripts/dependency-audit.init.gradle) til å hente inventar og avhengighetsgrafer som JSON. Bruk en egen absolutt rapportsti i sesjonsmappen for hver kjøring. Bytt ut `SESSION` med den absolutte stien, og velg grafens konfigurasjoner fra inventaret:
 
@@ -74,10 +74,13 @@ Bruk [Gradle-scriptet](scripts/dependency-audit.init.gradle) til å hente invent
   vulnerabilityAuditGraph
 ```
 
-Inventaret viser byggeclasspathen, men grafoppgaven løser bare prosjektkonfigurasjoner i det valgte bygget. Rapporten fra hovedbygget dekker ikke det inkluderte bygget `build-logic`. Bruk Gradles egne rapportoppgaver i det inkluderte bygget når det er berørt, eller rapporter manglende dekning. Bruk `buildEnvironment` for byggeclasspathen og `dependencyInsight` for å forklare versjonsvalg og avhengighetsstier:
+Inventaret viser deklarasjoner for byggeclasspathen, men grafoppgaven løser bare prosjektkonfigurasjoner i det valgte bygget. Hovedbyggets rapport dekker ikke `build-logic`. Bruk `-p build-logic` for en separat inventar- eller grafkjøring med samme init-script. Oppgi en absolutt sti til init-scriptet og en egen rapportfil. I denne grafen heter rotprosjektets konfigurasjoner for eksempel `:runtimeClasspath` og `:testRuntimeClasspath`, ikke `:build-logic:runtimeClasspath`.
+
+Skill Kotlin- og ktlint-pluginene på `build-logic` sin runtime-classpath fra selve lintverktøyet i Kotlin-modulenes `ktlint`-konfigurasjon. Bruk `buildEnvironment` for byggeclasspathen og `dependencyInsight` for å forklare versjonsvalg og avhengighetsstier:
 
 ```sh
 ./gradlew --console=plain :libs:log:dependencyInsight --configuration runtimeClasspath --dependency ch.qos.logback:logback-classic
+./gradlew -p build-logic --console=plain dependencies --configuration runtimeClasspath
 ./gradlew --console=plain :libs:beregning:buildEnvironment
 ```
 
@@ -93,7 +96,7 @@ Bruk eksisterende avgrensning som mønster: Jackson-BOM-en gjelder `:libs:log`, 
 
 Bekreft at kandidatversjonen finnes i Maven-repositoryet prosjektet faktisk bruker. Verifiser konkret POM eller Gradle-metadata, og oppgi lenke uten innloggingsinformasjon. Bekreft så hva Gradle velger, og sjekk valgt versjon mot relevante advisories. Ikke gjett en versjon eller bytt pakkekilde for å fullføre kontrollen.
 
-Begrunn nye eller endrede constraints med `because(...)`: varsel-ID, sårbart intervall, kilde og vilkår for fjerning. Ikke endre auth- eller forretningskode, CI, Docker, Nais, Gradle eller JDK. Hvis rettingen krever en større migrering, rapporter varselet som blokkert og fortsett med uavhengige rettinger. Ikke slå av dependency locking eller dependency verification hvis repoet bruker det.
+Begrunn nye eller endrede constraints med `because(...)`: varsel-ID, sårbart intervall, kilde og vilkår for fjerning. Ikke endre auth- eller forretningskode, CI, Docker, Nais, Gradle-versjonen eller JDK-versjonen. Hvis rettingen krever en større migrering, rapporter varselet som blokkert og fortsett med uavhengige rettinger. Ikke slå av dependency locking eller dependency verification hvis repoet bruker det.
 
 ## 5. Vurder om eksisterende sikkerhetsregler for Gradle kan fjernes
 
@@ -111,6 +114,8 @@ Gjør dette også når den åpne varsellisten er tom. Bruk grafen etter eventuel
 
 `GROUP:ARTIFACT` er Maven-koordinaten uten versjon. Bruk prosjektet der constrainten gjelder, ikke nødvendigvis fila som deklarerer den. En regel i convention-pluginen kan gjelde flere prosjekter. Sjekk `removedConstraints` i JSON: scriptet kan fjerne flere deklarasjoner for samme pakke i det valgte prosjektet. Hvis forsøket ikke isolerer endringen du vil gjøre, prøv den konkrete endringen i en tillatt, isolert kopi av samme kildetilstand.
 
+Et forsøk i én modul er ikke bevis for alle moduler som bruker `kotlin-conventions`. Kontroller grafene for alle berørte konsumenter før du fjerner en delt constraint.
+
 Scriptet kan ikke fjerne Jackson-BOM-en, constraints på byggeclasspathen eller constraints fra en ekstern plattform. Prøv eventuelle lokale deklarasjoner separat i en tillatt, isolert kopi. Behold regelen og rapporter kontrollen som uavklart hvis du ikke kan verifisere endringen uten å berøre brukerens arbeid.
 
 Sammenlign hele grafen for de samme konfigurasjonene med og uten regelen. Kontroller den opprinnelige advisoryen og alle nye eller endrede modulversjoner. Behold regelen hvis grafen er ufullstendig, det finnes nye sårbarhetstreff, eller regelen fortsatt trengs for kompatibilitet, alignment eller et tilsiktet minimumskrav. Samme versjon etter fjerning er ikke nok hvis en låsefil holder den på plass. Ikke start en ny retting for å få fjernet en regel.
@@ -120,7 +125,7 @@ Fjern bare regler som består kontrollene. Oppdater referansen etter hver fjerni
 ## 6. Verifiser og rapporter Gradle-funn
 
 - Beregn endelig graf for alle berørte konfigurasjoner. Sammenlign med utgangspunktet og sjekk alle nye eller endrede modulversjoner mot advisory-kilden. Ikke vent på at Dependabot oppdateres etter lokal retting.
-- Ved filendringer: kjør `build` for alle berørte moduler, med test og ktlint. Bruk `-x ktlintFormat`, slik CI gjør, for å unngå å omskrive kildefiler. Sjekk at lint og test faktisk inngår, og kjør dem separat der det trengs. Ved delte endringer må modulutvalget dekke alle berørte konsumenter, også ved en ustaget diff.
+- Ved Gradle-endringer: kjør `build` for alle berørte Kotlin-moduler, med test og ktlint. Bruk `-x ktlintFormat`, slik CI gjør, for å unngå å omskrive kildefiler. Kjør `./gradlew :build-logic:test` separat hvis `build-logic` berøres. Ta med alle berørte konsumenter ved delte endringer, også når diffen er ustaget.
 - Skill mellom feil som fantes før endringen og nye feil. Manglende tester eller ufullstendige oppslag skal ikke rapporteres som fullført verifikasjon. Hvis du ikke endrer filer, trenger du ikke kjøre et fullt bygg.
 - Sjekk endelig diff, staged diff og nye filer. Fjern bare eventuelle utilsiktede endringer du selv har gjort. La rettingene være ustaget.
 

@@ -114,6 +114,32 @@ class PåvirkedeModulerPluginTest :
             prosjekt().påvirkedeModuler(".github/workflows/gradle-test-pull-request.yaml") shouldBe ingenModuler
         }
 
+        test("endringer i Markdown og dokumentasjon påvirker ingen moduler") {
+            val rot = prosjekt()
+            rot.git("init")
+            rot.lagreEndringer()
+            rot.fil("README.md")
+            rot.fil("apps/trekk/README.md")
+            rot.fil("libs/grunnlag/README.md")
+            rot.fil("build-logic/README.md")
+            rot.fil("dokumentasjon/figur.svg")
+            rot.lagreEndringer()
+
+            rot.påvirkedeModulerSiden("HEAD~1") shouldBe ingenModuler
+        }
+
+        test("kodeendringer teller selv om samme commit endrer dokumentasjon i en annen modul") {
+            val rot = prosjekt()
+            rot.git("init")
+            rot.lagreEndringer()
+            rot.fil("libs/annet/src/main/java/Annet.java", "class Annet {}")
+            rot.fil("apps/trekk/README.md")
+            rot.lagreEndringer()
+
+            rot.påvirkedeModulerSiden("HEAD~1") shouldBe
+                mapOf("apper" to emptyList<String>(), "resten" to listOf(":libs:annet"), "alle" to listOf(":libs:annet"))
+        }
+
         test("sammenligning av HEAD med seg selv gir ingen påvirkede moduler") {
             prosjekt().påvirkedeModuler() shouldBe ingenModuler
         }

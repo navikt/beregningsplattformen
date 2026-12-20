@@ -3,6 +3,9 @@ name: Rapporter Gradle-avhengigheter
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "dokumentasjon/**"
   workflow_dispatch:
 
 permissions: {}

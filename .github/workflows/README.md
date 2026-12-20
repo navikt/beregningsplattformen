@@ -18,6 +18,12 @@ Ved push til `main` finner Gradle-oppgaven `paavirkedeModuler` de påvirkede mod
 
 De gjenbrukbare stegene (bygg, image, Nais-deploy og automerge) ligger i [navikt/beregningsplattform-gha-workflows](https://github.com/navikt/beregningsplattform-gha-workflows).
 
+## Dokumentasjonsendringer
+
+Endringer som bare gjelder `*.md`-filer eller filer under `dokumentasjon/`, utløser ikke automatiske Gradle-tester, deploy eller rapportering av Gradle-avhengigheter. Markdown-filer i lab-frontenden utløser heller ikke frontenddeploy. Manuelle og ukentlige kjøringer er uendret.
+
+Ved blandede endringer ser modulvalget bort fra dokumentasjonsfilene. Sjekk at workflowen starter ved store blandede endringer: GitHub evaluerer stifiltrene mot [maksimalt 300 endrede filer](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#git-diff-comparisons).
+
 ## Sammendrag i GitHub Actions
 
 Jobben «Finn påvirkede moduler» viser hva workflowen planlegger å kjøre. For pull requests viser sammendraget modulene som skal testes. Ved push til `main` viser det appene med deploymiljøer og grupperer påvirkede undermoduler under appen de tilhører. Biblioteker og andre moduler, som `:build-logic`, vises separat.
@@ -32,7 +38,7 @@ Oppgaven sammenligner `HEAD` med den felles stamfaren til `HEAD` og referansen d
 {"alle": [...], "apper": [...], "resten": [...]}
 ```
 
-En modul er påvirket når den har en endret fil, eller når den avhenger av en påvirket modul, direkte eller gjennom andre moduler.
+En modul er påvirket når den har en endret fil som ikke er dokumentasjon, eller når den avhenger av en påvirket modul, direkte eller gjennom andre moduler.
 
 Endrer du en global fil, blir alle moduler påvirket. De globale filene er `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml` og Gradle-wrapperen.
 

@@ -6,6 +6,9 @@ name: Tester alle påvirkede Gradle-moduler endret i pull requesten
 
 on:
   pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "dokumentasjon/**"
 
 permissions: {}
 

@@ -7,6 +7,9 @@ name: "Deployer og tester påvirkede Gradle-moduler på main"
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "dokumentasjon/**"
 
 permissions: {}
 

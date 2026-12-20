@@ -4,6 +4,10 @@ Beregningsplattformen mottar oppdrag og beregner utbetalinger for Navs økonomip
 
 ## Build & Test Commands
 
+Følg [gradle-oppsett](.github/skills/gradle-oppsett/SKILL.md) når du endrer Gradle-filer eller legger til moduler.
+
+Endrer du bare Markdown eller filer under `dokumentasjon/`, kontroller dokumentasjonen uten å kjøre Gradle-bygg, tester eller deploy.
+
 ```bash
 ./gradlew test      # Run tests
 ./gradlew build     # Build
@@ -44,7 +48,7 @@ Keep diffs small and focused so they are easy to review.
 
 ### ✅ Always
 
-- Run tests and ktlint after changes
+- Run tests and ktlint after code and build changes
 - Follow existing code patterns in the project
 - Preserve existing code structure — do not reorganize or refactor beyond the task
 - Validate all external input

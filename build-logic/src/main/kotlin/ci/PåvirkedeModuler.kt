@@ -65,7 +65,16 @@ internal class PåvirkedeModuler(
         if (stamfar.isNullOrEmpty()) {
             return null
         }
-        return git("diff", "--no-renames", "--name-only", stamfar, til.referanse)
+        return git(
+            "diff",
+            "--no-renames",
+            "--name-only",
+            stamfar,
+            til.referanse,
+            "--",
+            ":(exclude,glob)**/*.md",
+            ":(exclude,glob)dokumentasjon/**",
+        )
             .lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
