@@ -1,7 +1,7 @@
 # Finner Gradle-modulene som er endret i pull requesten
 # ved hjelp av kommandoen `./gradlew paavirkedeModuler`
 # - bruker `alle` for å teste alle påvirkede moduler uavhengig av type
-# - kjører `:test` på hver av dem i en matrix.
+# - kjører `:check` på hver av dem i en matrix.
 name: Tester alle påvirkede Gradle-moduler endret i pull requesten
 
 on:
@@ -65,4 +65,4 @@ jobs:
       contents: read
     uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
     with:
-      gradle-task: ./gradlew ${{ matrix.modul }}:test -x ktlintFormat
+      gradle-task: ./gradlew ${{ matrix.modul }}:check -x ktlintFormat

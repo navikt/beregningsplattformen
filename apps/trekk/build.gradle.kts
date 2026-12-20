@@ -25,7 +25,7 @@ dependencies {
     implementation(libs.ktor.server.metrics.micrometer)
 
     // Database
-    implementation(libs.postgresql)
+    runtimeOnly(libs.postgresql)
     implementation(libs.jdbi.core)
     implementation(libs.jdbi.kotlin)
 
@@ -36,6 +36,7 @@ dependencies {
     testImplementation(testFixtures(project(":libs:mq")))
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.mockk)
+    testImplementation(libs.postgresql)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.mock.oauth2.server)
 }

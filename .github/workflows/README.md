@@ -6,7 +6,7 @@ Ved push til `main` finner Gradle-oppgaven `paavirkedeModuler` de påvirkede mod
 
 | Workflow | Når den kjører | Hva den gjør |
 |---|---|---|
-| `gradle-test-pull-request.yaml` | pull request | Kjører `:test` på alle påvirkede moduler. |
+| `gradle-test-pull-request.yaml` | pull request | Kjører `:check` på alle påvirkede moduler. |
 | `gradle-push-main.yaml` | push til `main` | Deployer påvirkede apper og tester de øvrige påvirkede modulene. |
 | `gradle-scheduled-apps-main.yaml` | mandag kl. 05 UTC | Deployer alle Gradle-apper på nytt, også når de ikke er endret. |
 | `gradle-manual-deploy.yaml` | manuelt | Deployer én app til ett miljø. `app` og `miljo` sendes til `./gradlew appDeployConfig`. Deploy til prod krever `main`. |

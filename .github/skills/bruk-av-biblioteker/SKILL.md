@@ -29,6 +29,7 @@ Sjekk først bibliotekets offentlige API, tester og en eksisterende konsument. B
 
 - Deklarer prosjektavhengigheten i konsumentens `build.gradle.kts`, for eksempel `implementation(project(":libs:tid"))`. `libs.*` i en Gradle-fil er versjonskatalogen, ikke de interne Kotlin-pakkene.
 - Bruk `implementation` som standard. Bruk `api` når konsumentene trenger typene fra avhengigheten i modulens offentlige API. Behold tilsiktede `api`-koblinger, som når `beregningsflyt` eksponerer typer fra `beregning` og `oppdrag`.
+- `http` eksponerer `HttpClient`, men ikke CIO, `ContentNegotiation` eller Ktors JSON-plugin. `log` eksponerer SLF4J, men ikke Logback. Deklarer disse avhengighetene direkte hvis du bruker dem utenfor biblioteket.
 - Bruk `testImplementation` for avhengigheter som bare brukes i tester. For delte testfixtures kan du bruke `testImplementation(testFixtures(project(":libs:mq")))`, slik `apps/trekk` gjør.
 - Gjenbruk det offentlige API-et fremfor å kopiere implementasjonen eller åpne interne typer. Behold appspesifikke regler, konfigurasjon og oppsett i appen som eier dem. Biblioteker skal ikke avhenge av apper.
 - Når du endrer et offentlig API i et bibliotek, sjekk kallsteder i både `apps/` og `libs/`. Test biblioteket og konsumentene endringen påvirker. Følg [gradle-oppsett](../gradle-oppsett/SKILL.md) for bygg og verifisering.

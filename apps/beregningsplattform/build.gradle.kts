@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.jdbi.kotlin)
     implementation(project(":libs:kotlinx"))
     implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.metrics.micrometer)
     implementation(libs.micrometer.registry.prometheus)

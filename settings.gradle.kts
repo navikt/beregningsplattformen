@@ -2,20 +2,19 @@ pluginManagement {
     includeBuild("build-logic")
 }
 
+@Suppress("UnstableApiUsage")
 dependencyResolutionManagement {
-    @Suppress("UnstableApiUsage")
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+
     repositories {
         mavenCentral()
-        maven { url = uri("https://packages.confluent.io/maven/") }
 
         val githubToken = System.getenv("GITHUB_TOKEN")
-        if (githubToken.isNullOrEmpty()) {
-            maven {
+        val navRepository = maven {
+            if (githubToken.isNullOrEmpty()) {
                 name = "external-mirror-github-navikt"
                 url = uri("https://github-package-registry-mirror.gc.nav.no/cached/maven-release")
-            }
-        } else {
-            maven {
+            } else {
                 name = "github-package-registry-navikt"
                 url = uri("https://maven.pkg.github.com/navikt/maven-release")
                 credentials {
@@ -23,6 +22,11 @@ dependencyResolutionManagement {
                     password = githubToken
                 }
             }
+        }
+
+        exclusiveContent {
+            forRepositories(navRepository)
+            filter { includeGroup("no.nav.sokos.trekkrutine") }
         }
     }
 }
