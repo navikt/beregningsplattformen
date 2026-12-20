@@ -53,10 +53,30 @@ jobs:
           jq -r '
             if .alle == [] then "Ingen påvirkede Gradle-moduler."
             else
-              "### Planlagt bygg, test og deploy (\(.apper | length))",
-              (.apper[] | "- `\(.navn)` → \([.testmiljoer[], .prodmiljoer[]] | map(.cluster) | unique | join(", "))"),
-              "", "### Planlagte tester uten deploy (\(.resten | length))",
-              (.resten[] | "- `\(.)`")
+              .apper as $apper |
+              [.resten[] | select(startswith(":libs:"))] as $biblioteker |
+              [.resten[] as $sti |
+                ($apper | map(select(.modul as $m | $sti | startswith($m + ":"))) | max_by(.modul | length)) as $app |
+                select($app != null) | {sti: $sti, app: $app.navn, navn: ($sti | ltrimstr($app.modul + ":"))}
+              ] as $undermoduler |
+              (.resten - $biblioteker - ($undermoduler | map(.sti))) as $andre |
+              (if $apper != [] then
+                "### Apper som bygges, testes og deployes (\($apper | length))", "",
+                "| Applikasjon | Miljøer |", "|---|---|",
+                ($apper[] | "| `\(.navn)` | \([.testmiljoer[], .prodmiljoer[]] | map(.cluster) | unique | join(", ")) |")
+              else empty end),
+              (if $undermoduler != [] then
+                "", "### Påvirkede undermoduler (\($undermoduler | length))",
+                ($undermoduler | group_by(.app)[] | "", "**\(.[0].app)**", "", (.[] | "- `\(.navn)`"))
+              else empty end),
+              (if $biblioteker != [] then
+                "", "### Påvirkede biblioteker (\($biblioteker | length))", "",
+                ($biblioteker[] | "- `\(ltrimstr(":libs:"))`")
+              else empty end),
+              (if $andre != [] then
+                "", "### Andre moduler som testes (\($andre | length))", "",
+                ($andre[] | "- `\(.)`")
+              else empty end)
             end
           ' moduler.json >> "$GITHUB_STEP_SUMMARY"
 
