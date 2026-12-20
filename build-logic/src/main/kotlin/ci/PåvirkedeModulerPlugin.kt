@@ -1,3 +1,5 @@
+package ci
+
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ProjectDependency
@@ -29,13 +31,11 @@ class PåvirkedeModulerPlugin : Plugin<Project> {
                             .map { it.path }
                             .toSet()
                 }
-            val publiserbare = moduler.filter { it.pluginManager.hasPlugin("publiser-bibliotek") }.map { it.path }
 
             påvirkedeModuler.configure {
                 prosjektRot.set(target.layout.projectDirectory)
                 modulKataloger.set(kataloger)
                 direkteAvhengigheter.set(avhengigheter)
-                publiserteBiblioteker.set(publiserbare)
             }
             appDeployConfig.configure {
                 prosjektRot.set(target.layout.projectDirectory)

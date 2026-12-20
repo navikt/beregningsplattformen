@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm")
-    id("org.jlleitschuh.gradle.ktlint")
+    id("kotlin-conventions")
+    `java-library`
     `java-test-fixtures`
 }

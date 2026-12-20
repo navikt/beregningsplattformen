@@ -1,7 +1,5 @@
 plugins {
-    kotlin("jvm")
-    id("org.jlleitschuh.gradle.ktlint")
-    id("publiser-bibliotek")
+    id("kotlin-conventions")
     `java-library`
 }
 

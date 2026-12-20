@@ -1,3 +1,5 @@
+package ci
+
 import org.gradle.api.logging.Logger
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -16,12 +18,12 @@ internal class PåvirkedeModuler(
     private val logger: Logger,
 ) {
     // Filer som påvirker hele byggingen uansett hvilken modul de ligger i.
-    // build-logic/ er ikke med, siden pluginene der ikke endrer hvordan modulene bygges eller testes.
-    // Legges det til convention-plugins (for eksempel felles Kotlin-oppsett), må build-logic/ inn her.
     private val globaleFiler =
         listOf(
             "settings.gradle.kts",
             "build.gradle.kts",
+            "build-logic/build.gradle.kts",
+            "build-logic/settings.gradle.kts",
             "gradle.properties",
             "gradle/libs.versions.toml",
             "gradle/wrapper/",
@@ -29,6 +31,9 @@ internal class PåvirkedeModuler(
             "gradlew.bat",
         )
 
+    private fun erGlobalFil(fil: String): Boolean =
+        globaleFiler.any { fil.startsWith(it) } ||
+            (fil.startsWith("build-logic/src/main/kotlin/") && fil.endsWith(".gradle.kts"))
 
     fun finn(
         siden: GitReferanse,
@@ -37,7 +42,7 @@ internal class PåvirkedeModuler(
         val endredeFiler = finnEndredeFiler(siden, til)
         if (endredeFiler == null) {
             logger.warn("Fant ikke felles stamfar mellom '${siden.referanse}' og '${til.referanse}' (force-push eller manglende fetch?) – alle moduler er påvirket.")
-            return modulKataloger.keys.toSortedSet()
+            return (modulKataloger.keys + ":build-logic").toSortedSet()
         }
         if (endredeFiler.isEmpty()) {
             logger.lifecycle("Ingen endrede filer funnet siden ${siden.referanse}.")
@@ -46,7 +51,7 @@ internal class PåvirkedeModuler(
 
         val buildLogic = setOf(":build-logic").takeIf { endredeFiler.any { it.startsWith("build-logic/") } }.orEmpty()
 
-        if (endredeFiler.any { fil -> globaleFiler.any { fil == it || fil.startsWith(it) } }) {
+        if (endredeFiler.any(::erGlobalFil)) {
             logger.lifecycle("Global fil er endret – alle moduler er påvirket.")
             return (modulKataloger.keys + buildLogic).toSortedSet()
         }
@@ -60,7 +65,7 @@ internal class PåvirkedeModuler(
         if (stamfar.isNullOrEmpty()) {
             return null
         }
-        return git("diff", "--name-only", stamfar, til.referanse)
+        return git("diff", "--no-renames", "--name-only", stamfar, til.referanse)
             .lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() }

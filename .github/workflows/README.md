@@ -2,12 +2,12 @@
 
 Du trenger ikke lage egne workflows når du lager nye libs/apper i Gradle. Det skal fanges automatisk opp av de etablerte workflowene.
 
-Gradle-workflowene tester, deployer og publiserer bare Gradle-modulene som er påvirket av en endring. Gradle-tasken `paavirkedeModuler` i `build-logic` finner modulene.
+Ved push til `main` finner Gradle-tasken `paavirkedeModuler` i `build-logic` modulene som endringen påvirker. Workflowen deployer appene i `apper` og kjører `:test` for modulene i `resten`, inkludert alle påvirkede biblioteker.
 
 | Workflow                          | Trigger                | Gjør                                                                                                                                                                                                                                                     |
 |-----------------------------------|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `gradle-test-pull-request.yaml`   | pull request           | Kjører `:test` på alle påvirkede moduler                                                                                                                                                                                                                 |
-| `gradle-push-main.yaml`           | push til main          | Deployer påvirkede apper, publiserer påvirkede biblioteker og tester interne libs                                                                                                                                                                        |
+| `gradle-push-main.yaml`           | push til main          | Deployer påvirkede apper og tester de øvrige påvirkede modulene |
 | `gradle-scheduled-apps-main.yaml` | mandag kl. 05 UTC      | Redeployer alle apper (selv om de ikke er endret), slik at de får nye baseimages og avhengigheter                                                                                                                                                        |
 | `gradle-manual-deploy.yaml`       | manuelt, alle brancher | Deployer én app til ett miljø, prod bare fra main (input `app` og `miljo` blir brukt som input til `./gradlew appDeployConfig`). Det du skriver inn av app og miljø må ikke være helt ordrett, men være unikt nok til å identifisere én app i ett miljø. |
 | `gradle-deploy-app.yaml`          | `workflow_call`        | Bygger, lager image og deployer én app. Brukes av de tre over                                                                                                                                                                                            |
@@ -21,14 +21,16 @@ De gjenbrukbare stegene (bygg, image, Nais-deploy og automerge) ligger i [navikt
 Tasken sammenligner `HEAD` med felles stamfar til `--siden` (lokalt mot origin/main om du ikke sender inn noe) og skriver ut JSON:
 
 ```json
-{"alle": [...], "apper": [...], "publiserteBiblioteker": [...], "resten": [...]}
+{"alle": [...], "apper": [...], "resten": [...]}
 ```
 
 En modul er påvirket når den har en endret fil, eller når den avhenger av en påvirket modul, direkte eller gjennom andre moduler.
 
-Endrer du en global fil, blir alle moduler påvirket. De globale filene er `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml` og Gradle-wrapperen. Endringer under `build-logic/` gir bare `:build-logic`, siden pluginene der ikke endrer hvordan modulene bygges.
+Endrer du en global fil, blir alle moduler påvirket. De globale filene er `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml` og Gradle-wrapperen.
 
-Finnes det ingen felles stamfar, for eksempel etter en force-push, regnes alle moduler som påvirket.
+Endringer i `build-logic/build.gradle.kts`, `build-logic/settings.gradle.kts` eller `.gradle.kts`-filer under `build-logic/src/main/kotlin/` påvirker alle moduler, inkludert `:build-logic`. Andre endringer under `build-logic/` påvirker bare `:build-logic`.
+
+Hvis Git ikke finner en felles stamfar, for eksempel etter en force-push, regnes alle moduler som påvirket, inkludert `:build-logic`.
 
 Med `--alle-apper` kommer alle apper med i `apper`, også de som ikke er endret. Den scheduled-workflowen bruker dette.
 
@@ -43,16 +45,6 @@ Hver fil blir ett miljø. Clustere som starter med `prod` er prodmiljøer, de an
 `gradle-deploy-app.yaml` deployer først alle testmiljøene. Prodmiljøene deployes bare hvis ingen testmiljøer feilet, eller hvis appen ikke har noen.
 
 Imaget bygges fra `.nais/Dockerfile` og får navnet til modulen uten `:apps:`, for eksempel `lab-backend`.
-
-## Biblioteker
-
-Moduler med pluginen `publiser-bibliotek` publiseres til GitHub Packages når de er påvirket på main. Versjonen er tidspunktet for kjøringen i formatet `ÅÅÅÅMMDD.TTMM` (norsk tid).
-
-```kotlin
-plugins {
-    id("publiser-bibliotek")
-}
-```
 
 ## Begrensninger på main
 

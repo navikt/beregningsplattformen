@@ -1,3 +1,5 @@
+package ci
+
 internal fun String.somJson() = "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 internal fun <T> Iterable<T>.somJsonArray(tilJson: (T) -> String) =

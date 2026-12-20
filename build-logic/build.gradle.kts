@@ -4,9 +4,13 @@ plugins {
 
 repositories {
     mavenCentral()
+    gradlePluginPortal()
 }
 
 dependencies {
+    implementation(libs.kotlin.gradle.plugin)
+    implementation(libs.ktlint.gradle.plugin)
+
     testImplementation(libs.kotest.runner.junit5)
     testImplementation(libs.kotest.assertions.core)
 }
@@ -17,13 +21,9 @@ tasks.test {
 
 gradlePlugin {
     plugins {
-        register("publiserBibliotek") {
-            id = "publiser-bibliotek"
-            implementationClass = "PubliserBibliotekPlugin"
-        }
         register("påvirkedeModuler") {
             id = "paavirkede-moduler"
-            implementationClass = "PåvirkedeModulerPlugin"
+            implementationClass = "ci.PåvirkedeModulerPlugin"
         }
     }
 }

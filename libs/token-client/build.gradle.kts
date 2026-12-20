@@ -1,8 +1,7 @@
 plugins {
-    kotlin("jvm")
+    id("kotlin-conventions")
     kotlin("plugin.serialization")
     `java-library`
-    id("org.jlleitschuh.gradle.ktlint")
 }
 
 dependencies {

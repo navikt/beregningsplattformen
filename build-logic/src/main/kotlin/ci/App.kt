@@ -1,3 +1,5 @@
+package ci
+
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.invariantSeparatorsPathString

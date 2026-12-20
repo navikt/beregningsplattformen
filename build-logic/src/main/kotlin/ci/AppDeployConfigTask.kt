@@ -1,5 +1,7 @@
-import App.Companion.app
-import App.Companion.apper
+package ci
+
+import ci.App.Companion.app
+import ci.App.Companion.apper
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty

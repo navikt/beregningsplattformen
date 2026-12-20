@@ -42,17 +42,17 @@ testcontainers = "1.21.4"
 nimbus-jose-jwt = "10.11"
 
 # Plugins
-kover-plugin = "0.9.11"
 ktlint-plugin = "15.0.0"
 
 # Versjoner for midlertidige sikkerhetsoverstyringer
 commons-compress = "1.28.0"
-freemarker = "2.3.35"
 lz4-java = "1.15.0"
 snappy-java = "1.1.10.12"
 
 [libraries]
 # Kotlin
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+ktlint-gradle-plugin = { module = "org.jlleitschuh.gradle.ktlint:org.jlleitschuh.gradle.ktlint.gradle.plugin", version.ref = "ktlint-plugin" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 
 # Ktor
@@ -124,8 +124,6 @@ nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimb
 # Midlertidige sikkerhetsoverstyringer
 # Commons Compress via Testcontainers. Fjern regelen når Testcontainers krever minst 1.26.0 (GHSA-4g9r-vxhx-9pgx, GHSA-4265-ccf5-phj5).
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
-# FreeMarker via Kover i :libs:beregning. Fjern regelen når Kover trekker inn minst 2.3.35 (GHSA-27j2-h3m2-8237).
-freemarker = { module = "org.freemarker:freemarker", version.ref = "freemarker" }
 # Jackson via Logstash Logback Encoder i :libs:log (GHSA-6v53-7c9g-w56r).
 jackson3-bom = { module = "tools.jackson:jackson-bom", version.ref = "jackson3" }
 # LZ4 via Kotest Testcontainers i testene for :apps:beregningsplattform (GHSA-xx22-p4ch-683r).
@@ -141,7 +139,4 @@ jackson = [
 ]
 
 [plugins]
-kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover-plugin" }
-ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }

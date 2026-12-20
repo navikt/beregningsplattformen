@@ -1,6 +1,6 @@
 # Finner Gradle-modulene som er endret i pull requesten
 # ved hjelp av kommandoen `./gradlew paavirkedeModuler`
-# - bruker `alle` som er alle moduler uavhengig av type (app, lib, publisert lib)
+# - bruker `alle` for å teste alle påvirkede moduler uavhengig av type
 # - kjører `:test` på hver av dem i en matrix.
 name: Tester alle påvirkede Gradle-moduler endret i pull requesten
 

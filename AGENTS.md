@@ -14,7 +14,6 @@ Denne applikasjonen mottar og beregner oppdrag for NAVs økonomiplattform. Den b
 ```text
 apps/
 build-logic/
-buildSrc/
 docs/
 dokumentasjon/
 gradle/
@@ -37,10 +36,10 @@ Keep diffs small and focused so they are easy to review.
 ## Git Workflow
 
 - Opprett en branch og send endringer som pull request mot `main`. PR-workflowen kjører tester for påvirkede Gradle-moduler; `paavirkedeModuler` finner dem ut fra endringene mot målbranchen. Workflows alene sier ikke om PR-er krever godkjenning eller hvilken merge-metode teamet bruker.
-- Push til `main` tester moduler uten deploy, publiserer påvirkede biblioteker med `publiser-bibliotek` og deployer påvirkede apper. Testmiljøer deployes før prodmiljøer. Ved feilet kjøring på `main`: kjør den feilede workflowen på nytt, siden neste push bare tar med sine egne endringer.
+- Push til `main` deployer påvirkede apper og tester de øvrige påvirkede modulene, inkludert bibliotekene. Testmiljøer deployes før prodmiljøer. Ved feilet kjøring på `main`: kjør den feilede workflowen på nytt, siden neste push bare tar med sine egne endringer.
 - Alle Gradle-apper redeployes fra `main` hver mandag. Manuell deploy kan kjøres fra alle brancher til testmiljø, men bare fra `main` til prodmiljø. Frontenden i `apps/lab/frontend` har en egen workflow for deploy til `dev-gcp` ved relevante push til `main`, ukentlig og manuelt.
 - Dependabot-PR-er for frontend-avhengigheter med labelen `javascript` kan merges automatisk når kravene i den delte workflowen og repoets branch-regler er oppfylt. Endringer i GitHub Actions-workflows utløser en egen zizmor-sjekk.
-- Nye Gradle-moduler trenger normalt ikke egne workflows. Se `.github/workflows/README.md` for hvordan påvirkede moduler, deploymiljøer og publisering bestemmes.
+- Nye Gradle-moduler trenger normalt ikke egne workflows. Se `.github/workflows/README.md` for hvordan workflowene finner påvirkede moduler og deploymiljøer.
 
 ## Boundaries
 

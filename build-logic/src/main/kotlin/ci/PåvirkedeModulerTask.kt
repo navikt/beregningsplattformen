@@ -1,8 +1,9 @@
-import App.Companion.apper
+package ci
+
+import ci.App.Companion.apper
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.MapProperty
-import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
@@ -14,9 +15,6 @@ abstract class PåvirkedeModulerTask : DefaultTask() {
 
     @get:Input
     abstract val direkteAvhengigheter: MapProperty<String, Set<String>>
-
-    @get:Input
-    abstract val publiserteBiblioteker: SetProperty<String>
 
     @get:Internal
     abstract val prosjektRot: DirectoryProperty
@@ -50,14 +48,11 @@ abstract class PåvirkedeModulerTask : DefaultTask() {
             rot = prosjektRotFil.toPath(),
             modulKataloger = modulkataloger
         )
-        val publiserteBiblioteker = allePåvirkedeModuler.filter { it in publiserteBiblioteker.get() }.toSet()
-
-        val resten = allePåvirkedeModuler - apper.map { it.modul }.toSet() - publiserteBiblioteker
+        val resten = allePåvirkedeModuler - apper.map { it.modul }.toSet()
 
         println(
             jsonObjekt(
                 "apper" to apper.somJsonArray { it.somJson() },
-                "publiserteBiblioteker" to publiserteBiblioteker.somJsonArray(),
                 "resten" to resten.somJsonArray(),
                 "alle" to allePåvirkedeModuler.somJsonArray()
             )

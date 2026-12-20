@@ -3,11 +3,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     `java-library`
     `java-test-fixtures`
-    id("publiser-bibliotek")
-    alias(libs.plugins.kotlin.jvm)
+    id("kotlin-conventions")
     alias(libs.plugins.kotlin.serialization)
-    id("org.jlleitschuh.gradle.ktlint")
-    alias(libs.plugins.kover)
 }
 
 dependencies {
@@ -22,18 +19,6 @@ dependencies {
     testFixturesApi(libs.kotest.assertions.core)
     testFixturesImplementation(libs.bundles.jackson)
     testRuntimeOnly(libs.logback.classic)
-}
-
-kotlin {
-    compilerOptions {
-        freeCompilerArgs.add("-Xannotation-default-target=param-property")
-    }
-}
-
-if (System.getenv("CI") == null) {
-    kover {
-        disable()
-    }
 }
 
 tasks.withType<KotlinCompile>().configureEach {
@@ -74,5 +59,4 @@ tasks.withType<Test>().configureEach {
             "-XX:StartFlightRecording=filename=build/reports/test.jfr,dumponexit=true,settings=profile,jdk.ExecutionSample#period=2ms,jdk.NativeMethodSample#period=2ms",
         )
     }
-    finalizedBy("koverHtmlReport")
 }

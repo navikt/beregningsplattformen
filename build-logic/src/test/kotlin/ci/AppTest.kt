@@ -1,5 +1,7 @@
-import App.Companion.app
-import App.Companion.apper
+package ci
+
+import ci.App.Companion.app
+import ci.App.Companion.apper
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldBeEmpty
