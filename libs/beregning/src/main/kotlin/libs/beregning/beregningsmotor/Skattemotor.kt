@@ -643,8 +643,3 @@ class Skattemotor {
         }
     }
 }
-
-data class Ytelsessats(
-    val sats: BigDecimal,
-    val vedtakssats: BigDecimal,
-)

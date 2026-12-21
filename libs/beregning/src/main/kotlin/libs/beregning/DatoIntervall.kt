@@ -5,8 +5,10 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.TreeSet
+
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+
 import com.fasterxml.jackson.annotation.JsonIgnore
 import libs.tid.Periode
 
