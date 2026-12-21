@@ -54,6 +54,7 @@ include(
     "libs:mq",
     "libs:oppdrag",
     "libs:beregning",
+    "libs:beregningcontext",
     "libs:domene",
     "libs:beregningsflyt",
     "libs:tid",

@@ -25,6 +25,8 @@ Sjekk først bibliotekets offentlige API, tester og en eksisterende konsument. B
 | Sjekke tilgang på en rute etter autentisering | [`authorization`](../../../libs/authorization/): `requireAccess` |
 | Hente et Entra ID-token for et utgående kall | [`token-client`](../../../libs/token-client/): `AzureTokenClient` fra `libs.tokenclient` |
 
+[`beregningcontext`](../../../libs/beregningcontext/) tilbyr `BeregningContext` fra pakken `libs.beregningcontext`. Klassen har foreløpig ingen egenskaper eller metoder.
+
 ## Koble biblioteket til konsumenten
 
 - Deklarer prosjektavhengigheten i konsumentens `build.gradle.kts`, for eksempel `implementation(project(":libs:tid"))`. `libs.*` i en Gradle-fil er versjonskatalogen, ikke de interne Kotlin-pakkene.

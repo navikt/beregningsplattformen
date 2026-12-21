@@ -32,6 +32,7 @@ Kjør fra repoets rot:
 │   ├── authentication/              # validering av innkommende JWT-er og Ktor-oppsett for autentisering
 │   ├── authorization/               # tilgangssjekker for Ktor-ruter
 │   ├── beregning/                   # beregningsmotorer for ytelser, skatt og trekk
+│   ├── beregningcontext/            # BeregningContext
 │   ├── beregningsflyt/              # bygger beregningsgrunnlag per periode og kjører beregningsmotorene
 │   ├── domene/                      # felles domenemodeller
 │   ├── http/                        # felles Ktor HTTP-klient
