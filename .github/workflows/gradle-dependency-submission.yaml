@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - "**/*.md"
       - "dokumentasjon/**"
+      - "apps/lab/frontend/**"
   workflow_dispatch:
 
 permissions: {}
