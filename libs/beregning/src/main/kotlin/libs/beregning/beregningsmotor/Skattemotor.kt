@@ -6,6 +6,7 @@ import java.math.RoundingMode
 import java.time.Month
 import java.time.Month.DECEMBER
 import java.time.Month.JANUARY
+
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType
 import libs.beregning.Delberegningslinje

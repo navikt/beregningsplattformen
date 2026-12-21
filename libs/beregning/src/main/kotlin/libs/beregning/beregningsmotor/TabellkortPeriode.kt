@@ -14,8 +14,8 @@ import libs.beregning.intRound
 import libs.beregning.skatt.SkattTabellDagerPeriode
 import libs.beregning.skatt.TabellkortPeriodetype
 import libs.beregning.util.roundToInt
-import libs.tid.Periode.LukketPeriode
 import libs.domene.skattekort.Forskuddstrekk
+import libs.tid.Periode.LukketPeriode
 
 internal data class TabellkortPeriode(
     val delperiode: OppdragDelperiode,
