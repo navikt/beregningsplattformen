@@ -1,9 +1,14 @@
 package apps.beregningsplattform.skattekortmottak
 
+import java.time.Year
+
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortKlient
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortService
+import apps.beregningsplattform.skattekortmottak.intern.Skattekortbestilling
 import apps.beregningsplattform.skattekortmottak.intern.configFor
 import io.ktor.client.plugins.logging.LogLevel
+import libs.beregningcontext.BeregningContext
+import libs.domene.identifikator.Personidentifikator
 import libs.http.HttpClientFactory
 import libs.kotlinx.KotlinxJson
 import libs.log.open
@@ -38,6 +43,15 @@ class Skattekortmottak(
                     httpKlient = httpKlient,
                 ),
         )
+
+    fun bestillSkattekort(
+        beregningContext: BeregningContext,
+        personidentifikator: Personidentifikator,
+        aar: Year,
+    ) {
+        val handle = beregningContext.handle ?: return
+        Skattekortbestilling.bestillSkattekort(handle, personidentifikator, aar)
+    }
 
     override fun close() {
         httpKlient.close()

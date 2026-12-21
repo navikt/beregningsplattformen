@@ -9,6 +9,8 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.application.log
+import libs.beregningcontext.BeregningContext
+import libs.beregningcontext.Outbox
 
 internal fun Application.prodApplication(applicationState: ApplicationState) {
     installNaisRoutes(applicationState)
@@ -19,8 +21,15 @@ internal fun Application.prodApplication(applicationState: ApplicationState) {
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
             transaction = null,
-            bestillSkattekort = null,
             migrate = null,
+            beregningContext = {
+                object : BeregningContext {
+                    override val outbox = Outbox()
+                    override val handle = null
+
+                    override fun <R> invoke(block: BeregningContext.() -> R): R = block()
+                }
+            },
         )
 
     monitor.subscribe(ApplicationStarted) {

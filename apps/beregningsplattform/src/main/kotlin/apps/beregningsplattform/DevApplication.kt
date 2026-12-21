@@ -16,7 +16,6 @@ import apps.beregningsplattform.config.installNaisRoutes
 import apps.beregningsplattform.config.routingConfig
 import apps.beregningsplattform.metrics.Metrics
 import apps.beregningsplattform.oppdragsmottak.Oppdragsmottak
-import apps.beregningsplattform.skattekortmottak.SkattekortInternalService
 import apps.beregningsplattform.skattekortmottak.Skattekortmottak
 import com.zaxxer.hikari.HikariDataSource
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
@@ -51,6 +50,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
     }
 
     val transactionProvider = TransactionProvider(dataSource)
+    val beregningContextProvider = BeregningContextProvider(dataSource)
 
     installNaisRoutes(applicationState, readynessCheck = {
         withContext(Dispatchers.IO) { dataSource.isHealthy() }
@@ -78,15 +78,15 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
             migrate = ::migrate,
         )
 
-    val skattekortInternalService = SkattekortInternalService()
     val oppdragsmottak =
         Oppdragsmottak(
             config = PropertiesConfig.configFor("oppdragsmottak"),
             meterRegistry = Metrics.prometheusMeterRegistry,
             transaction = transactionProvider::transaction,
-            bestillSkattekort = skattekortInternalService::bestillSkattekort,
+            beregningContext = beregningContextProvider::beregningContext,
             migrate = ::migrate,
         )
+    // TODO: Bestill skattekort i oppdragslytter
 
     val beregningsmottak =
         Beregningsmottak(

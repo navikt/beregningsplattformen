@@ -1,22 +1,16 @@
-package apps.beregningsplattform.skattekortmottak
+package apps.beregningsplattform.skattekortmottak.intern
 
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Year
 import java.time.ZoneId
 
-import apps.beregningsplattform.skattekortmottak.intern.SkattekortBestillingRepository
-import apps.beregningsplattform.skattekortmottak.intern.SkattekortRepository
-import apps.beregningsplattform.skattekortmottak.intern.validerPersonidentOgAar
 import libs.domene.identifikator.Personidentifikator
 import org.jdbi.v3.core.Handle
 
 private val SKATTEKORT_TIDSSONE: ZoneId = ZoneId.of("Europe/Oslo")
 
-/**
- * Tjeneste ment for bruk av andre deler av beregningsplattform-applikasjonen.
- */
-class SkattekortInternalService {
+internal object Skattekortbestilling {
     /** Registrerer manglende bestillinger lokalt i kallers aktive transaksjon, uten HTTP-kall. */
     fun bestillSkattekort(
         tx: Handle,

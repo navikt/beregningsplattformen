@@ -1,16 +1,14 @@
 package apps.beregningsplattform.oppdragsmottak
 
 import java.time.Instant
-import java.time.Year
 
 import apps.beregningsplattform.oppdragsmottak.intern.MetricsLytter
 import apps.beregningsplattform.oppdragsmottak.intern.OppdragXmlConsumer
 import apps.beregningsplattform.oppdragsmottak.intern.OppdragsmottakRepository
 import apps.beregningsplattform.oppdragsmottak.intern.UgyldigOppdragLoggeLytter
-import apps.beregningsplattform.oppdragsmottak.intern.opprettOppdragslagrer
 import apps.beregningsplattform.oppdragsmottak.intern.somIntern
 import io.micrometer.core.instrument.MeterRegistry
-import libs.domene.identifikator.Personidentifikator
+import libs.beregningcontext.BeregningContext
 import libs.log.open
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
@@ -22,8 +20,8 @@ class Oppdragsmottak(
     config: Map<String, String> = System.getenv(),
     oppdragslyttere: List<Oppdragslytter> = emptyList(),
     private val transaction: ((Handle.() -> Unit) -> Unit)?,
-    bestillSkattekort: ((Handle, Personidentifikator, Year) -> Unit)?,
     migrate: ((schema: String, location: String) -> Unit)?,
+    val beregningContext: () -> BeregningContext,
 ) {
     init {
         migrate?.let {
@@ -42,8 +40,8 @@ class Oppdragsmottak(
     private val oppdragXmlConsumer =
         OppdragXmlConsumer(
             config = config,
-            oppdragslagrer = opprettOppdragslagrer(transaction, bestillSkattekort),
             oppdragslyttere = interneOppdragslyttere,
+            nyBeregningContext = beregningContext,
         )
 
     fun hentOppdragstidslinje(
