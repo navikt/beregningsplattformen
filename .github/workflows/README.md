@@ -33,7 +33,7 @@ Undermodulene har egne testjobber. Se jobbene i Actions for å sjekke om testene
 
 ### Testdekning
 
-Ved pull requests og push til `main` viser «Samle testdekning» hvor stor andel av linjene, grenene og metodene testene dekker i hver påvirket Kotlin-modul. Tallene gjelder hele modulen, ikke bare endrede linjer. `:build-logic` kjører tester uten Kover.
+Ved pull requests og push til `main` viser «Testdekning» hvor stor andel av linjene, grenene og metodene testene dekker i hver påvirket Kotlin-modul. Tallene gjelder hele modulen, ikke bare endrede linjer. `:build-logic` kjører tester uten Kover.
 
 Den delte workflowen kjører testene med `-Pkover`. Deretter kjører den `koverXmlReport -x test` for å lage XML-rapporten uten å kjøre testene på nytt. Den lagrer rapporten som et eget artefakt i ett døgn. På `main` venter tabellen på deployjobbene, ikke omvendt.
 

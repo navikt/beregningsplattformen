@@ -1,4 +1,4 @@
-name: Samle testdekning
+name: Testdekning
 
 on:
   workflow_call:
@@ -16,7 +16,7 @@ permissions: {}
 
 jobs:
   testdekning:
-    name: Samle testdekning
+    name: Testdekning
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
