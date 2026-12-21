@@ -14,7 +14,7 @@ import libs.mq.DefaultMQConsumer
 import libs.mq.DefaultMQProducer
 import libs.mq.MQ
 import libs.mq.MQConfig
-import libs.oppdrag.Oppdrag
+import libs.oppdrag.Innsending
 
 internal class OppdragXmlConsumer(
     config: Map<String, String>,
@@ -70,12 +70,12 @@ internal class OppdragXmlConsumer(
 
         bevisresultat
             .onSuccess { bevisId ->
-                val oppdrag = Oppdrag.fraXml(bevis.xml)
+                val innsending = Innsending.fraXml(bevis.xml)
                 beregningContext {
                     runCatching {
-                        oppdragslagrer(this).lagreOppdrag(bevisId, oppdrag)
+                        oppdragslagrer(this).lagreOppdrag(bevisId, innsending)
                     }.onSuccess {
-                        oppdragslyttere.forEach { it.nyttOppdrag(bevis, oppdrag) }
+                        oppdragslyttere.forEach { it.nyttOppdrag(bevis, innsending) }
                     }.onFailure { feil ->
                         open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
                         sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
