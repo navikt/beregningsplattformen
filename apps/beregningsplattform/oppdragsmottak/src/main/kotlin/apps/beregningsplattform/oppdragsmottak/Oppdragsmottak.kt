@@ -10,6 +10,7 @@ import apps.beregningsplattform.oppdragsmottak.intern.UgyldigOppdragLoggeLytter
 import apps.beregningsplattform.oppdragsmottak.intern.opprettOppdragslagrer
 import apps.beregningsplattform.oppdragsmottak.intern.somIntern
 import io.micrometer.core.instrument.MeterRegistry
+import libs.beregningcontext.BeregningContext
 import libs.domene.identifikator.Personidentifikator
 import libs.log.open
 import libs.oppdrag.Oppdrag
@@ -24,6 +25,8 @@ class Oppdragsmottak(
     private val transaction: ((Handle.() -> Unit) -> Unit)?,
     bestillSkattekort: ((Handle, Personidentifikator, Year) -> Unit)?,
     migrate: ((schema: String, location: String) -> Unit)?,
+
+    val beregningContext: () -> BeregningContext
 ) {
     init {
         migrate?.let {
@@ -44,6 +47,7 @@ class Oppdragsmottak(
             config = config,
             oppdragslagrer = opprettOppdragslagrer(transaction, bestillSkattekort),
             oppdragslyttere = interneOppdragslyttere,
+            nyBeregningContext = beregningContext
         )
 
     fun hentOppdragstidslinje(

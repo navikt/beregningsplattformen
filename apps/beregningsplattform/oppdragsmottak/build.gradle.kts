@@ -7,6 +7,7 @@ dependencies {
     implementation(libs.micrometer.core)
     implementation(project(":libs:mq"))
     implementation(project(":libs:log"))
+    implementation(project(":libs:beregningcontext"))
     api(libs.jdbi.core)
 
     api(project(":libs:domene"))

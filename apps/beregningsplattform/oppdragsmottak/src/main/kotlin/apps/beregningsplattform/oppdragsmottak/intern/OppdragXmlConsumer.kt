@@ -5,6 +5,7 @@ import java.time.Instant
 import com.ibm.mq.jakarta.jms.MQQueue
 import jakarta.jms.JMSContext
 import jakarta.jms.TextMessage
+import libs.beregningcontext.BeregningContext
 import libs.log.open
 import libs.log.openLogger
 import libs.log.sensitive
@@ -20,16 +21,16 @@ internal class OppdragXmlConsumer(
     private val oppdragslagrer: Oppdragslagrer,
     private val oppdragslyttere: List<InternOppdragslytter> = emptyList(),
     mqFactory: (MQConfig) -> MQ = { DefaultMQ(it, openLogger(OppdragXmlConsumer::class)) },
+    val nyBeregningContext: () -> BeregningContext
 ) : AutoCloseable {
-    private val mqConfig =
-        MQConfig(
-            host = config.configFor("OPPDRAGSMOTTAK_MQ_HOST"),
-            port = config.configFor("OPPDRAGSMOTTAK_MQ_PORT").toInt(),
-            channel = config.configFor("OPPDRAGSMOTTAK_MQ_CHANNEL"),
-            manager = config.configFor("OPPDRAGSMOTTAK_MQ_MANAGER"),
-            username = config.configFor("OPPDRAGSMOTTAK_MQ_USERNAME"),
-            password = config.configFor("OPPDRAGSMOTTAK_MQ_PASSWORD"),
-        )
+    private val mqConfig = MQConfig(
+        host = config.configFor("OPPDRAGSMOTTAK_MQ_HOST"),
+        port = config.configFor("OPPDRAGSMOTTAK_MQ_PORT").toInt(),
+        channel = config.configFor("OPPDRAGSMOTTAK_MQ_CHANNEL"),
+        manager = config.configFor("OPPDRAGSMOTTAK_MQ_MANAGER"),
+        username = config.configFor("OPPDRAGSMOTTAK_MQ_USERNAME"),
+        password = config.configFor("OPPDRAGSMOTTAK_MQ_PASSWORD"),
+    )
 
     private val mq = mqFactory(mqConfig)
     private val queueName = config.configFor("OPPDRAGSMOTTAK_MQ_QUEUE")
@@ -50,33 +51,36 @@ internal class OppdragXmlConsumer(
         message: TextMessage,
         context: JMSContext,
     ) {
-        val xmlInnsending =
-            Bevis(
-                xml = message.text,
-                id = message.jmsMessageID,
-                tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
-            )
+        val beregningContext = nyBeregningContext()
 
-        runCatching {
-            oppdragslagrer.lagreBevis(xmlInnsending)
-        }.onFailure { feil ->
-            open.error("Lagring av oppdragsbevis feilet. Sender meldingen til BOQ")
-            errorProducer.produce(xmlInnsending.xml, context)
-            sensitive.error(
-                "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, XML: {}",
-                message.jmsMessageID,
-                xmlInnsending.xml,
-                feil,
-            )
-        }.onSuccess { bevisId ->
-            val oppdrag = Oppdrag.fraXml(xmlInnsending.xml)
-            runCatching { oppdragslagrer.lagreOppdrag(bevisId, oppdrag) }
-                .onFailure { feil ->
-                    open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
-                    sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
-                    throw feil
-                }
-            oppdragslyttere.forEach { it.nyttOppdrag(xmlInnsending, oppdrag) }
+        val xmlInnsending = Bevis(
+            xml = message.text,
+            id = message.jmsMessageID,
+            tidspunkt = Instant.ofEpochMilli(message.jmsTimestamp),
+        )
+
+        beregningContext {
+            runCatching {
+                oppdragslagrer.lagreBevis(xmlInnsending)
+            }.onFailure { feil ->
+                open.error("Lagring av oppdragsbevis feilet. Sender meldingen til BOQ")
+                errorProducer.produce(xmlInnsending.xml, context)
+                sensitive.error(
+                    "Videresending til feilkøen avventer MQ-commit. Meldings-ID: {}, XML: {}",
+                    message.jmsMessageID,
+                    xmlInnsending.xml,
+                    feil,
+                )
+            }.onSuccess { bevisId ->
+                val oppdrag = Oppdrag.fraXml(xmlInnsending.xml)
+                runCatching { oppdragslagrer.lagreOppdrag(bevisId, oppdrag) }.onFailure { feil ->
+                        open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
+                        sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)
+                        throw feil
+                    }
+                oppdragslyttere.forEach { it.nyttOppdrag(xmlInnsending, oppdrag) }
+            }
         }
+
     }
 }
