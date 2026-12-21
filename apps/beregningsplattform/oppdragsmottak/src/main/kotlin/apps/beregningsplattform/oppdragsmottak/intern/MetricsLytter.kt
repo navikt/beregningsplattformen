@@ -2,12 +2,14 @@ package apps.beregningsplattform.oppdragsmottak.intern
 
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Tag
+import libs.beregningcontext.BeregningContext
 import libs.oppdrag.Innsending
 
 internal class MetricsLytter(
     private val meterRegistry: MeterRegistry,
 ) : InternOppdragslytter {
     override fun nyttOppdrag(
+        context: BeregningContext,
         bevis: Bevis,
         innsending: Innsending,
     ) {

@@ -1,7 +1,15 @@
 package apps.beregningsplattform.oppdragsmottak
 
-import libs.oppdrag.Innsending
+import libs.beregningcontext.BeregningContext
+import libs.domene.identifikator.Gjelder
+import libs.oppdrag.OppdragId
+import libs.oppdrag.Oppdragstidslinje
 
 interface Oppdragslytter {
-    fun nyttOppdrag(innsending: Innsending)
+    fun nyUtbetalingsinnsending(
+        context: BeregningContext,
+        gjelder: Gjelder,
+        oppdragId: OppdragId,
+        oppdragstidslinje: Oppdragstidslinje,
+    )
 }

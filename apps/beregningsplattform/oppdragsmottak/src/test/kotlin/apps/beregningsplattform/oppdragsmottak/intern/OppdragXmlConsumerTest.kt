@@ -25,7 +25,7 @@ class OppdragXmlConsumerTest :
                 OppdragXmlConsumer(
                     config = testConfig,
                     oppdragslagrer = { NoopOppdragslagrer },
-                    oppdragslyttere = listOf(InternOppdragslytter { _, oppdrag -> behandledeOppdrag.add(oppdrag) }),
+                    oppdragslyttere = listOf(InternOppdragslytter { _, _, oppdrag -> behandledeOppdrag.add(oppdrag) }),
                     mqFactory = { mq },
                     nyBeregningContext = { testContext },
                 )
@@ -63,7 +63,7 @@ class OppdragXmlConsumerTest :
                 OppdragXmlConsumer(
                     config = testConfig,
                     oppdragslagrer = { feilendeBevisLagrer },
-                    oppdragslyttere = listOf(InternOppdragslytter { _, _ -> error("Lytteren feilet") }),
+                    oppdragslyttere = listOf(InternOppdragslytter { _, _, _ -> error("Lytteren feilet") }),
                     mqFactory = { mq },
                     nyBeregningContext = { testContext },
                 )
@@ -110,7 +110,7 @@ class OppdragXmlConsumerTest :
                 OppdragXmlConsumer(
                     config = testConfig,
                     oppdragslagrer = { lagrer },
-                    oppdragslyttere = listOf(InternOppdragslytter { _, _ -> varslet = true }),
+                    oppdragslyttere = listOf(InternOppdragslytter { _, _, _ -> varslet = true }),
                     mqFactory = { mq },
                     nyBeregningContext = { testContext },
                 )

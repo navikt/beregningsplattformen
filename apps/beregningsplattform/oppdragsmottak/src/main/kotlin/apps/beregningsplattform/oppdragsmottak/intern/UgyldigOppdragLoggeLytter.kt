@@ -1,5 +1,6 @@
 package apps.beregningsplattform.oppdragsmottak.intern
 
+import libs.beregningcontext.BeregningContext
 import libs.log.open
 import libs.log.sensitive
 import libs.oppdrag.Innsending
@@ -7,6 +8,7 @@ import libs.oppdrag.UgyldigInnsendingException
 
 internal object UgyldigOppdragLoggeLytter : InternOppdragslytter {
     override fun nyttOppdrag(
+        context: BeregningContext,
         bevis: Bevis,
         innsending: Innsending,
     ) {
