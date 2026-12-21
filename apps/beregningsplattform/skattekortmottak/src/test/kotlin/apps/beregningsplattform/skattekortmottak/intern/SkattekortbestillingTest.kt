@@ -5,7 +5,6 @@ import java.time.LocalDate
 import java.time.Year
 import java.time.ZoneId
 
-import apps.beregningsplattform.skattekortmottak.SkattekortInternalService
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.extensions.time.withConstantNow
@@ -24,14 +23,12 @@ private data class Tilfelle(
     val forventet: Set<Int>,
 )
 
-class SkattekortInternalServiceTest :
+class SkattekortbestillingTest :
     FunSpec({
         val testdatabase = lazy { SkattekortTestdatabase() }
         val db by testdatabase
         val fnr = Personidentifikator("00000000000")
         val aar = Year.of(2026)
-
-        val service = SkattekortInternalService()
 
         fun forventBestillinger(forventedeAar: Set<Int>) {
             db.bestillinger().shouldContainExactlyInAnyOrder(forventedeAar.map { fnr.identifikator to it })
@@ -75,7 +72,7 @@ class SkattekortInternalServiceTest :
                         SkattekortBestillingRepository.registrer(handle, fnr, Year.of(it))
                     }
                     withConstantNow(tidspunkt) {
-                        service.bestillSkattekort(handle, fnr, Year.of(tilfelle.forespurtAar))
+                        Skattekortbestilling.bestillSkattekort(handle, fnr, Year.of(tilfelle.forespurtAar))
                     }
                 }
                 forventBestillinger(tilfelle.forventet)
@@ -84,7 +81,7 @@ class SkattekortInternalServiceTest :
 
         test("avviser åpen forbindelse uten aktiv transaksjon") {
             db.jdbi.useHandle<Exception> { handle ->
-                shouldThrow<IllegalStateException> { service.bestillSkattekort(handle, fnr, aar) }
+                shouldThrow<IllegalStateException> { Skattekortbestilling.bestillSkattekort(handle, fnr, aar) }
             }
             db.bestillinger().shouldBeEmpty()
         }
@@ -93,14 +90,14 @@ class SkattekortInternalServiceTest :
             val handle = db.jdbi.open()
             handle.close()
             shouldThrow<IllegalStateException> {
-                service.bestillSkattekort(handle, fnr, aar)
+                Skattekortbestilling.bestillSkattekort(handle, fnr, aar)
             }.message shouldBe "Skattekortbestilling krever et aapent handle med aktiv transaksjon"
         }
 
         test("avviser ugyldig personident") {
             db.jdbi.inTransaction<Unit, Exception> { handle ->
                 shouldThrow<IllegalArgumentException> {
-                    service.bestillSkattekort(handle, Personidentifikator("kort"), aar)
+                    Skattekortbestilling.bestillSkattekort(handle, Personidentifikator("kort"), aar)
                 }
             }
             db.bestillinger().shouldBeEmpty()
@@ -114,7 +111,7 @@ class SkattekortInternalServiceTest :
             test("bruker Oslo-dato ved UTC-tidspunkt $tidspunkt") {
                 db.jdbi.inTransaction<Unit, Exception> { handle ->
                     withConstantNow(Instant.parse(tidspunkt)) {
-                        service.bestillSkattekort(handle, fnr, aar)
+                        Skattekortbestilling.bestillSkattekort(handle, fnr, aar)
                     }
                 }
                 forventBestillinger(forventet)

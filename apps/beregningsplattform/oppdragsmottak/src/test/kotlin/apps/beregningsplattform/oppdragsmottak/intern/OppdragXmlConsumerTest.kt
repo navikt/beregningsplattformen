@@ -5,10 +5,13 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import jakarta.jms.TextMessage
+import libs.beregningcontext.BeregningContext
+import libs.beregningcontext.Outbox
 import libs.mq.FakeMQ
 import libs.mq.TextMessageFake
 import libs.mq.TransactionalTestMQ
 import libs.oppdrag.Oppdrag
+import org.jdbi.v3.core.Handle
 
 class OppdragXmlConsumerTest :
     FunSpec({
@@ -21,9 +24,10 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    oppdragslagrer = NoopOppdragslagrer,
+                    oppdragslagrer = { NoopOppdragslagrer },
                     oppdragslyttere = listOf(InternOppdragslytter { _, oppdrag -> behandledeOppdrag.add(oppdrag) }),
                     mqFactory = { mq },
+                    nyBeregningContext = { testContext },
                 )
 
             consumer.use { mq.deliver(TextMessageFake(gyldigXml)) }
@@ -42,8 +46,9 @@ class OppdragXmlConsumerTest :
                 val consumer =
                     OppdragXmlConsumer(
                         config = testConfig,
-                        oppdragslagrer = feilendeBevisLagrer,
+                        oppdragslagrer = { feilendeBevisLagrer },
                         mqFactory = { mq },
+                        nyBeregningContext = { testContext },
                     )
 
                 consumer.use { mq.motta(xml) }
@@ -57,9 +62,10 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    oppdragslagrer = feilendeBevisLagrer,
+                    oppdragslagrer = { feilendeBevisLagrer },
                     oppdragslyttere = listOf(InternOppdragslytter { _, _ -> error("Lytteren feilet") }),
                     mqFactory = { mq },
+                    nyBeregningContext = { testContext },
                 )
 
             consumer.use { mq.motta(gyldigXml) }
@@ -73,8 +79,9 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    oppdragslagrer = feilendeBevisLagrer,
+                    oppdragslagrer = { feilendeBevisLagrer },
                     mqFactory = { mq },
+                    nyBeregningContext = { testContext },
                 )
 
             consumer.use { mq.deliver(TextMessageFake(ugyldigXml)) }
@@ -102,9 +109,10 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    oppdragslagrer = lagrer,
+                    oppdragslagrer = { lagrer },
                     oppdragslyttere = listOf(InternOppdragslytter { _, _ -> varslet = true }),
                     mqFactory = { mq },
+                    nyBeregningContext = { testContext },
                 )
 
             consumer.use {
@@ -121,8 +129,9 @@ class OppdragXmlConsumerTest :
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
-                    oppdragslagrer = feilendeBevisLagrer,
+                    oppdragslagrer = { feilendeBevisLagrer },
                     mqFactory = { mq },
+                    nyBeregningContext = { testContext },
                 )
 
             consumer.use {
@@ -170,4 +179,12 @@ private fun FakeMQ.motta(xml: String) {
 private fun FakeMQ.sendteMeldinger(): List<Pair<String, String>> =
     context.sent.flatMap { (destination, messages) ->
         messages.map { (destination as MQQueue).baseQueueName to (it as TextMessage).text }
+    }
+
+val testContext =
+    object : BeregningContext {
+        override val outbox = Outbox()
+        override val handle: Handle? = null
+
+        override fun <R> invoke(block: BeregningContext.() -> R): R = block()
     }

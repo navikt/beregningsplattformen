@@ -10,6 +10,8 @@ dependencies {
 
     // Libs
     api(project(":libs:domene"))
+    implementation(project(":libs:beregningcontext"))
+
     // Bruker api fordi kode som oppretter Skattekort, må kunne sende inn en AzureTokenClient.
     api(project(":libs:token-client"))
     implementation(project(":libs:http"))
