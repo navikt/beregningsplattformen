@@ -75,7 +75,7 @@ internal class OppdragXmlConsumer(
                     runCatching {
                         oppdragslagrer(this).lagreOppdrag(bevisId, innsending)
                     }.onSuccess {
-                        oppdragslyttere.forEach { it.nyttOppdrag(bevis, innsending) }
+                        oppdragslyttere.forEach { it.nyttOppdrag(this, bevis, innsending) }
                     }.onFailure { feil ->
                         open.error("Fikk lagret bevis, men feilet på lagring av oppdrag")
                         sensitive.error("Fikk lagret bevis, men feilet på lagring av oppdrag. Meldings-ID: {}", message.jmsMessageID, feil)

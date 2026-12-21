@@ -14,6 +14,8 @@ import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.Tag
 import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
+import libs.beregningcontext.BeregningContext
+import libs.beregningcontext.Outbox
 import libs.domene.identifikator.Personidentifikator
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
@@ -48,7 +50,7 @@ class MetricsTest :
                         else -> Innsending.UgyldigInnsending(IllegalArgumentException("Ugyldige testdata"), metrikker)
                     }
 
-                lytter.nyttOppdrag(bevis, innsending)
+                lytter.nyttOppdrag(context, bevis, innsending)
 
                 registry.antallFelt() shouldBe 1.0
                 registry.antall(forekomst, type) shouldBe 1.0
@@ -67,7 +69,7 @@ class MetricsTest :
                     forekomst(felt = "et_annet_felt", tags = mapOf("annen_tag" to "annen_verdi", "tom_tag" to "ikke_tom")),
                 )
 
-            lytter.nyttOppdrag(bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
+            lytter.nyttOppdrag(context, bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
 
             registry.meters.size shouldBe 2
             forekomster.forEach { registry.antall(it) shouldBe 1.0 }
@@ -85,7 +87,7 @@ class MetricsTest :
         test("registrerer ikke legacy-tellere") {
             val forekomst = forekomst()
 
-            lytter.nyttOppdrag(bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(context, bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
 
             registry.antall(forekomst) shouldBe 1.0
             registry.harLegacyTellere() shouldBe false
@@ -94,7 +96,7 @@ class MetricsTest :
         test("teller hver forekomst av samme metrikk") {
             val forekomst = forekomst()
 
-            lytter.nyttOppdrag(bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst)))))
+            lytter.nyttOppdrag(context, bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst)))))
 
             registry.antallFelt() shouldBe 2.0
             registry.antall(forekomst) shouldBe 2.0
@@ -107,7 +109,7 @@ class MetricsTest :
                     forekomst(tags = mapOf("testtag" to "annen_verdi")),
                 )
 
-            lytter.nyttOppdrag(bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
+            lytter.nyttOppdrag(context, bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = forekomster))))
 
             registry.meters.size shouldBe 2
             forekomster.forEach { registry.antall(it) shouldBe 1.0 }
@@ -117,7 +119,7 @@ class MetricsTest :
             val forekomst = forekomst()
             val innsending = utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst, forekomst))))
 
-            repeat(2) { lytter.nyttOppdrag(bevis, innsending) }
+            repeat(2) { lytter.nyttOppdrag(context, bevis, innsending) }
 
             registry.antallFelt() shouldBe 4.0
             registry.antall(forekomst) shouldBe 4.0
@@ -126,8 +128,8 @@ class MetricsTest :
         test("skiller tellere etter oppdragstype") {
             val forekomst = forekomst()
 
-            lytter.nyttOppdrag(bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
-            lytter.nyttOppdrag(bevis, simulering(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(context, bevis, utbetaling(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
+            lytter.nyttOppdrag(context, bevis, simulering(listOf(Oppdrag.Metrikk("innsendte_felt", forekomster = listOf(forekomst)))))
 
             registry.antallFelt() shouldBe 2.0
             registry.antall(forekomst, "utbetaling") shouldBe 1.0
@@ -135,11 +137,19 @@ class MetricsTest :
         }
 
         test("registrerer ingen tellere for et oppdrag uten metrikker") {
-            lytter.nyttOppdrag(bevis, utbetaling(emptyList()))
+            lytter.nyttOppdrag(context, bevis, utbetaling(emptyList()))
 
             registry.antallFelt() shouldBe 0.0
         }
     })
+
+private val context =
+    object : BeregningContext {
+        override val outbox = Outbox()
+        override val handle = null
+
+        override fun <R> invoke(block: BeregningContext.() -> R) = block()
+    }
 
 private val oppdragId = OppdragId(Fagområde("TEST"), FagsystemId("1"))
 
