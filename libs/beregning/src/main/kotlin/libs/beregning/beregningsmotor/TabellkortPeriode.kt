@@ -134,7 +134,9 @@ interface Dagsum {
                         continue
                     } else {
                         if (del.tom.isAfter(current.tom)) {
-                            sorted.add(KalenderBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), current.tom)))
+                            sorted.add(KalenderBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom)))
+                        } else if (current.tom.isAfter(del.tom)) {
+                            sorted.add(KalenderBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom)))
                         }
                         current = del
                         continue
@@ -156,13 +158,20 @@ interface Dagsum {
                         } else if (current.tom.isAfter(del.tom)) {
                             sorted.add(VerdiBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom), current.sats, current.vedtakssats))
                             current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                        } else {
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         }
                         continue
                     } else {
                         if (current.tom.isBefore(del.tom)) {
                             sorted.add(VerdiBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom), del.sats, del.vedtakssats))
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, current.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                        } else if (current.tom.isAfter(del.tom)) {
+                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom), current.sats, current.vedtakssats))
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                        } else {
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         }
-                        current = VerdiBeregnetDagsum(LukketPeriode(del.fom, current.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         continue
                     }
                 }

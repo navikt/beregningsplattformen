@@ -14,19 +14,19 @@ class SkattedagerTest :
     FunSpec({
         val januar = 1.januar til 31.januar
 
-        test("Kalenderberegnet ytelse teller dager vanlig") {
+        test("Kalenderberegning teller alle dager i perioden") {
             val kalenderBeregnetDagsum = KalenderBeregnetDagsum(januar)
             Dagsum.beregnTabellkortDager(listOf(kalenderBeregnetDagsum)) shouldBe 31
         }
 
-        test("Kalenderberegnede ytelser med overlapp, teller ikke overlappende dager") {
+        test("Kalenderberegning teller overlappende dager én gang") {
             val kalenderBeregnetDagsum1 = KalenderBeregnetDagsum(januar)
             val kalenderBeregnetDagsum2 = KalenderBeregnetDagsum(15.januar til 15.februar)
             val total = 1.januar til 15.februar
             Dagsum.beregnTabellkortDager(listOf(kalenderBeregnetDagsum1, kalenderBeregnetDagsum2)) shouldBe total.dager()
         }
 
-        test("Verdiberegnet ytelse under 5 dager blir ikke økt med 40 prosent") {
+        test("Verdiberegning gir ikke 40 prosent påslag under 4,5 dager") {
             val meldekortsperiode = 2.mars(2026) til 15.mars(2026)
             meldekortsperiode.ukedager() shouldBe 10
             val verdiBeregnetDagsum = VerdiBeregnetDagsum(meldekortsperiode, 100, 223)
@@ -45,8 +45,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(listOf(verdiBeregnetDagsum)) shouldBe riktigSvar
         }
 
-        test("Verdiberegnet ytelse overstyrer kalenderberegnet ytelse") {
-            // I dette eksempelet deler den verdiberegnede perioden den kalenderberegnede i midten
+        test("Verdiberegning erstatter kalenderberegning i overlappet") {
             val dagsummer =
                 listOf(
                     KalenderBeregnetDagsum(januar),
@@ -58,7 +57,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Overlappende verdiberegnede ytelser summeres bare innenfor overlappet") {
+        test("Verdiberegning summerer sats og vedtakssats i overlappet") {
             val dagsummer =
                 listOf(
                     VerdiBeregnetDagsum(januar, 100, 200),
@@ -76,7 +75,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Verdiberegnet ytelse overstyrer kalenderberegnet ytelse med samme sluttdato") {
+        test("En kalenderperiode innenfor verdiperioden gir ingen ekstra dager ved felles sluttdato") {
             val dagsummer =
                 listOf(
                     VerdiBeregnetDagsum(1.januar til 10.januar, 100, 200),
@@ -88,7 +87,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Lengre kalenderberegnet ytelse beholder halen når verdiberegnet ytelse har samme startdato") {
+        test("Kalenderdager etter verdiperioden telles med ved felles startdato (kalenderperiode først)") {
             val dagsummer =
                 listOf(
                     KalenderBeregnetDagsum(januar),
@@ -101,7 +100,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Lengre kalenderberegnet ytelse beholder halen når verdiberegnet ytelse kommer først med samme startdato") {
+        test("Kalenderdager etter verdiperioden telles med ved felles startdato (verdiperiode først)") {
             val dagsummer =
                 listOf(
                     VerdiBeregnetDagsum(1.januar til 10.januar, 100, 200),
@@ -114,7 +113,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Lengre verdiberegnet ytelse overstyrer kalenderberegnet ytelse med samme startdato") {
+        test("En kalenderperiode innenfor verdiperioden gir ingen ekstra dager ved felles startdato (kalenderperiode først)") {
             val dagsummer =
                 listOf(
                     KalenderBeregnetDagsum(1.januar til 10.januar),
@@ -126,7 +125,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Lengre verdiberegnet ytelse overstyrer kalenderberegnet ytelse når den kommer først med samme startdato") {
+        test("En kalenderperiode innenfor verdiperioden gir ingen ekstra dager ved felles startdato (verdiperiode først)") {
             val dagsummer =
                 listOf(
                     VerdiBeregnetDagsum(1.januar til 20.januar, 100, 200),
@@ -138,7 +137,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Verdiberegnede ytelser med samme startdato summerer bare satsene i overlappet når lengste periode kommer først") {
+        test("Satsene summeres bare i overlappet (felles startdato, lengste verdiperiode først)") {
             val dagsummer =
                 listOf(
                     VerdiBeregnetDagsum(januar, 100, 200),
@@ -152,7 +151,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Verdiberegnede ytelser med samme startdato summerer bare satsene i overlappet når korteste periode kommer først") {
+        test("Satsene summeres bare i overlappet (felles startdato, korteste verdiperiode først)") {
             val dagsummer =
                 listOf(
                     VerdiBeregnetDagsum(1.januar til 10.januar, 300, 400),
@@ -166,7 +165,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Verdiberegnede ytelser med samme sluttdato teller prefikset én gang og summerer satsene i overlappet") {
+        test("Satsene summeres bare i overlappet ved felles sluttdato") {
             val dagsummer =
                 listOf(
                     VerdiBeregnetDagsum(januar, 100, 200),
@@ -200,7 +199,7 @@ class SkattedagerTest :
             Dagsum.beregnTabellkortDager(dagsummer) shouldBe riktigSvar
         }
 
-        test("Ekstrainfo viser samme skattedager som beregningen for verdiberegnet ytelse under 5 dager") {
+        test("Ekstrainfo og beregning gir samme skattedager uten 40 prosent påslag") {
             val periode = 1.januar til 3.januar
             val dagsummer = listOf(VerdiBeregnetDagsum(periode, 100, 100))
             val perioder =
@@ -223,7 +222,7 @@ class SkattedagerTest :
                 .verdi shouldBe riktigSvar.toString()
         }
 
-        test("Ekstrainfo runder skattedager opp på samme måte som beregningen etter økning med 40 prosent") {
+        test("Ekstrainfo og beregning avrunder skattedager likt etter 40 prosent påslag") {
             val periode = 1.januar til 19.januar
             val dagsummer = listOf(VerdiBeregnetDagsum(periode, 100, 200))
             val perioder =
