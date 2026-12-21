@@ -146,6 +146,7 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
                     },
                 ),
             dataSource = dataSource,
+            migrate = ::migrate,
         )
 
     // Rest API's

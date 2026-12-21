@@ -12,7 +12,7 @@ dependencies {
     implementation(project(":libs:log"))
     implementation(libs.jdbi.core)
     implementation(libs.jdbi.kotlin)
-    implementation(project(":libs:jdbc"))
 
+    testImplementation(project(":libs:jdbc"))
     testImplementation(libs.testcontainers.postgresql)
 }
