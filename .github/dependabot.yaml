@@ -10,10 +10,10 @@ updates:
   - package-ecosystem: gradle
     directory: "/"
     schedule:
-      interval: weekly
-      day: tuesday
-      time: "09:00"
-      timezone: Europe/Oslo
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Oslo"
     cooldown:
       default-days: 7
     groups:
@@ -41,10 +41,10 @@ updates:
     registries:
       - npm-github
     schedule:
-      interval: weekly
-      day: tuesday
-      time: "09:00"
-      timezone: Europe/Oslo
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Oslo"
     cooldown:
       default-days: 7
     groups:
@@ -80,10 +80,10 @@ updates:
     registries:
       - npm-github
     schedule:
-      interval: weekly
-      day: tuesday
-      time: "09:00"
-      timezone: Europe/Oslo
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Oslo"
     cooldown:
       default-days: 7
     groups:
@@ -95,10 +95,10 @@ updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
-      day: tuesday
-      time: "09:00"
-      timezone: Europe/Oslo
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Oslo"
     groups:
       github:
         patterns:
