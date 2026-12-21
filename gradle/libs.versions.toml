@@ -43,6 +43,7 @@ nimbus-jose-jwt = "10.11"
 
 # Plugins
 ktlint-plugin = "15.0.0"
+kover = "0.9.11"
 
 # Versjoner for midlertidige sikkerhetsoverstyringer
 commons-compress = "1.28.0"
@@ -53,6 +54,7 @@ snappy-java = "1.1.10.12"
 # Kotlin
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 ktlint-gradle-plugin = { module = "org.jlleitschuh.gradle.ktlint:org.jlleitschuh.gradle.ktlint.gradle.plugin", version.ref = "ktlint-plugin" }
+kover-gradle-plugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 
 # Ktor

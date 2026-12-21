@@ -49,11 +49,15 @@ abstract class PåvirkedeModulerTask : DefaultTask() {
             modulKataloger = modulkataloger
         )
         val resten = allePåvirkedeModuler - apper.map { it.modul }.toSet()
+        require(allePåvirkedeModuler.map { it.artefaktnavn() }.distinct().size == allePåvirkedeModuler.size) {
+            "Flere påvirkede moduler har samme artefaktnavn"
+        }
 
         println(
             jsonObjekt(
                 "apper" to apper.somJsonArray { it.somJson() },
                 "resten" to resten.somJsonArray(),
+                "testmoduler" to resten.somJsonArray { it.somTestmodul(modulkataloger) },
                 "alle" to allePåvirkedeModuler.somJsonArray()
             )
         )

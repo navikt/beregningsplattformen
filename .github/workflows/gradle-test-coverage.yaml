@@ -1,0 +1,93 @@
+name: Samle testdekning
+
+on:
+  workflow_call:
+    inputs:
+      moduler:
+        type: string
+        required: true
+        description: Testmatrisen med modulstier og artefaktnavn
+      apper:
+        type: string
+        default: "[]"
+        description: Apper som bygges i deployjobben
+
+permissions: {}
+
+jobs:
+  testdekning:
+    name: Samle testdekning
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    continue-on-error: true
+    steps:
+      - name: Hent XML-rapporter fra denne kjøringen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: coverage-*-${{ github.run_id }}
+          path: rapporter
+
+      - name: Vis testdekning per modul
+        shell: python
+        env:
+          MODULER: ${{ inputs.moduler }}
+          APPER: ${{ inputs.apper }}
+        run: |
+          import json
+          import os
+          import re
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          def prosent(rapport, kategori):
+              teller = rapport.find(f"./counter[@type='{kategori}']")
+              if teller is None:
+                  return "–"
+              dekket = int(teller.attrib["covered"])
+              mangler = int(teller.attrib["missed"])
+              if min(dekket, mangler) < 0:
+                  raise ValueError("Negativ teller")
+              totalt = dekket + mangler
+              if not totalt:
+                  return "–"
+              return f"{100 * dekket / totalt:.1f} %".replace(".", ",")
+
+          def les_rapport(fil):
+              if fil.stat().st_size > 5_000_000:
+                  raise ValueError("Rapporten er for stor")
+              xml = fil.read_text(encoding="utf-8")
+              if "<!ENTITY" in xml:
+                  raise ValueError("Ugyldig XML-deklarasjon")
+              rapport = ET.fromstring(xml)
+              if rapport.tag != "report" or rapport.find("./counter") is None:
+                  raise ValueError("Mangler tellere på rapportnivå")
+              return [prosent(rapport, t) for t in ("LINE", "BRANCH", "METHOD")]
+
+          moduler = json.loads(os.environ["MODULER"]) + json.loads(os.environ["APPER"])
+          rader = []
+          for element in sorted(moduler, key=lambda m: m["modul"]):
+              modul, navn = element["modul"], element["navn"]
+              if modul == ":build-logic":
+                  continue
+              if not re.fullmatch(r":(apps|libs)(:[a-z0-9-]+)+", modul) or not re.fullmatch(r"[a-z0-9_-]+", navn):
+                  print("::warning::Ugyldig modul eller artefaktnavn i testdekningen")
+                  continue
+              fil = Path("rapporter") / f"coverage-{navn}-{os.environ['GITHUB_RUN_ID']}" / f"{navn}.xml"
+              if not fil.exists():
+                  # download-artifact pakker ut ett enkelt treff direkte i målmappen.
+                  fil = Path("rapporter") / f"{navn}.xml"
+              try:
+                  tall = les_rapport(fil)
+              except (OSError, ET.ParseError, ValueError, KeyError) as feil:
+                  print(f"::warning::Kan ikke lese testdekning for {modul} ({type(feil).__name__})")
+                  tall = ["Mangler"] * 3
+              rader.append(f"| `{modul}` | " + " | ".join(tall) + " |")
+
+          if rader:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                  print("### Testdekning\n", file=summary)
+                  print("| Modul | Linjer | Grener | Metoder |", file=summary)
+                  print("|---|---:|---:|---:|", file=summary)
+                  print(*rader, sep="\n", file=summary)

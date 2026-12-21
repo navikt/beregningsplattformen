@@ -5,6 +5,10 @@ name: Deploy app
 on:
   workflow_call:
     inputs:
+      testdekning:
+        type: boolean
+        default: false
+        description: Lag en XML-rapport med testdekning ved push til main
       modul:
         required: true
         type: string
@@ -33,9 +37,12 @@ jobs:
     name: Bygg og test med Gradle
     permissions:
       contents: read
-    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@74c378d5e7084080a08d28c2e021892998f290ab # v1.3.0
     with:
-      gradle-task: ./gradlew ${{ inputs.modul }}:build ${{ inputs.modul }}:installDist -x ktlintFormat
+      gradle-task: ./gradlew ${{ inputs.testdekning && '-Pkover' || '' }} ${{ inputs.modul }}:build ${{ inputs.modul }}:installDist -x ktlintFormat
+      upload-coverage: ${{ inputs.testdekning }}
+      coverage-task: ${{ inputs.modul }}:koverXmlReport
+      coverage-report-path: build/reports/kover/${{ inputs.navn }}.xml
       upload-artifact: true
       artifact-directory: ${{ inputs.katalog }}
       artifact-name: ${{ inputs.navn }}
@@ -46,7 +53,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-push-image.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-push-image.yaml@74c378d5e7084080a08d28c2e021892998f290ab # v1.3.0
     with:
       docker-context: ${{ inputs.katalog }}
       dockerfile: ${{ inputs.katalog }}/.nais/Dockerfile
@@ -67,7 +74,7 @@ jobs:
       id-token: write
       pull-requests: write
       deployments: write
-    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/nais-deploy.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/nais-deploy.yaml@74c378d5e7084080a08d28c2e021892998f290ab # v1.3.0
     with:
       cluster: ${{ matrix.miljo.cluster }}
       resource: ${{ matrix.miljo.naiseratorPath }}
@@ -91,7 +98,7 @@ jobs:
       id-token: write
       pull-requests: write
       deployments: write
-    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/nais-deploy.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/nais-deploy.yaml@74c378d5e7084080a08d28c2e021892998f290ab # v1.3.0
     with:
       cluster: ${{ matrix.miljo.cluster }}
       resource: ${{ matrix.miljo.naiseratorPath }}

@@ -6,6 +6,11 @@ import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.nameWithoutExtension
 
+internal fun String.artefaktnavn(): String {
+    require(matches(Regex(":(apps|libs)(:[a-z0-9-]+)+|:build-logic"))) { "Ugyldig modulnavn" }
+    return removePrefix(":apps:").removePrefix(":").replace(':', '-')
+}
+
 internal data class Miljø(
     val cluster: String,
     val naiseratorPath: String
@@ -29,7 +34,7 @@ internal data class App (
                 App(
                     modul = modul,
                     katalog = modulKatalog.relativTil(rot),
-                    navn = modul.removePrefix(":apps:").replace(':', '-'),
+                    navn = modul.artefaktnavn(),
                     testmiljøer = testmiljøer,
                     prodmiljøer = prodmiljøer,
                 )

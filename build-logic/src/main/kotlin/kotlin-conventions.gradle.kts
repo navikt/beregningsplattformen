@@ -1,3 +1,5 @@
+import ci.artefaktnavn
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
@@ -5,6 +7,21 @@ import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jlleitschuh.gradle.ktlint")
+}
+
+val berOmRapport = gradle.startParameter.taskNames.any {
+    it.substringAfterLast(':') in setOf("koverXmlReport", "koverHtmlReport")
+}
+if (providers.gradleProperty("kover").isPresent || berOmRapport) {
+    pluginManager.apply("org.jetbrains.kotlinx.kover")
+    val rapportfil = layout.buildDirectory.file("reports/kover/${project.path.artefaktnavn()}.xml")
+    extensions.configure<KoverProjectExtension> {
+        reports {
+            total {
+                xml { xmlFile.set(rapportfil) }
+            }
+        }
+    }
 }
 
 kotlin {

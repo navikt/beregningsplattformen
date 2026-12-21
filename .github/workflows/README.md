@@ -8,6 +8,7 @@ Ved push til `main` finner Gradle-oppgaven `paavirkedeModuler` de påvirkede mod
 |---|---|---|
 | `gradle-test-pull-request.yaml` | pull request | Kjører `:check` på alle påvirkede moduler. |
 | `gradle-push-main.yaml` | push til `main` | Deployer påvirkede apper og tester de øvrige påvirkede modulene. |
+| `gradle-test-coverage.yaml` | `workflow_call` | Samler Kover-rapportene i én tabell i GitHub Actions. |
 | `gradle-scheduled-apps-main.yaml` | mandag kl. 05 UTC | Deployer alle Gradle-apper på nytt, også når de ikke er endret. |
 | `gradle-manual-deploy.yaml` | manuelt | Deployer én app til ett miljø. `app` og `miljo` sendes til `./gradlew appDeployConfig`. Deploy til prod krever `main`. |
 | `gradle-deploy-app.yaml` | `workflow_call` | Bygger og tester appen, bygger og publiserer Docker-imaget og deployer til valgte miljøer. Brukes av Gradle-workflowene for push, ukentlig og manuell deploy. |
@@ -30,13 +31,25 @@ Jobben «Finn påvirkede moduler» viser hva workflowen planlegger å kjøre. Fo
 
 Undermodulene har egne testjobber. Se jobbene i Actions for å sjekke om testene og deployen lyktes.
 
+### Testdekning
+
+Ved pull requests og push til `main` viser «Samle testdekning» hvor stor andel av linjene, grenene og metodene testene dekker i hver påvirket Kotlin-modul. Tallene gjelder hele modulen, ikke bare endrede linjer. `:build-logic` kjører tester uten Kover.
+
+Den delte workflowen kjører testene med `-Pkover`. Deretter kjører den `koverXmlReport -x test` for å lage XML-rapporten uten å kjøre testene på nytt. Den lagrer rapporten som et eget artefakt i ett døgn. På `main` venter tabellen på deployjobbene, ikke omvendt.
+
+«Mangler» betyr at rapporten mangler eller ikke kan leses. En strek betyr at det ikke finnes måledata for den kolonnen. Rapportfeil gir en advarsel. Feil i bygg eller tester stopper fortsatt jobben.
+
+Lag en HTML-rapport lokalt med `./gradlew :libs:tid:koverHtmlReport -x ktlintFormat`. Åpne `libs/tid/build/reports/kover/html/index.html` i nettleseren. Vanlige bygg og tester kjører uten Kover hvis du ikke oppgir `-Pkover`.
+
 ## Påvirkede moduler
 
 Oppgaven sammenligner `HEAD` med den felles stamfaren til `HEAD` og referansen du oppgir med `--siden`. Standardreferansen er `origin/main`. Resultatet er JSON:
 
 ```json
-{"alle": [...], "apper": [...], "resten": [...]}
+{"alle": [...], "apper": [...], "resten": [...], "testmoduler": [...]}
 ```
+
+`testmoduler` inneholder modulene i `resten` med modulsti (`modul`), katalog (`katalog`) og artefaktnavn (`navn`).
 
 En modul er påvirket når den har en endret fil som ikke er dokumentasjon, eller når den avhenger av en påvirket modul, direkte eller gjennom andre moduler.
 

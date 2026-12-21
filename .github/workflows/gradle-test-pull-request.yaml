@@ -1,6 +1,6 @@
 # Finner Gradle-modulene som er endret i pull requesten
 # ved hjelp av kommandoen `./gradlew paavirkedeModuler`
-# - bruker `alle` for å teste alle påvirkede moduler uavhengig av type
+# - tester både `apper` og `testmoduler`
 # - kjører `:check` på hver av dem i en matrix.
 name: Tester alle påvirkede Gradle-moduler endret i pull requesten
 
@@ -44,12 +44,13 @@ jobs:
         id: finn
         shell: bash
         run: |
-          MODULER=$(./gradlew -q paavirkedeModuler "--siden=origin/$GITHUB_BASE_REF" | tail -n1 | jq -c .alle)
+          MODULER=$(./gradlew -q paavirkedeModuler "--siden=origin/$GITHUB_BASE_REF" | tail -n1 |
+            jq -c '(.apper + .testmoduler) | map({modul, katalog, navn}) | sort_by(.modul)')
           echo "Påvirkede moduler: $MODULER"
           echo "moduler=$MODULER" >> "$GITHUB_OUTPUT"
           jq -r '
             if . == [] then "Ingen påvirkede Gradle-moduler."
-            else "### Moduler som skal testes (\(length))", (.[] | "- `\(.)`")
+            else "### Moduler som skal testes (\(length))", (.[] | "- `\(.modul)`")
             end
           ' <<< "$MODULER" >> "$GITHUB_STEP_SUMMARY"
 
@@ -60,9 +61,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modul: ${{ fromJson(needs.finn-paavirkede-moduler.outputs.moduler) }}
+        include: ${{ fromJson(needs.finn-paavirkede-moduler.outputs.moduler) }}
     permissions:
       contents: read
-    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@74c378d5e7084080a08d28c2e021892998f290ab # v1.3.0
     with:
-      gradle-task: ./gradlew ${{ matrix.modul }}:check -x ktlintFormat
+      gradle-task: ./gradlew -Pkover ${{ matrix.modul }}:check -x ktlintFormat
+      upload-coverage: ${{ matrix.modul != ':build-logic' }}
+      coverage-task: ${{ matrix.modul }}:koverXmlReport
+      coverage-report-path: build/reports/kover/${{ matrix.navn }}.xml
+      artifact-directory: ${{ matrix.katalog }}
+      artifact-name: ${{ matrix.navn }}
+
+  testdekning:
+    needs: [finn-paavirkede-moduler, test-modul]
+    if: ${{ !cancelled() && needs.finn-paavirkede-moduler.result == 'success' && needs.finn-paavirkede-moduler.outputs.moduler != '[]' }}
+    permissions: {}
+    uses: $/.github/workflows/gradle-test-coverage.yaml
+    with:
+      moduler: ${{ needs.finn-paavirkede-moduler.outputs.moduler }}

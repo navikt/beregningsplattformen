@@ -52,7 +52,7 @@ jobs:
           ./gradlew -q paavirkedeModuler "--siden=$SIDEN" | tail -n1 > moduler.json
           echo "Påvirkede moduler: $(cat moduler.json)"
           echo "apper=$(jq -c .apper moduler.json)" >> "$GITHUB_OUTPUT"
-          echo "resten=$(jq -c .resten moduler.json)" >> "$GITHUB_OUTPUT"
+          echo "resten=$(jq -c .testmoduler moduler.json)" >> "$GITHUB_OUTPUT"
           jq -r '
             if .alle == [] then "Ingen påvirkede Gradle-moduler."
             else
@@ -99,6 +99,7 @@ jobs:
     uses: $/.github/workflows/gradle-deploy-app.yaml
     with:
       modul: ${{ matrix.app.modul }}
+      testdekning: true
       katalog: ${{ matrix.app.katalog }}
       navn: ${{ matrix.app.navn }}
       testmiljoer: ${{ toJson(matrix.app.testmiljoer) }}
@@ -111,9 +112,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modul: ${{ fromJson(needs.finn-paavirkede-moduler.outputs.resten) }}
+        include: ${{ fromJson(needs.finn-paavirkede-moduler.outputs.resten) }}
     permissions:
       contents: read
-    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@c7da1ffc9287213e024b493cebf9480bcd540b63 # v1.1.5
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/gradle-build-test-app.yaml@74c378d5e7084080a08d28c2e021892998f290ab # v1.3.0
     with:
-      gradle-task: ./gradlew ${{ matrix.modul }}:test -x ktlintFormat
+      gradle-task: ./gradlew -Pkover ${{ matrix.modul }}:test -x ktlintFormat
+      upload-coverage: ${{ matrix.modul != ':build-logic' }}
+      coverage-task: ${{ matrix.modul }}:koverXmlReport
+      coverage-report-path: build/reports/kover/${{ matrix.navn }}.xml
+      artifact-directory: ${{ matrix.katalog }}
+      artifact-name: ${{ matrix.navn }}
+
+  testdekning:
+    needs: [finn-paavirkede-moduler, deploy-app, test-modul]
+    if: >-
+      !cancelled() && needs.finn-paavirkede-moduler.result == 'success'
+      && (needs.finn-paavirkede-moduler.outputs.apper != '[]' || needs.finn-paavirkede-moduler.outputs.resten != '[]')
+    permissions: {}
+    uses: $/.github/workflows/gradle-test-coverage.yaml
+    with:
+      moduler: ${{ needs.finn-paavirkede-moduler.outputs.resten }}
+      apper: ${{ needs.finn-paavirkede-moduler.outputs.apper }}

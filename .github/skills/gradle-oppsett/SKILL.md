@@ -23,6 +23,7 @@ description: Følg Gradle-oppsettet i navikt/beregningsplattformen. Bruk ved gje
 - Registrer nye moduler i `settings.gradle.kts`. Bruk `tasks.register`, `tasks.named` og `configureEach` der det passer, slik at Gradle ikke konfigurerer oppgaver unødvendig.
 - Legg modulspesifikke regler i modulens byggfil. For eksempel ligger Jackson-BOM-en i `libs/log/build.gradle.kts`. For sikkerhetsregler og avhengighetsvalg, følg [gradle-sarbarheter](../gradle-sarbarheter/SKILL.md).
 - La `ktlintFormat` kjøre automatisk ved lokale bygg og lintkjøringer. Bruk `-x ktlintFormat` når du verifiserer som i CI uten å omskrive kildefiler.
+- `koverHtmlReport` og `koverXmlReport` aktiverer Kover automatisk. Når CI kjører testene i et eget steg, bruk `-Pkover` i teststeget og `koverXmlReport -x test` for å lage [rapporten](../../workflows/README.md#testdekning) uten å kjøre testene på nytt.
 - Bruk `./gradlew`, ikke en global Gradle-installasjon. Hent gjeldende Gradle-versjon fra `gradle/wrapper/gradle-wrapper.properties` og JDK-versjon fra convention-pluginen. Ved en tilsiktet endring av Wrapper-distribusjonen skal `distributionSha256Sum` stemme med Gradles offisielle sjekksum.
 
 ## Verifiser endringer

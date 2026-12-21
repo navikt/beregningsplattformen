@@ -7,6 +7,13 @@ internal fun <T> Iterable<T>.somJsonArray(tilJson: (T) -> String) =
 
 internal fun Iterable<String>.somJsonArray() = somJsonArray { it.somJson() }
 
+internal fun String.somTestmodul(kataloger: Map<String, String>) =
+    jsonObjekt(
+        "modul" to somJson(),
+        "katalog" to (if (this == ":build-logic") "build-logic" else kataloger.getValue(this)).somJson(),
+        "navn" to artefaktnavn().somJson(),
+    )
+
 internal fun jsonObjekt(vararg felter: Pair<String, String>) =
     felter.joinToString(separator = ",", prefix = "{", postfix = "}") { (navn, verdi) -> "${navn.somJson()}:$verdi" }
 

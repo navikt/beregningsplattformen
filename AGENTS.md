@@ -40,7 +40,8 @@ Keep diffs small and focused so they are easy to review.
 
 ## Git Workflow
 
-- Opprett en branch og send endringer som pull request mot `main`. PR-workflowen kjører tester for påvirkede Gradle-moduler; `paavirkedeModuler` finner dem ut fra endringene mot målbranchen. Workflows alene sier ikke om PR-er krever godkjenning eller hvilken merge-metode teamet bruker.
+- Opprett en branch og send endringer som pull request mot `main`. PR-workflowen kjører `:check` for hver Gradle-modul som `paavirkedeModuler` finner ut fra endringene mot målbranchen. Workflows alene sier ikke om PR-er krever godkjenning eller hvilken merge-metode teamet bruker.
+- Ved PR-er og push til `main` viser GitHub Actions Summary [testdekning fra Kover](.github/workflows/README.md#testdekning) for påvirkede Kotlin-moduler, unntatt `:build-logic`.
 - Push til `main` deployer påvirkede apper og tester de øvrige påvirkede modulene, inkludert bibliotekene. Testmiljøer deployes før prodmiljøer. Ved feilet kjøring på `main`: kjør den feilede workflowen på nytt, siden neste push bare tar med sine egne endringer.
 - Alle Gradle-apper redeployes fra `main` hver mandag. Manuell deploy kan kjøres fra alle brancher til testmiljø, men bare fra `main` til prodmiljø. Frontenden i `apps/lab/frontend` har en egen workflow for deploy til `dev-gcp` ved relevante push til `main`, ukentlig og manuelt.
 - Dependabot-PR-er for frontend-avhengigheter med labelen `javascript` kan merges automatisk når kravene i den delte workflowen og repoets branch-regler er oppfylt. Endringer i GitHub Actions-workflows utløser en egen zizmor-sjekk.

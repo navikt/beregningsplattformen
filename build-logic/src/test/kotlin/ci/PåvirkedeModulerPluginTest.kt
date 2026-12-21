@@ -99,13 +99,18 @@ class PåvirkedeModulerPluginTest :
                 "prodmiljoer" to listOf(prodmiljø),
             )
 
-        val ingenModuler = mapOf("apper" to emptyList<String>(), "resten" to emptyList<String>(), "alle" to emptyList<String>())
+        val annet = mapOf("modul" to ":libs:annet", "katalog" to "libs/annet", "navn" to "libs-annet")
+        val beregning = mapOf("modul" to ":libs:beregning", "katalog" to "libs/beregning", "navn" to "libs-beregning")
+        val grunnlag = mapOf("modul" to ":libs:grunnlag", "katalog" to "libs/grunnlag", "navn" to "libs-grunnlag")
+        val bygglogikk = mapOf("modul" to ":build-logic", "katalog" to "build-logic", "navn" to "build-logic")
+        val ingenModuler = listOf("apper", "resten", "testmoduler", "alle").associateWith { emptyList<String>() }
 
         test("endring i en app påvirker ikke bibliotekene den bruker") {
             prosjekt().påvirkedeModuler("apps/trekk/src/main/java/Trekk.java") shouldBe
                 mapOf(
                     "apper" to listOf(trekk),
                     "resten" to emptyList<String>(),
+                    "testmoduler" to emptyList<Any>(),
                     "alle" to listOf(":apps:trekk"),
                 )
         }
@@ -137,7 +142,12 @@ class PåvirkedeModulerPluginTest :
             rot.lagreEndringer()
 
             rot.påvirkedeModulerSiden("HEAD~1") shouldBe
-                mapOf("apper" to emptyList<String>(), "resten" to listOf(":libs:annet"), "alle" to listOf(":libs:annet"))
+                mapOf(
+                    "apper" to emptyList<String>(),
+                    "resten" to listOf(":libs:annet"),
+                    "testmoduler" to listOf(annet),
+                    "alle" to listOf(":libs:annet"),
+                )
         }
 
         test("sammenligning av HEAD med seg selv gir ingen påvirkede moduler") {
@@ -149,6 +159,7 @@ class PåvirkedeModulerPluginTest :
                 mapOf(
                     "apper" to listOf(trekk),
                     "resten" to listOf(":libs:beregning", ":libs:grunnlag"),
+                    "testmoduler" to listOf(beregning, grunnlag),
                     "alle" to listOf(":apps:trekk", ":libs:beregning", ":libs:grunnlag"),
                 )
         }
@@ -168,6 +179,7 @@ class PåvirkedeModulerPluginTest :
                 mapOf(
                     "apper" to listOf(trekk),
                     "resten" to listOf(":libs:annet", ":libs:beregning"),
+                    "testmoduler" to listOf(annet, beregning),
                     "alle" to listOf(":apps:trekk", ":libs:annet", ":libs:beregning"),
                 )
         }
@@ -178,6 +190,7 @@ class PåvirkedeModulerPluginTest :
                     mapOf(
                         "apper" to listOf(trekk),
                         "resten" to listOf(":libs:annet", ":libs:beregning", ":libs:grunnlag"),
+                        "testmoduler" to listOf(annet, beregning, grunnlag),
                         "alle" to listOf(":apps:trekk", ":libs:annet", ":libs:beregning", ":libs:grunnlag"),
                     )
             }
@@ -187,6 +200,7 @@ class PåvirkedeModulerPluginTest :
             mapOf(
                 "apper" to listOf(trekk),
                 "resten" to listOf(":build-logic", ":libs:annet", ":libs:beregning", ":libs:grunnlag"),
+                "testmoduler" to listOf(bygglogikk, annet, beregning, grunnlag),
                 "alle" to listOf(":apps:trekk", ":build-logic", ":libs:annet", ":libs:beregning", ":libs:grunnlag"),
             )
 
@@ -213,6 +227,7 @@ class PåvirkedeModulerPluginTest :
                 mapOf(
                     "apper" to emptyList<Any>(),
                     "resten" to listOf(":build-logic"),
+                    "testmoduler" to listOf(bygglogikk),
                     "alle" to listOf(":build-logic"),
                 )
         }
