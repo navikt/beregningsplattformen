@@ -1,14 +1,14 @@
 package apps.beregningsplattform.oppdragsmottak.intern
 
 import libs.beregningcontext.BeregningContext
-import libs.oppdrag.Oppdrag
+import libs.oppdrag.Innsending
 
 internal interface Oppdragslagrer {
     fun lagreBevis(bevis: Bevis): Long
 
     fun lagreOppdrag(
         bevisId: Long,
-        oppdrag: Oppdrag,
+        innsending: Innsending,
     )
 }
 
@@ -22,22 +22,17 @@ internal class EkteOppdragslagrer(
 
     override fun lagreOppdrag(
         bevisId: Long,
-        oppdrag: Oppdrag,
+        innsending: Innsending,
     ) {
         val handle = beregningContext.handle ?: return
-        when (oppdrag) {
-            is Oppdrag.Simulering -> OppdragsmottakRepository.lagreFeil(handle, "Kan ikke motta simulering via MQ", bevisId)
-            is Oppdrag.UgyldigKombinasjon -> OppdragsmottakRepository.lagreFeil(handle, "${oppdrag.feil.message}", bevisId)
-            is Oppdrag.UgyldigOppdrag -> OppdragsmottakRepository.lagreFeil(handle, "${oppdrag.feil.message}", bevisId)
-            is Oppdrag.Utbetaling -> {
-                val (fagområde, fagsystemId) =
-                    oppdrag.oppdragstidslinje.first().second.values.first().let {
-                        it.fagområde to it.fagsystemId
-                    }
+        when (innsending) {
+            is Innsending.Simulering -> OppdragsmottakRepository.lagreFeil(handle, "Kan ikke motta simulering via MQ", bevisId)
+            is Innsending.UgyldigInnsending -> OppdragsmottakRepository.lagreFeil(handle, "${innsending.feil.message}", bevisId)
+            is Innsending.Utbetaling -> {
                 OppdragsmottakRepository.lagreAkseptert(
                     handle = handle,
-                    fagomraade = fagområde,
-                    fagsystemId = fagsystemId,
+                    fagomraade = innsending.oppdragId.fagområde,
+                    fagsystemId = innsending.oppdragId.fagsystemId,
                     bevistabellId = bevisId,
                 )
             }
@@ -50,7 +45,7 @@ internal object NoopOppdragslagrer : Oppdragslagrer {
 
     override fun lagreOppdrag(
         bevisId: Long,
-        oppdrag: Oppdrag,
+        innsending: Innsending,
     ) {
         // noop
     }

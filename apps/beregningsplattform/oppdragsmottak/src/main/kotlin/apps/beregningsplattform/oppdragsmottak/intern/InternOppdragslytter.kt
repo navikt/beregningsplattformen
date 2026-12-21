@@ -3,12 +3,12 @@ package apps.beregningsplattform.oppdragsmottak.intern
 import java.time.Instant
 
 import apps.beregningsplattform.oppdragsmottak.Oppdragslytter
-import libs.oppdrag.Oppdrag
+import libs.oppdrag.Innsending
 
 internal fun interface InternOppdragslytter {
     fun nyttOppdrag(
         bevis: Bevis,
-        oppdrag: Oppdrag,
+        innsending: Innsending,
     )
 }
 

@@ -10,7 +10,7 @@ import libs.beregningcontext.Outbox
 import libs.mq.FakeMQ
 import libs.mq.TextMessageFake
 import libs.mq.TransactionalTestMQ
-import libs.oppdrag.Oppdrag
+import libs.oppdrag.Innsending
 import org.jdbi.v3.core.Handle
 
 class OppdragXmlConsumerTest :
@@ -20,7 +20,7 @@ class OppdragXmlConsumerTest :
 
         test("behandler gyldig XML uten å sende til BOQ") {
             val mq = TransactionalTestMQ()
-            val behandledeOppdrag = mutableListOf<Oppdrag>()
+            val behandledeOppdrag = mutableListOf<Innsending>()
             val consumer =
                 OppdragXmlConsumer(
                     config = testConfig,
@@ -32,7 +32,7 @@ class OppdragXmlConsumerTest :
 
             consumer.use { mq.deliver(TextMessageFake(gyldigXml)) }
 
-            (behandledeOppdrag.single() is Oppdrag.Utbetaling) shouldBe true
+            (behandledeOppdrag.single() is Innsending.Utbetaling) shouldBe true
             mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
         }
 
@@ -103,7 +103,7 @@ class OppdragXmlConsumerTest :
 
                     override fun lagreOppdrag(
                         bevisId: Long,
-                        oppdrag: Oppdrag,
+                        oppdrag: Innsending,
                     ): Unit = throw feil
                 }
             val consumer =
@@ -152,7 +152,7 @@ internal val feilendeBevisLagrer =
 
         override fun lagreOppdrag(
             bevisId: Long,
-            oppdrag: Oppdrag,
+            oppdrag: Innsending,
         ) = throw IllegalStateException("Lagring av oppdrag feilet")
     }
 

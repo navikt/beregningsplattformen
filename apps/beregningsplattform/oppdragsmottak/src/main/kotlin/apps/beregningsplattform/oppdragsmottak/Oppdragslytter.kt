@@ -1,7 +1,7 @@
 package apps.beregningsplattform.oppdragsmottak
 
-import libs.oppdrag.Oppdrag
+import libs.oppdrag.Innsending
 
 interface Oppdragslytter {
-    fun nyttOppdrag(oppdrag: Oppdrag)
+    fun nyttOppdrag(innsending: Innsending)
 }
