@@ -1,5 +1,6 @@
 package apps.beregningsplattform
 
+import java.time.Year
 import java.time.ZoneId
 
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,7 @@ import apps.beregningsplattform.config.installContentNegotiation
 import apps.beregningsplattform.config.installNaisRoutes
 import apps.beregningsplattform.config.routingConfig
 import apps.beregningsplattform.metrics.Metrics
+import apps.beregningsplattform.oppdragsmottak.Oppdragslytter
 import apps.beregningsplattform.oppdragsmottak.Oppdragsmottak
 import apps.beregningsplattform.skattekortmottak.Skattekortmottak
 import com.zaxxer.hikari.HikariDataSource
@@ -24,6 +26,9 @@ import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.application.log
+import libs.beregningcontext.BeregningContext
+import libs.domene.identifikator.Gjelder
+import libs.domene.identifikator.Personidentifikator
 import libs.domene.stormaskinberegning.Beregningsdata
 import libs.http.HttpClientFactory
 import libs.jdbc.Jdbc
@@ -34,6 +39,8 @@ import libs.log.openLogger
 import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.OppdragId
+import libs.oppdrag.Oppdragstidslinje
+import libs.tid.Periode
 import libs.tokenclient.AzureTokenClient
 
 internal fun Application.devApplication(applicationState: ApplicationState) {
@@ -85,8 +92,36 @@ internal fun Application.devApplication(applicationState: ApplicationState) {
             transaction = transactionProvider::transaction,
             beregningContext = beregningContextProvider::beregningContext,
             migrate = ::migrate,
+            oppdragslyttere =
+                listOf(
+                    object : Oppdragslytter {
+                        private fun aar(oppdragstidslinje: Oppdragstidslinje): Year? {
+                            val sistePeriode = oppdragstidslinje.lastOrNull()?.first ?: return null
+                            return when (sistePeriode) {
+                                is Periode.LukketPeriode -> Year.of(sistePeriode.tom.year)
+                                is Periode.ÅpenPeriode -> Year.of(sistePeriode.fom.year)
+                            }
+                        }
+
+                        override fun nyUtbetalingsinnsending(
+                            context: BeregningContext,
+                            gjelder: Gjelder,
+                            oppdragId: OppdragId,
+                            oppdragstidslinje: Oppdragstidslinje,
+                        ) {
+                            val aar = aar(oppdragstidslinje) ?: return
+                            skattekortmottak.bestillSkattekort(
+                                beregningContext = context,
+                                personidentifikator =
+                                    when (gjelder) {
+                                        is Personidentifikator -> gjelder
+                                    },
+                                aar = aar,
+                            )
+                        }
+                    },
+                ),
         )
-    // TODO: Bestill skattekort i oppdragslytter
 
     val beregningsmottak =
         Beregningsmottak(
