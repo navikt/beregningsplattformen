@@ -13,14 +13,14 @@ trekkrutine2025 = "1.0_20250507160209_6be0e94"
 trekkrutine2026 = "1.0_20260113090201_5cbf08a"
 
 # Database
-flyway = "13.13.0"
+flyway = "13.14.0"
 hikaricp = "7.1.0"
 postgresql = "42.7.15"
 jdbi = "3.55.0"
 
 # Serialization
-jackson = "2.23.0"
-jackson3 = "3.3.0"
+jackson = "2.23.1"
+jackson3 = "3.3.1"
 kotlinx-serialization = "1.13.0"
 
 # Logging
@@ -31,15 +31,15 @@ slf4j = "2.0.20"
 
 # Messaging and tracing
 ibm-mq = "10.0.1.0"
-opentelemetry = "1.68.0"
+opentelemetry = "1.69.0"
 
 # Test
 h2 = "2.5.252"
 kotest = "6.2.7"
 mockk = "1.14.13"
-mock-oauth2-server = "8.0.0"
+mock-oauth2-server = "8.0.1"
 testcontainers = "1.21.4"
-nimbus-jose-jwt = "10.11"
+nimbus-jose-jwt = "10.11.1"
 
 # Plugins
 ktlint-plugin = "15.0.0"
@@ -47,7 +47,7 @@ kover = "0.9.11"
 
 # Versjoner for midlertidige sikkerhetsoverstyringer
 commons-compress = "1.28.0"
-lz4-java = "1.15.0"
+lz4-java = "1.16.0"
 snappy-java = "1.1.10.12"
 
 [libraries]
