@@ -19,7 +19,7 @@ fun main() {
         environment = applicationEnvironment { log = openLogger("apps.beregningsplattform.application") },
         configure = { connector { port = 8080 } },
         module = Application::beregningsplattform,
-    ).start(true)
+    ).start(wait = true)
 }
 
 private fun Application.beregningsplattform() {

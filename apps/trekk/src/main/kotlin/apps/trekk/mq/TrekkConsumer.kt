@@ -34,7 +34,7 @@ class TrekkConsumer(
         var meldingsId: String? = null
         var trekkBevisId: Long? = null
         try {
-            val jmsMessage = message.getBody(String::class.java)
+            val jmsMessage = message.text
             meldingsId = checkNotNull(message.jmsMessageID) { "JMS-meldingen mangler meldings-ID" }
             sensitive.info("Mottatt trekkvedtak fra OppdragZ: $jmsMessage")
             val bevisId = trekkService.lagreTrekkvedtakBevis(jmsMessage, meldingsId)

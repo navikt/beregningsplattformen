@@ -152,7 +152,7 @@ internal val feilendeBevisLagrer =
 
         override fun lagreOppdrag(
             bevisId: Long,
-            oppdrag: Innsending,
+            innsending: Innsending
         ) = throw IllegalStateException("Lagring av oppdrag feilet")
     }
 

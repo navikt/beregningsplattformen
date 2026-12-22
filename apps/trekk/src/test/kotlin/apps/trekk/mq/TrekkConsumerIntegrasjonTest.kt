@@ -35,11 +35,11 @@ internal class TrekkConsumerIntegrasjonTest :
             val datakilde = PostgresListener.dataSource
             val service = TrekkService(datakilde)
 
-            val bevisId = service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
+            val bevisId = service.lagreTrekkvedtakBevis(gyldigMelding, TEST_JMS_MELDINGS_ID)
 
             datakilde.hentLagringsresultat() shouldBe (null to null)
             service.registrerFeiletLagring(bevisId, "Databasefeil (SQLSTATE 40001).")
-            service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") shouldBe bevisId
+            service.lagreTrekkvedtakBevis(gyldigMelding, TEST_JMS_MELDINGS_ID) shouldBe bevisId
             datakilde.hentLagringsresultat() shouldBe (false to "Databasefeil (SQLSTATE 40001).")
         }
 
@@ -51,7 +51,7 @@ internal class TrekkConsumerIntegrasjonTest :
             }
         }
 
-        test("lagrer feilstatus etter rollback og fjerner feilen ved vellykket gjenlevering") {
+        test("lagrer feilstatus etter rollback og fjerner den når samme melding leveres på nytt og lykkes") {
             val datakilde = PostgresListener.dataSource
             val ektePeriodeRepository = TrekkperiodeRepository()
             val periodeRepository = mockk<TrekkperiodeRepository>()
@@ -61,14 +61,14 @@ internal class TrekkConsumerIntegrasjonTest :
                 ektePeriodeRepository.insertTrekkperiode(firstArg(), secondArg())
                 throw feil
             }
-            val oppsett = ConsumerFixture(TrekkService(datakilde, trekkperiodeRepository = periodeRepository))
-            oppsett.consumer.use {
-                val melding = oppsett.melding(gyldigMelding)
-                shouldThrow<SQLException> { oppsett.leverMelding(melding) } shouldBeSameInstanceAs feil
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+            val consumerFixture = ConsumerFixture(TrekkService(datakilde, trekkperiodeRepository = periodeRepository))
+            consumerFixture.consumer.use {
+                val melding = consumerFixture.melding(gyldigMelding)
+                shouldThrow<SQLException> { consumerFixture.leverMelding(melding) } shouldBeSameInstanceAs feil
+                consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
 
                 verify(exactly = 1) { periodeRepository.insertTrekkperiode(any(), any()) }
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+                consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
                 datakilde.hentLagringsresultat() shouldBe (false to "Databasefeil (SQLSTATE 22003).")
                 datakilde.transaction(readOnly = true) { tx ->
                     listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade").forEach { tabell ->
@@ -80,11 +80,11 @@ internal class TrekkConsumerIntegrasjonTest :
                 every { periodeRepository.insertTrekkperiode(any(), any()) } answers {
                     ektePeriodeRepository.insertTrekkperiode(firstArg(), secondArg())
                 }
-                oppsett.leverMelding(melding)
+                consumerFixture.leverMelding(melding)
 
                 datakilde.hentLagringsresultat() shouldBe (true to null)
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback, TransactionalTestMQ.Event.CommitAttempt)
-                oppsett.bekreftMetrikker(suksesser = 1, feil = 1)
+                consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback, TransactionalTestMQ.Event.CommitAttempt)
+                consumerFixture.bekreftMetrikker(suksesser = 1, feil = 1)
                 datakilde.transaction(readOnly = true) { tx ->
                     listOf("trekkvedtak", "trekkperiode", "trekk_i_fagomraade", "trekkvedtak_historikk").forEach { tabell ->
                         tx.createQuery("SELECT COUNT(*) FROM $tabell").mapTo(Int::class.java).one() shouldBe 1
@@ -100,10 +100,10 @@ internal class TrekkConsumerIntegrasjonTest :
 
         test("lagrer melding med ukjente felt på alle nivåer") {
             val datakilde = PostgresListener.dataSource
-            val oppsett = ConsumerFixture(TrekkService(datakilde))
+            val consumerFixture = ConsumerFixture(TrekkService(datakilde))
             val innhold = meldingMedUkjenteFelt
-            oppsett.consumer.use {
-                oppsett.leverMelding(oppsett.melding(innhold))
+            consumerFixture.consumer.use {
+                consumerFixture.leverMelding(consumerFixture.melding(innhold))
 
                 datakilde.hentLagringsresultat() shouldBe (true to null)
                 val vedtak = datakilde.transaction(readOnly = true) { TrekkvedtakRepository().findByEksternTrekkId(1234L, it) }.shouldNotBeNull()
@@ -122,18 +122,18 @@ internal class TrekkConsumerIntegrasjonTest :
                             resultSet.getString("trekkvedtak") to resultSet.getObject("trekkvedtak_id", Long::class.javaObjectType)
                         }.one() shouldBe (innhold to vedtak.id.shouldNotBeNull().id)
                 }
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
-                oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
+                consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
+                consumerFixture.bekreftMetrikker(suksesser = 1, feil = 0)
             }
         }
 
         test("ruller tilbake når tjenesten avviser trekkdata etter dekoding") {
             val datakilde = PostgresListener.dataSource
-            val oppsett = ConsumerFixture(TrekkService(datakilde))
+            val consumerFixture = ConsumerFixture(TrekkService(datakilde))
             val trekk = requireNotNull(Json.decodeFromString<TrekkDTO>(gyldigMelding).trekk)
             val innhold = Json.encodeToString(TrekkDTO(trekk.copy(kodeTrekkAlternativ = "   M")))
-            oppsett.consumer.use {
-                shouldThrow<IllegalArgumentException> { oppsett.leverMelding(oppsett.melding(innhold)) }
+            consumerFixture.consumer.use {
+                shouldThrow<IllegalArgumentException> { consumerFixture.leverMelding(consumerFixture.melding(innhold)) }
 
                 datakilde.hentLagringsresultat() shouldBe (false to "Trekkdata mangler eller er ugyldige.")
                 datakilde.transaction(readOnly = false) { tx ->
@@ -150,27 +150,27 @@ internal class TrekkConsumerIntegrasjonTest :
                             .one() shouldBe 0
                     }
                 }
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+                consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+                consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
 
-        test("gjenlevering etter MQ-feil behandler vedtaket på nytt uten å duplisere beviset") {
+        test("behandler samme melding på nytt etter mislykket JMS-commit uten å duplisere beviset") {
             val datakilde = PostgresListener.dataSource
-            val oppsett = ConsumerFixture(TrekkService(datakilde))
-            oppsett.consumer.use {
-                val melding = oppsett.melding(gyldigMelding)
+            val consumerFixture = ConsumerFixture(TrekkService(datakilde))
+            consumerFixture.consumer.use {
+                val melding = consumerFixture.melding(gyldigMelding)
                 val feil = JMSRuntimeException("Commit feilet")
-                oppsett.mq.commitFailure = feil
+                consumerFixture.mq.commitFailure = feil
 
-                shouldThrow<JMSRuntimeException> { oppsett.leverMelding(melding) } shouldBeSameInstanceAs feil
+                shouldThrow<JMSRuntimeException> { consumerFixture.leverMelding(melding) } shouldBeSameInstanceAs feil
                 datakilde.hentLagringsresultat() shouldBe (true to null)
                 val lagret = datakilde.transaction(readOnly = false) { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
                 lagret.trekkperioder.single().sats shouldBe BigDecimal("100.00")
                 lagret.fagomraader.single().fagomraadeKode shouldBe "AAP"
-                oppsett.mq.commitFailure = null
+                consumerFixture.mq.commitFailure = null
 
-                oppsett.leverMelding(melding)
+                consumerFixture.leverMelding(melding)
 
                 datakilde.hentLagringsresultat() shouldBe (true to null)
                 val behandletVedtak = datakilde.transaction(readOnly = false) { TrekkvedtakRepository().findByEksternTrekkId(42L, it) }.shouldNotBeNull()
@@ -182,7 +182,7 @@ internal class TrekkConsumerIntegrasjonTest :
                         .map { resultSet, _ -> resultSet.getInt("antall") }
                         .one()
                 } shouldBe 1
-                oppsett.mq.events shouldBe
+                consumerFixture.mq.events shouldBe
                     listOf(
                         TransactionalTestMQ.Event.CommitAttempt,
                         TransactionalTestMQ.Event.Rollback,
@@ -193,24 +193,24 @@ internal class TrekkConsumerIntegrasjonTest :
 
         test("lagrer bevis for ugyldig JSON uten å opprette trekkvedtak") {
             val datakilde = PostgresListener.dataSource
-            val oppsett = ConsumerFixture(TrekkService(datakilde))
+            val consumerFixture = ConsumerFixture(TrekkService(datakilde))
             val innhold = "ugyldig JSON"
-            oppsett.consumer.use {
-                shouldThrow<SerializationException> { oppsett.leverMelding(oppsett.melding(innhold)) }
+            consumerFixture.consumer.use {
+                shouldThrow<SerializationException> { consumerFixture.leverMelding(consumerFixture.melding(innhold)) }
 
                 datakilde.hentLagringsresultat() shouldBe (false to "Ugyldig JSON eller ugyldig meldingsformat.")
                 datakilde.transaction(readOnly = false) { transaksjon ->
                     transaksjon
                         .createQuery("SELECT trekkvedtak, jms_melding_id FROM trekkvedtak_historikk")
                         .map { resultSet, _ -> resultSet.getString("trekkvedtak") to resultSet.getString("jms_melding_id") }
-                        .one() shouldBe (innhold to "ID:incoming")
+                        .one() shouldBe (innhold to TEST_JMS_MELDINGS_ID)
                     transaksjon
                         .createQuery("SELECT COUNT(*) AS antall FROM trekkvedtak")
                         .map { resultSet, _ -> resultSet.getInt("antall") }
                         .one() shouldBe 0
                 }
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+                consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+                consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
     })
