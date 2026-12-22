@@ -1,4 +1,4 @@
-package apps.lab.backend.beregning
+package apps.lab.backend.dto
 
 import java.math.BigDecimal
 
@@ -10,13 +10,13 @@ import libs.domene.skattekort.ForskuddstrekkKode
 import libs.domene.skattekort.ForskuddstrekkType
 
 @Serializable
-data class SkattekortDTO(
+internal data class SkattekortDTO(
     val inntektsaar: Int,
     val forskuddstrekk: List<ForskuddstrekkRequest>,
 )
 
 @Serializable
-data class ForskuddstrekkRequest(
+internal data class ForskuddstrekkRequest(
     val type: ForskuddstrekkType,
     val trekkode: ForskuddstrekkKode,
     @Contextual val prosentsats: BigDecimal? = null,

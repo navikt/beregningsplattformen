@@ -4,8 +4,11 @@ import java.net.URI
 import java.time.Instant
 import java.util.Base64
 
+import apps.lab.backend.api.API_V1
 import apps.lab.backend.config.ApplicationState
-import apps.lab.backend.config.commonConfig
+import apps.lab.backend.config.installAzureAuthentication
+import apps.lab.backend.config.installContentNegotiation
+import apps.lab.backend.config.installProblemDetails
 import apps.lab.backend.config.routingConfig
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -22,8 +25,6 @@ import libs.authentication.TokenValidationConfig
 import no.nav.security.mock.oauth2.MockOAuth2Server
 import no.nav.security.mock.oauth2.withMockOAuth2Server
 
-private const val AUDIENCE = "lab-test"
-
 internal class AutentiseringIntegrasjonTest :
     FunSpec({
         fun setupTestApplication(
@@ -31,7 +32,9 @@ internal class AutentiseringIntegrasjonTest :
             testblock: suspend ApplicationTestBuilder.() -> Unit,
         ) = testApplication {
             application {
-                commonConfig(config)
+                installAzureAuthentication(config)
+                installContentNegotiation()
+                installProblemDetails()
                 routingConfig(ApplicationState())
             }
             testblock()
@@ -43,7 +46,7 @@ internal class AutentiseringIntegrasjonTest :
 
                 setupTestApplication(tokenValidationConfig()) {
                     val respons =
-                        client.post("/api/v1/beregn") {
+                        client.post("$API_V1/beregn") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
                             setBody("{}")
@@ -61,7 +64,7 @@ internal class AutentiseringIntegrasjonTest :
                 setupTestApplication(tokenValidationConfig()) {
                     listOf("ugyldig-token", tokenMedFeilAudience).forEach { token ->
                         val respons =
-                            client.post("/api/v1/beregn") {
+                            client.post("$API_V1/beregn") {
                                 bearerAuth(token)
                                 contentType(ContentType.Application.Json)
                                 setBody("{}")
@@ -79,7 +82,7 @@ internal class AutentiseringIntegrasjonTest :
 
                 setupTestApplication(tokenValidationConfig()) {
                     val respons =
-                        client.post("/api/v1/beregn") {
+                        client.post("$API_V1/beregn") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
                             setBody("{}")
@@ -96,7 +99,7 @@ internal class AutentiseringIntegrasjonTest :
 
                 setupTestApplication(tokenValidationConfig()) {
                     val respons =
-                        client.post("/api/v1/beregn") {
+                        client.post("$API_V1/beregn") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
                             setBody("{}")
@@ -113,7 +116,7 @@ internal class AutentiseringIntegrasjonTest :
 
                 setupTestApplication(tokenValidationConfig()) {
                     val respons =
-                        client.post("/api/v1/beregn") {
+                        client.post("$API_V1/beregn") {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
                             setBody("{}")
@@ -128,7 +131,7 @@ internal class AutentiseringIntegrasjonTest :
             withMockOAuth2Server {
                 setupTestApplication(tokenValidationConfig()) {
                     val respons =
-                        client.post("/api/v1/beregn") {
+                        client.post("$API_V1/beregn") {
                             contentType(ContentType.Application.Json)
                             setBody("{}")
                         }
@@ -138,6 +141,8 @@ internal class AutentiseringIntegrasjonTest :
             }
         }
     })
+
+private const val AUDIENCE = "lab-test"
 
 private fun MockOAuth2Server.gyldigToken(audience: String = AUDIENCE): String = issueToken(issuerId = "default", audience = audience).serialize()
 

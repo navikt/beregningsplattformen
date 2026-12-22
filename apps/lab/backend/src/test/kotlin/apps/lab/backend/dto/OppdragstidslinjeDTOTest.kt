@@ -1,4 +1,4 @@
-package apps.lab.backend.beregning
+package apps.lab.backend.dto
 
 import java.time.LocalDate
 import java.util.UUID
@@ -7,7 +7,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 
-class OppdragstidslinjeDTOTest :
+internal class OppdragstidslinjeDTOTest :
     FunSpec({
         test("Plus legger nyeste kjedeversjon først ved lik kjedeId") {
             val kjedeId = UUID.randomUUID()

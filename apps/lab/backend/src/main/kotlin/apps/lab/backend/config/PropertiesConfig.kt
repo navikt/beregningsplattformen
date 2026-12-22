@@ -14,7 +14,7 @@ import libs.authentication.TokenValidationConfig
 private const val APPLICATION_CONF = "application"
 private const val AZUREAD_CONF = "azureAd"
 
-object PropertiesConfig {
+internal object PropertiesConfig {
     lateinit var config: ApplicationConfig
         private set
 
@@ -52,7 +52,7 @@ object PropertiesConfig {
     }
 }
 
-fun ApplicationConfig.loadEnv(): ApplicationConfig {
+internal fun ApplicationConfig.loadEnv(): ApplicationConfig {
     val hoconConfig = HoconApplicationConfig(ConfigFactory.load())
     val environmentName = System.getenv("NAIS_CLUSTER_NAME") ?: System.getProperty("NAIS_CLUSTER_NAME")
     val environment = environmentName?.lowercase()?.substringBefore("-") ?: "local"
@@ -60,9 +60,9 @@ fun ApplicationConfig.loadEnv(): ApplicationConfig {
     return environmentConfig overriding this overriding hoconConfig
 }
 
-infix fun ApplicationConfig.overriding(other: ApplicationConfig): ApplicationConfig = this.withFallback(other)
+private infix fun ApplicationConfig.overriding(other: ApplicationConfig): ApplicationConfig = this.withFallback(other)
 
-enum class Profile {
+internal enum class Profile {
     LOCAL,
     TEST,
     DEV,

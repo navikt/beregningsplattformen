@@ -1,7 +1,9 @@
 package apps.lab.backend
 
-import apps.lab.backend.beregning.beregningApi
-import apps.lab.backend.config.commonConfig
+import apps.lab.backend.api.beregningApi
+import apps.lab.backend.config.installCallLogging
+import apps.lab.backend.config.installContentNegotiation
+import apps.lab.backend.config.installProblemDetails
 import io.ktor.server.application.Application
 import io.ktor.server.engine.applicationEnvironment
 import io.ktor.server.engine.connector
@@ -20,7 +22,9 @@ fun main() {
 }
 
 private fun Application.testModule() {
-    commonConfig()
+    installCallLogging()
+    installContentNegotiation()
+    installProblemDetails()
     routing {
         beregningApi()
     }
