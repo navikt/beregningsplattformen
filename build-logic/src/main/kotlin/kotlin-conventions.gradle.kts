@@ -74,6 +74,6 @@ tasks.withType<Test>().configureEach {
         showExceptions = true
         showStackTraces = true
         exceptionFormat = FULL
-        events = setOf(TestLogEvent.PASSED, TestLogEvent.SKIPPED, TestLogEvent.FAILED)
+        events = setOf(TestLogEvent.SKIPPED, TestLogEvent.FAILED)
     }
 }
