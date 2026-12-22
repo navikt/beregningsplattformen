@@ -2,7 +2,7 @@ package apps.beregningsplattform.skattekortmottak
 
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortBestillingRequest
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortBestillingResponse
-import apps.beregningsplattform.skattekortmottak.intern.SkattekortErrorHandler
+import apps.beregningsplattform.skattekortmottak.intern.SkattekortProblemDetails
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -17,7 +17,7 @@ fun Route.skattekortApi(skattekortmottak: Skattekortmottak) = skattekortApi(skat
 
 internal fun Route.skattekortApi(skattekortService: SkattekortService) {
     route(SKATTEKORT_API_PATH) {
-        install(SkattekortErrorHandler)
+        install(SkattekortProblemDetails)
 
         post("bestill-skattekort") {
             val skattekortBestillingRequest = call.receive<SkattekortBestillingRequest>()

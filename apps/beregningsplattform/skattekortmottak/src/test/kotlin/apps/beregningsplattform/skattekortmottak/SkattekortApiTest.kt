@@ -1,9 +1,15 @@
 package apps.beregningsplattform.skattekortmottak
 
+import java.io.IOException
+
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
 import apps.beregningsplattform.skattekortmottak.TestUtil.SYNTETISK_PERSONIDENT
 import apps.beregningsplattform.skattekortmottak.TestUtil.readFromResource
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortBestillingRequest
 import apps.beregningsplattform.skattekortmottak.intern.SkattekortService
+import apps.beregningsplattform.skattekortmottak.intern.SkattekortUtilgjengeligException
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.post
@@ -93,7 +99,7 @@ internal class SkattekortApiTest :
             }
         }
 
-        test("ugyldig JSON gir 400 uten at servicen kalles") {
+        test("ugyldig JSON gir Problem Details med 400 uten at servicen kalles") {
             testApplication {
                 application {
                     skattekortTestModule(skattekortService)
@@ -107,11 +113,73 @@ internal class SkattekortApiTest :
                         }
 
                     respons.status shouldBe HttpStatusCode.BadRequest
+                    respons.contentType()?.withoutParameters() shouldBe ContentType("application", "problem+json")
+                    val problem = KotlinxJson.parseToJsonElement(respons.bodyAsText())
+                    problem shouldBe
+                        buildJsonObject {
+                            put("title", "Ugyldig forespørsel")
+                            put("status", 400)
+                            put("detail", "Avviste skattekort med ugyldig format eller innhold")
+                        }
                 }
             }
 
             coVerify(exactly = 0) { skattekortService.bestillSkattekort(any()) } // Bekrefter at ugyldig JSON ikke sendes til bestillingsmetoden.
             verify(exactly = 0) { skattekortService.behandleSkattekortBestilling(any()) } // Bekrefter at ugyldig JSON ikke sendes til mottaksmetoden.
+        }
+
+        test("utilgjengelig skattekorttjeneste gir Problem Details med 503") {
+            val bestilling = SkattekortBestillingRequest(personIdent = SYNTETISK_PERSONIDENT, aar = 2026)
+            coEvery { skattekortService.bestillSkattekort(bestilling) } throws
+                SkattekortUtilgjengeligException(IOException("Intern tilkoblingsfeil"))
+
+            testApplication {
+                application {
+                    skattekortTestModule(skattekortService)
+                }
+
+                val respons =
+                    client.post("$SKATTEKORT_API_PATH/bestill-skattekort") {
+                        contentType(ContentType.Application.Json)
+                        setBody(KotlinxJson.encodeToString(bestilling))
+                    }
+
+                respons.status shouldBe HttpStatusCode.ServiceUnavailable
+                respons.contentType()?.withoutParameters() shouldBe ContentType("application", "problem+json")
+                val problem = KotlinxJson.parseToJsonElement(respons.bodyAsText())
+                problem shouldBe
+                    buildJsonObject {
+                        put("title", "Tjenesten er utilgjengelig")
+                        put("status", 503)
+                        put("detail", "Kunne ikke kontakte skattekorttjenesten. Prøv igjen senere.")
+                    }
+            }
+        }
+
+        test("uventet feil gir Problem Details med 500 uten intern feilmelding") {
+            every { skattekortService.behandleSkattekortBestilling(any()) } throws IllegalStateException("Intern lagringsfeil")
+
+            testApplication {
+                application {
+                    skattekortTestModule(skattekortService)
+                }
+
+                val respons =
+                    client.post("$SKATTEKORT_API_PATH/motta-skattekort-bestilling") {
+                        contentType(ContentType.Application.Json)
+                        setBody("motta-skattekort-bestilling.json".readFromResource())
+                    }
+
+                respons.status shouldBe HttpStatusCode.InternalServerError
+                respons.contentType()?.withoutParameters() shouldBe ContentType("application", "problem+json")
+                val problem = KotlinxJson.parseToJsonElement(respons.bodyAsText())
+                problem shouldBe
+                    buildJsonObject {
+                        put("title", "Intern serverfeil")
+                        put("status", 500)
+                        put("detail", "En teknisk feil har oppstått. Ta kontakt med utviklerne")
+                    }
+            }
         }
     })
 
