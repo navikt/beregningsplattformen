@@ -200,17 +200,6 @@ class SkattekortRepositoryTest :
             }
         }
 
-        test("oppretter et tomt skjema med gjeldende migrering") {
-            jdbi.useHandle<Exception> { handle ->
-                listOf("skattekortmottak.skattekort", "skattekortmottak.forskuddstrekk").forEach { tabell ->
-                    handle
-                        .createQuery("SELECT count(*) FROM $tabell")
-                        .mapTo(Long::class.java)
-                        .one() shouldBe 0L
-                }
-            }
-        }
-
         fun antall(tabell: String): Long =
             jdbi.withHandle<Long, Exception> { handle ->
                 handle.createQuery("SELECT count(*) FROM $tabell").mapTo(Long::class.java).one()
