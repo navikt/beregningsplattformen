@@ -3,8 +3,6 @@ package apps.beregningsplattform.skattekortmottak.intern
 import java.time.DateTimeException
 import java.util.concurrent.CancellationException
 
-import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 import io.ktor.http.ContentType
@@ -13,37 +11,39 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.hooks.CallFailed
 import io.ktor.server.plugins.BadRequestException
-import io.ktor.server.request.path
 import io.ktor.server.response.respondText
 import libs.kotlinx.KotlinxJson
 import libs.log.open
 import libs.log.sensitive
 
-internal val SkattekortErrorHandler =
-    createRouteScopedPlugin("SkattekortErrorHandler") {
+internal val SkattekortProblemDetails =
+    createRouteScopedPlugin("SkattekortProblemDetails") {
         on(CallFailed) { call, cause ->
             when (cause) {
                 is CancellationException -> throw cause
                 is SkattekortUtilgjengeligException -> {
                     open.warn("Kunne ikke kontakte skattekorttjenesten")
-                    call.respondApiError(
+                    call.respondProblem(
                         status = HttpStatusCode.ServiceUnavailable,
-                        message = "Kunne ikke kontakte skattekorttjenesten. Prøv igjen senere.",
+                        title = "Tjenesten er utilgjengelig",
+                        detail = "Kunne ikke kontakte skattekorttjenesten. Prøv igjen senere.",
                     )
                 }
                 is BadRequestException, is IllegalArgumentException, is DateTimeException -> {
                     open.warn("Avviste skattekort med ugyldig format eller innhold")
-                    call.respondApiError(
+                    call.respondProblem(
                         status = HttpStatusCode.BadRequest,
-                        message = "Avviste skattekort med ugyldig format eller innhold",
+                        title = "Ugyldig forespørsel",
+                        detail = "Avviste skattekort med ugyldig format eller innhold",
                     )
                 }
                 else -> {
                     open.error("En teknisk feil har oppstått")
                     sensitive.error("En teknisk feil har oppstått", cause)
-                    call.respondApiError(
+                    call.respondProblem(
                         status = HttpStatusCode.InternalServerError,
-                        message = "En teknisk feil har oppstått. Ta kontakt med utviklerne",
+                        title = "Intern serverfeil",
+                        detail = "En teknisk feil har oppstått. Ta kontakt med utviklerne",
                     )
                 }
             }
@@ -51,29 +51,20 @@ internal val SkattekortErrorHandler =
     }
 
 @Serializable
-internal data class ApiError(
-    val timestamp: Instant,
+private data class ProblemDetails(
+    val title: String,
     val status: Int,
-    val error: String,
-    val message: String?,
-    val path: String,
+    val detail: String,
 )
 
-private suspend fun ApplicationCall.respondApiError(
+private suspend fun ApplicationCall.respondProblem(
     status: HttpStatusCode,
-    message: String,
+    title: String,
+    detail: String,
 ) {
-    val apiError =
-        ApiError(
-            timestamp = Clock.System.now(),
-            status = status.value,
-            error = status.description,
-            message = message,
-            path = request.path(),
-        )
     respondText(
-        text = KotlinxJson.encodeToString(apiError),
-        contentType = ContentType.Application.Json,
+        text = KotlinxJson.encodeToString(ProblemDetails(title, status.value, detail)),
+        contentType = ContentType("application", "problem+json"),
         status = status,
     )
 }
