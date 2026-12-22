@@ -1,22 +1,28 @@
 package apps.lab.backend.beregning
 
-import io.ktor.http.HttpStatusCode
+import apps.lab.backend.dto.OppdragstidslinjeDTO
+import apps.lab.backend.dto.toDTO
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.Oppdragstidslinje
 
-sealed interface Oppdragstidslinjeresultat {
+internal sealed interface Oppdragstidslinjeresultat {
     data class Gyldig(
         val oppdragstidslinjer: Oppdragstidslinjer,
     ) : Oppdragstidslinjeresultat
 
     data class Ugyldig(
         val feil: Throwable,
-        val status: HttpStatusCode,
+        val type: Oppdragsfeil,
         val innsending: Int,
     ) : Oppdragstidslinjeresultat
 }
 
-data class Oppdragstidslinjer private constructor(
+internal enum class Oppdragsfeil {
+    UGYLDIG_XML,
+    BLANDET_UTBETALING_OG_SIMULERING,
+}
+
+internal data class Oppdragstidslinjer private constructor(
     val oppdragstidslinjeDTO: OppdragstidslinjeDTO = OppdragstidslinjeDTO(kjeder = emptyList()),
     val oppdragstidslinje: Oppdragstidslinje = Oppdragstidslinje(),
 ) {
@@ -28,8 +34,10 @@ data class Oppdragstidslinjer private constructor(
 
                     val oppdatertOppdragstidslinje =
                         when (val oppdrag = Oppdrag.fraXml(xml, utgangspunkt = sammenslåttOppdragstidslinjer.oppdragstidslinje)) {
-                            is Oppdrag.UgyldigKombinasjon -> return Oppdragstidslinjeresultat.Ugyldig(oppdrag.feil, HttpStatusCode.Conflict, innsending)
-                            is Oppdrag.UgyldigOppdrag -> return Oppdragstidslinjeresultat.Ugyldig(oppdrag.feil, HttpStatusCode.BadRequest, innsending)
+                            is Oppdrag.UgyldigKombinasjon ->
+                                return Oppdragstidslinjeresultat.Ugyldig(oppdrag.feil, Oppdragsfeil.BLANDET_UTBETALING_OG_SIMULERING, innsending)
+                            is Oppdrag.UgyldigOppdrag ->
+                                return Oppdragstidslinjeresultat.Ugyldig(oppdrag.feil, Oppdragsfeil.UGYLDIG_XML, innsending)
                             is Oppdrag.Utbetaling -> oppdrag.oppdragstidslinje
                             is Oppdrag.Simulering -> oppdrag.oppdragstidslinje
                         }

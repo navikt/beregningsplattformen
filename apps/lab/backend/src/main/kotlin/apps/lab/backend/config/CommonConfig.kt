@@ -27,24 +27,34 @@ import libs.kotlinx.KotlinxJson
 import libs.log.openLogger
 import org.slf4j.event.Level
 
-fun Application.commonConfig(azureConfig: TokenValidationConfig? = null) {
-    if (azureConfig != null) {
-        install(Authentication) {
-            jwt(AuthenticationProviderNames.AZURE, azureConfig, openLogger("apps.lab.backend.api.authentication"))
-        }
+internal fun Application.installAzureAuthentication(tokenValidationConfig: TokenValidationConfig) {
+    install(Authentication) {
+        jwt(AuthenticationProviderNames.AZURE, tokenValidationConfig, openLogger("apps.lab.backend.api.authentication"))
     }
+}
+
+internal fun Application.installCallLogging() {
     install(CallLogging) {
-        logger = openLogger("apps.lab.backend.api.accesslog")
+        logger = openLogger("apps.lab.backend.api")
         level = Level.INFO
         filter { call -> call.request.path().startsWith("/api") }
         disableDefaultColors()
     }
+}
+
+internal fun Application.installContentNegotiation() {
     install(ContentNegotiation) {
         json(KotlinxJson)
     }
+}
+
+internal fun Application.installProblemDetails() {
     install(StatusPages) {
-        statusPageConfig()
+        problemDetails()
     }
+}
+
+internal fun Application.installMetrics() {
     install(MicrometerMetrics) {
         registry = Metrics.prometheusMeterRegistry
         meterBinders =
@@ -58,7 +68,7 @@ fun Application.commonConfig(azureConfig: TokenValidationConfig? = null) {
     }
 }
 
-fun Routing.internalNaisRoutes(
+internal fun Routing.internalNaisRoutes(
     applicationState: ApplicationState,
     readynessCheck: () -> Boolean = { applicationState.ready },
     alivenessCheck: () -> Boolean = { applicationState.alive },

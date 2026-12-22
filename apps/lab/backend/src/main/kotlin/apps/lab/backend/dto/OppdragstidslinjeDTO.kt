@@ -1,4 +1,4 @@
-package apps.lab.backend.beregning
+package apps.lab.backend.dto
 
 import java.time.LocalDate
 import java.time.ZoneId
@@ -17,7 +17,7 @@ import libs.oppdrag.SamhandlerId
 import libs.tid.Periode
 
 @Serializable
-data class OppdragstidslinjeDTO(
+internal data class OppdragstidslinjeDTO(
     val kjeder: List<KjedeDTO>,
 ) {
     operator fun plus(other: OppdragstidslinjeDTO): OppdragstidslinjeDTO {
@@ -41,7 +41,7 @@ data class OppdragstidslinjeDTO(
 }
 
 @Serializable
-data class KjedeDTO(
+internal data class KjedeDTO(
     @Contextual val id: UUID,
     val fagområde: String,
     val fagsystemId: String,
@@ -49,19 +49,19 @@ data class KjedeDTO(
 )
 
 @Serializable
-data class KjedeVersjonDTO(
+internal data class KjedeVersjonDTO(
     val innsending: Int,
     val kjedePerioder: List<KjedePerioderDTO>,
 )
 
 @Serializable
-data class OpplysningDTO(
+internal data class OpplysningDTO(
     val saksbehandlerId: String,
     val opplysning: String,
 )
 
 @Serializable
-data class KjedePerioderDTO(
+internal data class KjedePerioderDTO(
     @Contextual val fraDato: LocalDate,
     @Contextual val tilDato: LocalDate?,
     val delytelseId: String,
@@ -99,7 +99,7 @@ private val DATO_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.
 private val TIDSPUNKT_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss").withZone(ZoneId.of("Europe/Oslo"))
 
-fun Oppdragstidslinje.toDTO(innsending: Int): OppdragstidslinjeDTO {
+internal fun Oppdragstidslinje.toDTO(innsending: Int): OppdragstidslinjeDTO {
     val kjeder =
         tidslinjer.map { (kjedeId, tidslinje) ->
             val fagområde =

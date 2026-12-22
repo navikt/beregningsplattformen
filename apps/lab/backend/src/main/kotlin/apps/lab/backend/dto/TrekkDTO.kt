@@ -1,4 +1,4 @@
-package apps.lab.backend.beregning
+package apps.lab.backend.dto
 
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -7,7 +7,7 @@ import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TrekkDTO(
+internal data class TrekkDTO(
     val trekkType: String,
     val beregningsType: String,
     val skatteReduserende: Boolean,
@@ -19,7 +19,7 @@ data class TrekkDTO(
 )
 
 @Serializable
-data class TrekkPeriodeDTO(
+internal data class TrekkPeriodeDTO(
     @Contextual
     val sats: BigDecimal,
     val satsType: String,

@@ -3,7 +3,11 @@ package apps.lab.backend
 import apps.lab.backend.config.ApplicationState
 import apps.lab.backend.config.PropertiesConfig
 import apps.lab.backend.config.applicationLifecycleConfig
-import apps.lab.backend.config.commonConfig
+import apps.lab.backend.config.installAzureAuthentication
+import apps.lab.backend.config.installCallLogging
+import apps.lab.backend.config.installContentNegotiation
+import apps.lab.backend.config.installMetrics
+import apps.lab.backend.config.installProblemDetails
 import apps.lab.backend.config.loadEnv
 import apps.lab.backend.config.routingConfig
 import io.ktor.server.application.Application
@@ -28,7 +32,11 @@ private fun Application.module() {
     val applicationState = ApplicationState()
 
     applicationLifecycleConfig(applicationState)
-    commonConfig(PropertiesConfig.azureAdProperties.toTokenValidationConfig())
+    installAzureAuthentication(PropertiesConfig.azureAdProperties.toTokenValidationConfig())
+    installCallLogging()
+    installContentNegotiation()
+    installProblemDetails()
+    installMetrics()
     routingConfig(applicationState)
     log.info("Application started with profile: ${PropertiesConfig.applicationProperties.profile}")
 }

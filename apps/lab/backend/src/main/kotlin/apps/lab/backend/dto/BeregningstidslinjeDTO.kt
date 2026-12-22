@@ -1,4 +1,4 @@
-package apps.lab.backend.beregning
+package apps.lab.backend.dto
 
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -12,7 +12,7 @@ import libs.beregning.EkstraInfo
 import libs.beregning.dataklasser.Satstype
 
 @Serializable
-data class BeregningDTO(
+internal data class BeregningDTO(
     val id: Int,
     val gjelder: String,
     val utbetalesTil: String,
@@ -25,7 +25,7 @@ data class BeregningDTO(
 )
 
 @Serializable
-data class DelberegningDTO(
+internal data class DelberegningDTO(
     val id: Int,
     @Contextual val fom: LocalDate,
     @Contextual val tom: LocalDate,
@@ -37,7 +37,7 @@ data class DelberegningDTO(
 )
 
 @Serializable
-enum class LinjetypeDTO {
+internal enum class LinjetypeDTO {
     YTELSE,
     SKATT,
     TREKK,
@@ -45,7 +45,7 @@ enum class LinjetypeDTO {
 }
 
 @Serializable
-data class LinjeDTO(
+internal data class LinjeDTO(
     val id: Int,
     val type: LinjetypeDTO,
     val sats: String?,
@@ -54,7 +54,7 @@ data class LinjeDTO(
 )
 
 @Serializable
-data class BeregningstidslinjeDTO(
+internal data class BeregningstidslinjeDTO(
     val beregninger: List<BeregningDTO>,
 ) {
     companion object {

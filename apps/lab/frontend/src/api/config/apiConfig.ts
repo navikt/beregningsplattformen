@@ -27,9 +27,9 @@ function createApi(baseUri: string): AxiosInstance {
 			const apiMessage =
 				typeof data === "object" &&
 				data !== null &&
-				"message" in data &&
-				typeof (data as { message: unknown }).message === "string"
-					? (data as { message: string }).message
+				"detail" in data &&
+				typeof data.detail === "string"
+					? data.detail
 					: undefined;
 			if (status === 400 || status === 409) {
 				throw new HttpStatusCodeError(status, apiMessage);

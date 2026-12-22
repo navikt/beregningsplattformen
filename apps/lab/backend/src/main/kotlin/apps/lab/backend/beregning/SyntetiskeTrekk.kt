@@ -2,7 +2,7 @@ package apps.lab.backend.beregning
 
 import java.time.LocalDateTime
 
-import io.ktor.server.plugins.BadRequestException
+import apps.lab.backend.dto.TrekkDTO
 import libs.beregning.trekk.FagomraadeKode
 import libs.beregning.trekk.SatsType
 import libs.beregning.trekk.TrekkFagomraade
@@ -13,6 +13,10 @@ import libs.beregning.trekk.TrekkperiodeId
 import libs.beregning.trekk.Trekktype
 import libs.beregning.trekk.Trekkvedtak
 import libs.beregning.trekk.TrekkvedtakId
+
+internal class UgyldigTrekkgrunnlagException(
+    val detalj: String,
+) : IllegalArgumentException(detalj)
 
 internal fun List<TrekkDTO>.tilTrekkvedtak(): List<Trekkvedtak> {
     forEachIndexed { index, trekk -> trekk.valider(index + 1) }
@@ -79,7 +83,7 @@ private fun TrekkDTO.valider(trekknummer: Int) {
         gyldig: Boolean,
         melding: String,
     ) {
-        if (!gyldig) throw BadRequestException("Trekk $trekknummer: $melding")
+        if (!gyldig) throw UgyldigTrekkgrunnlagException("Trekk $trekknummer: $melding")
     }
 
     krev(trekkType.isNotBlank(), "Fyll ut trekktype.")

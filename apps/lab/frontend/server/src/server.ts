@@ -92,19 +92,28 @@ internalRouter.get(
 
 server.use("/internal", internalRouter);
 
-server.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
-    const logContext = { err, method: req.method, path: req.path };
+server.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+        next(err);
+        return;
+    }
 
+    const logContext = { method: req.method };
     if (err instanceof UnauthorizedError) {
         logger.warn(logContext, "Ikke autentisert");
-        res.status(401).json({ message: err.message });
+        res.status(401).type("application/problem+json").json({
+            title: "Ikke autentisert",
+            status: 401,
+            detail: "Logg inn for å fortsette.",
+        });
         return;
     }
 
     logger.error(logContext, "Feil ved behandling av request");
-    res.status(500).json({
-        message: err.message,
-        ...(!config.isProduction && { stack: err.stack }),
+    res.status(500).type("application/problem+json").json({
+        title: "Intern serverfeil",
+        status: 500,
+        detail: "Det oppsto en teknisk feil. Prøv igjen senere.",
     });
 });
 

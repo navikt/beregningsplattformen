@@ -1,12 +1,17 @@
-package apps.lab.backend.beregning
+package apps.lab.backend.api
 
 import java.time.LocalDate
 
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
+import apps.lab.backend.dto.BeregningstidslinjeDTO
+import apps.lab.backend.dto.OppdragstidslinjeDTO
+import apps.lab.backend.dto.SkattekortDTO
+import apps.lab.backend.dto.TrekkDTO
+
 @Serializable
-class BeregningRequest(
+internal class BeregningRequest(
     @Contextual
     val fom: LocalDate? = null,
     @Contextual
@@ -19,7 +24,7 @@ class BeregningRequest(
 )
 
 @Serializable
-data class BeregningResponse(
+internal data class BeregningResponse(
     val oppdragstidslinje: OppdragstidslinjeDTO,
     val beregningstidslinje: BeregningstidslinjeDTO,
 )

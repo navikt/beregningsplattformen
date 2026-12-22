@@ -6,7 +6,7 @@ import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ServerReady
 import io.ktor.server.application.log
 
-fun Application.applicationLifecycleConfig(applicationState: ApplicationState) {
+internal fun Application.applicationLifecycleConfig(applicationState: ApplicationState) {
     monitor.subscribe(ApplicationStarted) {
         applicationState.alive = true
         it.log.info("Application is started")
@@ -24,7 +24,7 @@ fun Application.applicationLifecycleConfig(applicationState: ApplicationState) {
     }
 }
 
-class ApplicationState(
+internal class ApplicationState(
     var ready: Boolean = false,
     var alive: Boolean = false,
 )
