@@ -27,20 +27,22 @@ import jakarta.jms.JMSException
 import jakarta.jms.TextMessage
 import libs.mq.TransactionalTestMQ
 
+internal const val TEST_JMS_MELDINGS_ID = "ID:TREKK-1"
+
 internal class TrekkConsumerTest :
     FunSpec({
-        lateinit var oppsett: ConsumerFixture
+        lateinit var consumerFixture: ConsumerFixture
 
         beforeEach {
-            oppsett = ConsumerFixture()
+            consumerFixture = ConsumerFixture()
         }
 
         afterEach {
-            oppsett.consumer.close()
+            consumerFixture.consumer.close()
         }
 
         test("lagrer bevis og behandler gyldig JSON før mottakstransaksjonen committes") {
-            val melding = oppsett.melding(gyldigMelding)
+            val melding = consumerFixture.melding(gyldigMelding)
             val forventet =
                 Trekk(
                     trekkvedtakId = 42L,
@@ -73,19 +75,19 @@ internal class TrekkConsumerTest :
                         ),
                 )
 
-            oppsett.leverMelding(melding)
+            consumerFixture.leverMelding(melding)
 
             verifyOrder {
-                oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming")
-                oppsett.service.lagEllerOppdaterTrekkvedtak(forventet, 42L)
-                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
+                consumerFixture.service.lagreTrekkvedtakBevis(gyldigMelding, TEST_JMS_MELDINGS_ID)
+                consumerFixture.service.lagEllerOppdaterTrekkvedtak(forventet, 42L)
+                consumerFixture.mqObservator.onEvent(TransactionalTestMQ.Event.CommitAttempt)
             }
-            verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
+            verify(exactly = 1) { consumerFixture.service.lagreTrekkvedtakBevis(gyldigMelding, TEST_JMS_MELDINGS_ID) }
+            verify(exactly = 1) { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+            verify(exactly = 0) { consumerFixture.service.registrerFeiletLagring(any(), any()) }
+            consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.CommitAttempt)
             verify(exactly = 0) { melding.acknowledge() }
-            oppsett.bekreftMetrikker(suksesser = 1, feil = 0)
+            consumerFixture.bekreftMetrikker(suksesser = 1, feil = 0)
         }
 
         listOf(
@@ -93,35 +95,35 @@ internal class TrekkConsumerTest :
             Triple("melding uten obligatoriske trekkfeltverdier", """{"trekk":{}}""", "Ugyldig JSON eller ugyldig meldingsformat."),
         ).forEach { (beskrivelse, innhold, feilmelding) ->
             test("$beskrivelse gir rollback og registrert feilstatus") {
-                val melding = oppsett.melding(innhold)
+                val melding = consumerFixture.melding(innhold)
 
-                shouldThrow<Exception> { oppsett.leverMelding(melding) }
+                shouldThrow<Exception> { consumerFixture.leverMelding(melding) }
 
                 verifyOrder {
-                    oppsett.service.lagreTrekkvedtakBevis(innhold, "ID:incoming")
-                    oppsett.service.registrerFeiletLagring(42L, feilmelding)
-                    oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
+                    consumerFixture.service.lagreTrekkvedtakBevis(innhold, TEST_JMS_MELDINGS_ID)
+                    consumerFixture.service.registrerFeiletLagring(42L, feilmelding)
+                    consumerFixture.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
                 }
-                verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(innhold, "ID:incoming") }
-                verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(any(), any()) }
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+                verify(exactly = 1) { consumerFixture.service.lagreTrekkvedtakBevis(innhold, TEST_JMS_MELDINGS_ID) }
+                verify(exactly = 0) { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+                verify(exactly = 1) { consumerFixture.service.registrerFeiletLagring(any(), any()) }
+                consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
                 verify(exactly = 0) { melding.acknowledge() }
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+                consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
 
         test("ruller tilbake mottaket når databasen er utilgjengelig ved bevislagring") {
             val feil = SQLException("Databasen er utilgjengelig", "08006")
-            every { oppsett.service.lagreTrekkvedtakBevis(any(), any()) } throws feil
+            every { consumerFixture.service.lagreTrekkvedtakBevis(any(), any()) } throws feil
 
-            shouldThrow<Exception> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
+            shouldThrow<Exception> { consumerFixture.leverMelding(consumerFixture.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
 
-            verify(exactly = 1) { oppsett.service.lagreTrekkvedtakBevis(gyldigMelding, "ID:incoming") }
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+            verify(exactly = 1) { consumerFixture.service.lagreTrekkvedtakBevis(gyldigMelding, TEST_JMS_MELDINGS_ID) }
+            verify(exactly = 0) { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+            verify(exactly = 0) { consumerFixture.service.registrerFeiletLagring(any(), any()) }
+            consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+            consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
         }
 
         listOf(
@@ -142,15 +144,15 @@ internal class TrekkConsumerTest :
             ),
         ).forEach { (beskrivelse, feil, feilmelding) ->
             test("ruller tilbake ved $beskrivelse og lagrer trygg feilmelding") {
-                every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
+                every { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
 
-                shouldThrow<Exception> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
+                shouldThrow<Exception> { consumerFixture.leverMelding(consumerFixture.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
 
-                verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, feilmelding) }
-                verify(exactly = 1) { oppsett.service.registrerFeiletLagring(any(), any()) }
-                oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-                oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+                verify(exactly = 1) { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+                verify(exactly = 1) { consumerFixture.service.registrerFeiletLagring(42L, feilmelding) }
+                verify(exactly = 1) { consumerFixture.service.registrerFeiletLagring(any(), any()) }
+                consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+                consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
             }
         }
 
@@ -159,61 +161,61 @@ internal class TrekkConsumerTest :
             val tidligereFeil = IllegalStateException("En tidligere feil")
             feil.addSuppressed(tidligereFeil)
             val registreringsfeil = SQLException("Databasen er utilgjengelig", "08006")
-            every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
-            every { oppsett.service.registrerFeiletLagring(any(), any()) } throws registreringsfeil
+            every { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
+            every { consumerFixture.service.registrerFeiletLagring(any(), any()) } throws registreringsfeil
 
-            shouldThrow<Exception> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
+            shouldThrow<Exception> { consumerFixture.leverMelding(consumerFixture.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
 
             feil.suppressed.toList() shouldBe listOf(tidligereFeil, registreringsfeil)
-            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, any()) }
-            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+            verify(exactly = 1) { consumerFixture.service.registrerFeiletLagring(42L, any()) }
+            verify(exactly = 1) { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
             verifyOrder {
-                oppsett.service.registrerFeiletLagring(42L, any())
-                oppsett.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
+                consumerFixture.service.registrerFeiletLagring(42L, any())
+                consumerFixture.mqObservator.onEvent(TransactionalTestMQ.Event.Rollback)
             }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+            consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+            consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
         }
 
         test("kaster opprinnelig feil videre når feilregistreringen kaster samme feilobjekt") {
             val feil = IllegalArgumentException("Ugyldig trekk")
-            every { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
-            every { oppsett.service.registrerFeiletLagring(any(), any()) } throws feil
+            every { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } throws feil
+            every { consumerFixture.service.registrerFeiletLagring(any(), any()) } throws feil
 
-            shouldThrow<IllegalArgumentException> { oppsett.leverMelding(oppsett.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
+            shouldThrow<IllegalArgumentException> { consumerFixture.leverMelding(consumerFixture.melding(gyldigMelding)) } shouldBeSameInstanceAs feil
 
             feil.suppressed.toList() shouldBe emptyList()
-            verify(exactly = 1) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
-            verify(exactly = 1) { oppsett.service.registrerFeiletLagring(42L, "Trekkdata mangler eller er ugyldige.") }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+            verify(exactly = 1) { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), 42L) }
+            verify(exactly = 1) { consumerFixture.service.registrerFeiletLagring(42L, "Trekkdata mangler eller er ugyldige.") }
+            consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+            consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
         }
 
         test("ruller tilbake mottaket når meldingsinnholdet ikke kan leses") {
-            val melding = oppsett.melding(gyldigMelding)
+            val melding = consumerFixture.melding(gyldigMelding)
             val feil = JMSException("Kan ikke lese meldingsinnholdet")
-            every { melding.getBody(String::class.java) } throws feil
+            every { melding.text } throws feil
 
-            shouldThrow<JMSException> { oppsett.leverMelding(melding) } shouldBe feil
+            shouldThrow<JMSException> { consumerFixture.leverMelding(melding) } shouldBe feil
 
-            verify(exactly = 0) { oppsett.service.lagreTrekkvedtakBevis(any(), any()) }
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+            verify(exactly = 0) { consumerFixture.service.lagreTrekkvedtakBevis(any(), any()) }
+            verify(exactly = 0) { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+            verify(exactly = 0) { consumerFixture.service.registrerFeiletLagring(any(), any()) }
+            consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+            consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
         }
 
         test("ruller tilbake meldinger uten JMS-meldings-ID") {
-            val melding = oppsett.melding(gyldigMelding)
+            val melding = consumerFixture.melding(gyldigMelding)
             every { melding.jmsMessageID } returns null
 
-            shouldThrow<IllegalStateException> { oppsett.leverMelding(melding) }
+            shouldThrow<IllegalStateException> { consumerFixture.leverMelding(melding) }
 
-            verify(exactly = 0) { oppsett.service.lagreTrekkvedtakBevis(any(), any()) }
-            verify(exactly = 0) { oppsett.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
-            verify(exactly = 0) { oppsett.service.registrerFeiletLagring(any(), any()) }
-            oppsett.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
-            oppsett.bekreftMetrikker(suksesser = 0, feil = 1)
+            verify(exactly = 0) { consumerFixture.service.lagreTrekkvedtakBevis(any(), any()) }
+            verify(exactly = 0) { consumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) }
+            verify(exactly = 0) { consumerFixture.service.registrerFeiletLagring(any(), any()) }
+            consumerFixture.mq.events shouldBe listOf(TransactionalTestMQ.Event.Rollback)
+            consumerFixture.bekreftMetrikker(suksesser = 0, feil = 1)
         }
     })
 
@@ -228,7 +230,7 @@ internal class ConsumerFixture(
     private val feilFoer = Metrics.trekkFeiletCounter.get()
 
     init {
-        val lytterkoe = MQQueue("test.incoming")
+        val lytterkoe = MQQueue("TREKK")
         if (service == null) {
             every { this@ConsumerFixture.service.lagreTrekkvedtakBevis(any(), any()) } returns 42L
             every { this@ConsumerFixture.service.lagEllerOppdaterTrekkvedtak(any(), any()) } just Runs
@@ -239,8 +241,8 @@ internal class ConsumerFixture(
 
     fun melding(innhold: String): TextMessage =
         mockk<TextMessage>(relaxed = true) {
-            every { getBody(String::class.java) } returns innhold
-            every { jmsMessageID } returns "ID:incoming"
+            every { text } returns innhold
+            every { jmsMessageID } returns TEST_JMS_MELDINGS_ID
         }
 
     fun leverMelding(melding: TextMessage) {
