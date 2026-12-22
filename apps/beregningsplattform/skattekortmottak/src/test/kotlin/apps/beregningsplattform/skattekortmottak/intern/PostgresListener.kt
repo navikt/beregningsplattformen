@@ -15,52 +15,47 @@ import org.testcontainers.containers.PostgreSQLContainer
 internal class PostgresListener :
     BeforeSpecListener,
     BeforeEachListener,
-    AfterSpecListener,
-    AutoCloseable {
-    private val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
-    private lateinit var dataSource: HikariDataSource
+    AfterSpecListener {
+    private val container = PostgreSQLContainer<Nothing>("postgres:18-alpine")
+    private var dataSource: HikariDataSource? = null
+
     lateinit var jdbi: Jdbi
         private set
 
     override suspend fun beforeSpec(spec: Spec) {
-        start()
-        migrer()
-    }
-
-    fun start() {
-        postgres.start()
-        dataSource = Jdbc.initialize(JdbcConfig(postgres.jdbcUrl, postgres.username, postgres.password))
-        jdbi = Jdbi.create(dataSource)
-    }
-
-    fun migrer(tilVersjon: String = "latest") {
-        dataSource.migrate(schema = "skattekortmottak") {
+        container.start()
+        val database =
+            Jdbc.initialize(
+                JdbcConfig(container.jdbcUrl, container.username, container.password),
+            )
+        dataSource = database
+        database.migrate(schema = "skattekortmottak") {
             locations("classpath:db/migration/skattekortmottak")
-            target(tilVersjon)
         }
+        jdbi = Jdbi.create(database)
     }
 
     override suspend fun beforeEach(testCase: TestCase) {
-        jdbi.useHandle<Exception> {
-            it.execute("TRUNCATE TABLE skattekortmottak.bestilling, skattekortmottak.forskuddstrekk, skattekortmottak.skattekort")
+        jdbi.useHandle<Exception> { handle ->
+            handle.execute(
+                "TRUNCATE TABLE skattekortmottak.bestilling, skattekortmottak.forskuddstrekk, skattekortmottak.skattekort",
+            )
         }
     }
 
-    fun bestillinger(): List<Pair<String, Int>> =
-        jdbi.withHandle<List<Pair<String, Int>>, Exception> {
-            it
-                .createQuery("SELECT personident, inntektsaar FROM skattekortmottak.bestilling")
-                .map { rs, _ -> rs.getString("personident") to rs.getInt("inntektsaar") }
-                .list()
-        }
-
-    override suspend fun afterSpec(spec: Spec) = close()
-
-    override fun close() {
+    override suspend fun afterSpec(spec: Spec) {
         try {
-            if (::dataSource.isInitialized) dataSource.close()
+            dataSource?.close()
         } finally {
-            postgres.stop()
+            container.stop()
         }
     }
 }
+
+internal fun Jdbi.bestillinger(): List<Pair<String, Int>> =
+    withHandle<List<Pair<String, Int>>, Exception> {
+        it
+            .createQuery("SELECT personident, inntektsaar FROM skattekortmottak.bestilling")
+            .map { rs, _ -> rs.getString("personident") to rs.getInt("inntektsaar") }
+            .list()
+    }

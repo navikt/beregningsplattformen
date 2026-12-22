@@ -15,14 +15,6 @@ import libs.domene.identifikator.Personidentifikator
 
 private val oslo = ZoneId.of("Europe/Oslo")
 
-private data class Tilfelle(
-    val dato: String,
-    val forespurtAar: Int,
-    val kort: Set<Int> = emptySet(),
-    val eksisterendeBestillinger: Set<Int> = emptySet(),
-    val forventet: Set<Int>,
-)
-
 class SkattekortbestillingTest :
     FunSpec({
         val postgres = PostgresListener()
@@ -32,7 +24,7 @@ class SkattekortbestillingTest :
         val aar = Year.of(2026)
 
         fun forventBestillinger(forventedeAar: Set<Int>) {
-            postgres.bestillinger().shouldContainExactlyInAnyOrder(forventedeAar.map { fnr.identifikator to it })
+            postgres.jdbi.bestillinger().shouldContainExactlyInAnyOrder(forventedeAar.map { fnr.identifikator to it })
         }
 
         listOf(
@@ -80,7 +72,7 @@ class SkattekortbestillingTest :
             postgres.jdbi.useHandle<Exception> { handle ->
                 shouldThrow<IllegalStateException> { Skattekortbestilling.bestillSkattekort(handle, fnr, aar) }
             }
-            postgres.bestillinger().shouldBeEmpty()
+            postgres.jdbi.bestillinger().shouldBeEmpty()
         }
 
         test("avviser lukket forbindelse") {
@@ -97,7 +89,7 @@ class SkattekortbestillingTest :
                     Skattekortbestilling.bestillSkattekort(handle, Personidentifikator("kort"), aar)
                 }
             }
-            postgres.bestillinger().shouldBeEmpty()
+            postgres.jdbi.bestillinger().shouldBeEmpty()
         }
 
         listOf(
@@ -115,3 +107,11 @@ class SkattekortbestillingTest :
             }
         }
     })
+
+private data class Tilfelle(
+    val dato: String,
+    val forespurtAar: Int,
+    val kort: Set<Int> = emptySet(),
+    val eksisterendeBestillinger: Set<Int> = emptySet(),
+    val forventet: Set<Int>,
+)

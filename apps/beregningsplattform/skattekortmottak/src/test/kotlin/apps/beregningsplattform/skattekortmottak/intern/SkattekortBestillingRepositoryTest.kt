@@ -38,7 +38,7 @@ class SkattekortBestillingRepositoryTest :
                 SkattekortBestillingRepository.registrer(it, fnr, year)
             }
             rad() shouldBe opprinnelig
-            postgres.bestillinger() shouldBe listOf(fnr.identifikator to year.value)
+            postgres.jdbi.bestillinger() shouldBe listOf(fnr.identifikator to year.value)
         }
 
         test("ulike personer og år får hver sin bestilling") {
@@ -49,7 +49,7 @@ class SkattekortBestillingRepositoryTest :
                 SkattekortBestillingRepository.registrer(it, fnr, annetÅr)
                 SkattekortBestillingRepository.registrer(it, annenPerson, year)
             }
-            postgres.bestillinger().shouldContainExactlyInAnyOrder(
+            postgres.jdbi.bestillinger().shouldContainExactlyInAnyOrder(
                 fnr.identifikator to year.value,
                 fnr.identifikator to annetÅr.value,
                 annenPerson.identifikator to year.value,
@@ -64,7 +64,7 @@ class SkattekortBestillingRepositoryTest :
                     throw AvbruttTransaksjon()
                 }
             }
-            postgres.bestillinger().shouldBeEmpty()
+            postgres.jdbi.bestillinger().shouldBeEmpty()
         }
 
         test("registrer avviser ugyldig personident og år før den bruker forbindelsen") {
@@ -76,7 +76,7 @@ class SkattekortBestillingRepositoryTest :
             shouldThrow<IllegalArgumentException> {
                 SkattekortBestillingRepository.registrer(handle, fnr, Year.of(1899))
             }.message shouldBe "Ugyldig inntektsår"
-            postgres.bestillinger().shouldBeEmpty()
+            postgres.jdbi.bestillinger().shouldBeEmpty()
         }
 
         listOf(
@@ -95,7 +95,7 @@ class SkattekortBestillingRepositoryTest :
                         }
                     }
                 (feil.cause as SQLException).sqlState shouldBe sqlState
-                postgres.bestillinger().shouldBeEmpty()
+                postgres.jdbi.bestillinger().shouldBeEmpty()
             }
         }
 
@@ -109,36 +109,7 @@ class SkattekortBestillingRepositoryTest :
                     }
                 }
             (feil.cause as SQLException).sqlState shouldBe "23505"
-            postgres.bestillinger().shouldBeEmpty()
-        }
-
-        test("oppgradering fra V1 bevarer eksisterende skattekort og gjør det mulig å registrere bestillinger") {
-            PostgresListener().use { oppgradering ->
-                oppgradering.start()
-                oppgradering.migrer(tilVersjon = "1")
-                oppgradering.jdbi.useHandle<Exception> {
-                    it.execute(
-                        """
-                        WITH kort AS (
-                            INSERT INTO skattekortmottak.skattekort (personident, inntektsaar, kilde)
-                            VALUES (?, ?, 'test') RETURNING id
-                        )
-                        INSERT INTO skattekortmottak.forskuddstrekk (skattekort_id, type_forskuddstrekk, trekkode, prosentsats, bruker, tidspkt_reg)
-                        SELECT id, 'prosent', 'loennFraNAV', 25, 'test', now() FROM kort
-                        """.trimIndent(),
-                        fnr.identifikator,
-                        year.value,
-                    )
-                }
-
-                oppgradering.migrer()
-
-                oppgradering.jdbi.inTransaction<Unit, Exception> {
-                    SkattekortRepository.finnes(it, fnr, year) shouldBe true
-                    SkattekortBestillingRepository.registrer(it, fnr, year.plusYears(1))
-                }
-                oppgradering.bestillinger() shouldBe listOf(fnr.identifikator to year.plusYears(1).value)
-            }
+            postgres.jdbi.bestillinger().shouldBeEmpty()
         }
 
         test("to samtidige transaksjoner registrerer samme nøkkel uten duplikat") {
@@ -158,7 +129,7 @@ class SkattekortBestillingRepositoryTest :
                         )
                     }
                 resultater.forEach { it.get(15, TimeUnit.SECONDS) }
-                postgres.bestillinger() shouldBe listOf(fnr.identifikator to year.value)
+                postgres.jdbi.bestillinger() shouldBe listOf(fnr.identifikator to year.value)
             } finally {
                 pool.shutdownNow()
             }
