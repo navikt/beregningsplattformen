@@ -13,6 +13,7 @@ import apps.lab.backend.config.installContentNegotiation
 import apps.lab.backend.config.installProblemDetails
 import apps.lab.backend.dto.BeregningstidslinjeDTO
 import apps.lab.backend.dto.OppdragstidslinjeDTO
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.post
@@ -29,6 +30,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import libs.kotlinx.KotlinxJson
+import libs.oppdrag.UgyldigInnsendingException
 
 internal class BeregningApiTest :
     FunSpec({
@@ -97,11 +99,18 @@ internal class BeregningApiTest :
             verify(exactly = 0) { beregningService.beregn(any()) }
         }
 
-        test("ugyldig oppdrags-XML gir Problem Details med 400") {
+        test("ugyldig oppdrags-XML gir 400 med årsakskjeden frem til ugyldig innsending") {
+            val ugyldigInnsending =
+                shouldThrow<UgyldigInnsendingException> {
+                    UgyldigInnsendingException.ugyldigInnsending(
+                        "Datoen testverdi er ugyldig",
+                        IllegalArgumentException("Underliggende parserfeil"),
+                    )
+                }
             every { beregningService.beregn(any()) } returns
                 Beregningsresultat.UgyldigOppdrag(
                     Oppdragstidslinjeresultat.Ugyldig(
-                        feil = IllegalArgumentException("Intern parserfeil"),
+                        feil = IllegalArgumentException("Feil på oppdrag nummer 1", ugyldigInnsending),
                         type = Oppdragsfeil.UGYLDIG_XML,
                         innsending = 2,
                     ),
@@ -125,7 +134,7 @@ internal class BeregningApiTest :
                     buildJsonObject {
                         put("title", "Ugyldig forespørsel")
                         put("status", 400)
-                        put("detail", "Innsending 2 inneholder ugyldig oppdrags-XML.")
+                        put("detail", "Feil på oppdrag nummer 1\n\tDatoen testverdi er ugyldig")
                     }
             }
         }
@@ -134,7 +143,7 @@ internal class BeregningApiTest :
             every { beregningService.beregn(any()) } returns
                 Beregningsresultat.UgyldigOppdrag(
                     Oppdragstidslinjeresultat.Ugyldig(
-                        feil = IllegalArgumentException("Intern parserfeil"),
+                        feil = IllegalArgumentException("Det er sendt inn aksjonskoder på tvers av utbetaling og simulering!"),
                         type = Oppdragsfeil.BLANDET_UTBETALING_OG_SIMULERING,
                         innsending = 2,
                     ),
@@ -158,7 +167,7 @@ internal class BeregningApiTest :
                     buildJsonObject {
                         put("title", "Konflikt")
                         put("status", 409)
-                        put("detail", "Innsending 2 blander utbetaling og simulering.")
+                        put("detail", "Det er sendt inn aksjonskoder på tvers av utbetaling og simulering!")
                     }
             }
         }
