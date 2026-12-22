@@ -2,7 +2,6 @@ package apps.beregningsplattform.oppdragsmottak.intern
 
 import java.time.Instant
 
-import com.zaxxer.hikari.HikariDataSource
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
@@ -11,50 +10,11 @@ import libs.oppdrag.Fagområde
 import libs.oppdrag.FagsystemId
 import libs.oppdrag.Oppdrag
 import libs.oppdrag.OppdragId
-import org.flywaydb.core.Flyway
-import org.jdbi.v3.core.Jdbi
-import org.testcontainers.containers.PostgreSQLContainer
 
 class OppdragsmottakRepositoryTest :
     FunSpec({
-        val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
-        var dataSource: HikariDataSource? = null
-        lateinit var jdbi: Jdbi
-
-        beforeSpec {
-            postgres.start()
-            val database =
-                HikariDataSource().apply {
-                    jdbcUrl = postgres.jdbcUrl
-                    username = postgres.username
-                    password = postgres.password
-                }
-            dataSource = database
-            Flyway
-                .configure()
-                .dataSource(database)
-                .schemas("oppdragsmottak")
-                .locations("classpath:db/migration/oppdragmottak")
-                .load()
-                .migrate()
-            jdbi = Jdbi.create(database)
-        }
-
-        afterSpec {
-            try {
-                dataSource?.close()
-            } finally {
-                postgres.stop()
-            }
-        }
-
-        beforeEach {
-            jdbi.useHandle<Exception> { handle ->
-                handle.execute(
-                    "TRUNCATE TABLE oppdragsmottak.avvist, oppdragsmottak.akseptert, oppdragsmottak.bevistabell",
-                )
-            }
-        }
+        val postgres = PostgresListener()
+        extensions(postgres)
 
         test("lagrer og henter et akseptert oppdrag fra NyttOppdragDP.xml") {
             val payload =
@@ -67,7 +27,7 @@ class OppdragsmottakRepositoryTest :
                     .second.values
                     .first()
 
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val bevisId = OppdragsmottakRepository.lagreBevis(handle, Bevis(payload, "tøysete-id", Instant.now()))
                 OppdragsmottakRepository.lagreAkseptert(handle, oppdragsversjon.fagområde, oppdragsversjon.fagsystemId, bevisId)
                 val beregningstidspunkt = Instant.now()
@@ -85,7 +45,7 @@ class OppdragsmottakRepositoryTest :
             val fagområde = Fagområde("AAP")
             val fagsystemId = FagsystemId("testoppdrag")
 
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 fun lagre(
                     payload: String,
                     eksternt: Instant = tidspunkt,
@@ -112,7 +72,7 @@ class OppdragsmottakRepositoryTest :
             val første = OppdragId(Fagområde("AAP"), FagsystemId("første-oppdrag"))
             val andre = OppdragId(Fagområde("PEN"), FagsystemId("andre-oppdrag"))
 
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 fun lagre(
                     payload: String,
                     id: OppdragId,
@@ -136,7 +96,7 @@ class OppdragsmottakRepositoryTest :
         }
 
         test("returnerer tom liste når ingen oppdrags-ID-er finnes") {
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 OppdragsmottakRepository.finnOppdrag(
                     handle,
                     setOf(OppdragId(Fagområde("AAP"), FagsystemId("ukjent"))),
@@ -146,7 +106,7 @@ class OppdragsmottakRepositoryTest :
         }
 
         test("returnerer tom liste for et tomt sett med oppdrags-ID-er") {
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val tidspunkt = Instant.parse("2026-01-15T12:00:00Z")
                 val bevisId = OppdragsmottakRepository.lagreBevis(handle, Bevis("<oppdrag/>", null, tidspunkt))
                 OppdragsmottakRepository.lagreAkseptert(handle, Fagområde("AAP"), FagsystemId("testoppdrag"), bevisId)
@@ -156,7 +116,7 @@ class OppdragsmottakRepositoryTest :
         }
 
         test("lagrer avvisning knyttet til beviset") {
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val bevisId = OppdragsmottakRepository.lagreBevis(handle, Bevis("<ugyldig/>", null, Instant.now()))
 
                 OppdragsmottakRepository.lagreFeil(handle, "Ugyldig oppdrag", bevisId)
