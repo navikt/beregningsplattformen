@@ -16,10 +16,10 @@ import libs.mq.MQ
 import libs.mq.MQConfig
 import libs.oppdrag.Innsending
 
-internal class OppdragXmlConsumer(
+internal class OppdragConsumer(
     config: Map<String, String>,
     private val oppdragslyttere: List<InternOppdragslytter> = emptyList(),
-    mqFactory: (MQConfig) -> MQ = { DefaultMQ(it, openLogger(OppdragXmlConsumer::class)) },
+    mqFactory: (MQConfig) -> MQ = { DefaultMQ(it, openLogger(OppdragConsumer::class)) },
     val nyBeregningContext: () -> BeregningContext,
     val oppdragslagrer: (BeregningContext) -> Oppdragslagrer = { EkteOppdragslagrer(it) },
 ) : AutoCloseable {

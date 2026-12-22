@@ -13,7 +13,7 @@ import libs.mq.TransactionalTestMQ
 import libs.oppdrag.Innsending
 import org.jdbi.v3.core.Handle
 
-class OppdragXmlConsumerTest :
+class OppdragConsumerTest :
     FunSpec({
         val gyldigXml = requireNotNull(javaClass.getResource("/NyttOppdragDP.xml")).readText()
         val simuleringXml = gyldigXml.replace("<kodeAksjon>1</kodeAksjon>", "<kodeAksjon>3</kodeAksjon>")
@@ -22,7 +22,7 @@ class OppdragXmlConsumerTest :
             val mq = TransactionalTestMQ()
             val behandledeOppdrag = mutableListOf<Innsending>()
             val consumer =
-                OppdragXmlConsumer(
+                OppdragConsumer(
                     config = testConfig,
                     oppdragslagrer = { NoopOppdragslagrer },
                     oppdragslyttere = listOf(InternOppdragslytter { _, _, oppdrag -> behandledeOppdrag.add(oppdrag) }),
@@ -44,7 +44,7 @@ class OppdragXmlConsumerTest :
             test("sender $beskrivelse til BOQ") {
                 val mq = FakeMQ()
                 val consumer =
-                    OppdragXmlConsumer(
+                    OppdragConsumer(
                         config = testConfig,
                         oppdragslagrer = { feilendeBevisLagrer },
                         mqFactory = { mq },
@@ -60,7 +60,7 @@ class OppdragXmlConsumerTest :
         test("sender meldingen til BOQ når en lytter feiler") {
             val mq = FakeMQ()
             val consumer =
-                OppdragXmlConsumer(
+                OppdragConsumer(
                     config = testConfig,
                     oppdragslagrer = { feilendeBevisLagrer },
                     oppdragslyttere = listOf(InternOppdragslytter { _, _, _ -> error("Lytteren feilet") }),
@@ -77,7 +77,7 @@ class OppdragXmlConsumerTest :
             val ugyldigXml = "<oppdrag>"
             val mq = TransactionalTestMQ()
             val consumer =
-                OppdragXmlConsumer(
+                OppdragConsumer(
                     config = testConfig,
                     oppdragslagrer = { feilendeBevisLagrer },
                     mqFactory = { mq },
@@ -107,7 +107,7 @@ class OppdragXmlConsumerTest :
                     ): Unit = throw feil
                 }
             val consumer =
-                OppdragXmlConsumer(
+                OppdragConsumer(
                     config = testConfig,
                     oppdragslagrer = { lagrer },
                     oppdragslyttere = listOf(InternOppdragslytter { _, _, _ -> varslet = true }),
@@ -127,7 +127,7 @@ class OppdragXmlConsumerTest :
             val feil = IllegalStateException("Feilkøen er utilgjengelig")
             val mq = TransactionalTestMQ().apply { sendFailure = feil }
             val consumer =
-                OppdragXmlConsumer(
+                OppdragConsumer(
                     config = testConfig,
                     oppdragslagrer = { feilendeBevisLagrer },
                     mqFactory = { mq },

@@ -3,7 +3,7 @@ package apps.beregningsplattform.oppdragsmottak
 import java.time.Instant
 
 import apps.beregningsplattform.oppdragsmottak.intern.MetricsLytter
-import apps.beregningsplattform.oppdragsmottak.intern.OppdragXmlConsumer
+import apps.beregningsplattform.oppdragsmottak.intern.OppdragConsumer
 import apps.beregningsplattform.oppdragsmottak.intern.OppdragsmottakRepository
 import apps.beregningsplattform.oppdragsmottak.intern.UgyldigOppdragLoggeLytter
 import apps.beregningsplattform.oppdragsmottak.intern.somIntern
@@ -37,8 +37,8 @@ class Oppdragsmottak(
             UgyldigOppdragLoggeLytter,
         ) + oppdragslyttere.map(Oppdragslytter::somIntern)
 
-    private val oppdragXmlConsumer =
-        OppdragXmlConsumer(
+    private val oppdragConsumer =
+        OppdragConsumer(
             config = config,
             oppdragslyttere = interneOppdragslyttere,
             nyBeregningContext = beregningContext,
@@ -63,10 +63,10 @@ class Oppdragsmottak(
     }
 
     fun start() {
-        oppdragXmlConsumer.start()
+        oppdragConsumer.start()
     }
 
     fun stop() {
-        oppdragXmlConsumer.close()
+        oppdragConsumer.close()
     }
 }
