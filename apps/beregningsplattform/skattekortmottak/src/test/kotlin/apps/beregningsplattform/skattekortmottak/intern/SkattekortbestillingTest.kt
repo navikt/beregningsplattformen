@@ -25,18 +25,15 @@ private data class Tilfelle(
 
 class SkattekortbestillingTest :
     FunSpec({
-        val testdatabase = lazy { SkattekortTestdatabase() }
-        val db by testdatabase
+        val postgres = PostgresListener()
+        extensions(postgres)
+
         val fnr = Personidentifikator("00000000000")
         val aar = Year.of(2026)
 
         fun forventBestillinger(forventedeAar: Set<Int>) {
-            db.bestillinger().shouldContainExactlyInAnyOrder(forventedeAar.map { fnr.identifikator to it })
+            postgres.bestillinger().shouldContainExactlyInAnyOrder(forventedeAar.map { fnr.identifikator to it })
         }
-
-        beforeSpec { db.migrer() }
-        beforeEach { db.toem() }
-        afterSpec { if (testdatabase.isInitialized()) db.close() }
 
         listOf(
             Tilfelle("2026-12-16", 2025, forventet = emptySet()),
@@ -53,7 +50,7 @@ class SkattekortbestillingTest :
         ).forEach { tilfelle ->
             test("bestiller bare manglende år for $tilfelle") {
                 val tidspunkt = LocalDate.parse(tilfelle.dato).atStartOfDay(oslo).toInstant()
-                db.jdbi.inTransaction<Unit, Exception> { handle ->
+                postgres.jdbi.inTransaction<Unit, Exception> { handle ->
                     tilfelle.kort.forEach {
                         handle.execute(
                             """
@@ -80,14 +77,14 @@ class SkattekortbestillingTest :
         }
 
         test("avviser åpen forbindelse uten aktiv transaksjon") {
-            db.jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 shouldThrow<IllegalStateException> { Skattekortbestilling.bestillSkattekort(handle, fnr, aar) }
             }
-            db.bestillinger().shouldBeEmpty()
+            postgres.bestillinger().shouldBeEmpty()
         }
 
         test("avviser lukket forbindelse") {
-            val handle = db.jdbi.open()
+            val handle = postgres.jdbi.open()
             handle.close()
             shouldThrow<IllegalStateException> {
                 Skattekortbestilling.bestillSkattekort(handle, fnr, aar)
@@ -95,12 +92,12 @@ class SkattekortbestillingTest :
         }
 
         test("avviser ugyldig personident") {
-            db.jdbi.inTransaction<Unit, Exception> { handle ->
+            postgres.jdbi.inTransaction<Unit, Exception> { handle ->
                 shouldThrow<IllegalArgumentException> {
                     Skattekortbestilling.bestillSkattekort(handle, Personidentifikator("kort"), aar)
                 }
             }
-            db.bestillinger().shouldBeEmpty()
+            postgres.bestillinger().shouldBeEmpty()
         }
 
         listOf(
@@ -109,7 +106,7 @@ class SkattekortbestillingTest :
             "2026-12-31T23:00:00Z" to emptySet(),
         ).forEach { (tidspunkt, forventet) ->
             test("bruker Oslo-dato ved UTC-tidspunkt $tidspunkt") {
-                db.jdbi.inTransaction<Unit, Exception> { handle ->
+                postgres.jdbi.inTransaction<Unit, Exception> { handle ->
                     withConstantNow(Instant.parse(tidspunkt)) {
                         Skattekortbestilling.bestillSkattekort(handle, fnr, aar)
                     }

@@ -4,7 +4,6 @@ import java.sql.SQLException
 import java.time.Instant
 import java.time.LocalDateTime
 
-import com.zaxxer.hikari.HikariDataSource
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -12,19 +11,13 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import libs.domene.stormaskinberegning.Beregningsdata
 import libs.domene.stormaskinberegning.Detaljer
-import libs.jdbc.Jdbc
-import libs.jdbc.JdbcConfig
-import libs.jdbc.migrate
 import libs.kotlinx.KotlinxJson
-import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.statement.UnableToExecuteStatementException
-import org.testcontainers.containers.PostgreSQLContainer
 
 class StormaskinberegningRepositoryTest :
     FunSpec({
-        val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
-        var dataSource: HikariDataSource? = null
-        lateinit var jdbi: Jdbi
+        val postgres = PostgresListener()
+        extensions(postgres)
 
         val tidspunkt = Instant.parse("2026-01-15T12:00:00Z")
         val payload = """{"beregningsdata":[]}"""
@@ -36,37 +29,8 @@ class StormaskinberegningRepositoryTest :
                 beregningsdetaljer = Detaljer(emptyList()),
             )
 
-        beforeSpec {
-            postgres.start()
-            val database =
-                Jdbc.initialize(
-                    JdbcConfig(postgres.jdbcUrl, postgres.username, postgres.password),
-                )
-            dataSource = database
-            database.migrate(schema = "beregningsmottak") {
-                locations("classpath:db/migration/beregningsmottak")
-            }
-            jdbi = Jdbi.create(database)
-        }
-
-        afterSpec {
-            try {
-                dataSource?.close()
-            } finally {
-                postgres.stop()
-            }
-        }
-
-        beforeEach {
-            jdbi.useHandle<Exception> { handle ->
-                handle.execute(
-                    "TRUNCATE TABLE beregningsmottak.avvist, beregningsmottak.stormaskinberegning, beregningsmottak.bevistabell",
-                )
-            }
-        }
-
         test("lagrer rå JSON med ekstern referanse og tidspunkt") {
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val eksternReferanse = "testmelding"
                 val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, eksternReferanse, tidspunkt)
 
@@ -88,7 +52,7 @@ class StormaskinberegningRepositoryTest :
         test("lagrer flere beregninger med ekstern ID og felles bevis-ID") {
             val andreBeregning = beregning.copy(beregningsId = 456L, oppdragGjelder = "annen-testperson")
 
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
 
                 StormaskinberegningRepository.lagreBeregning(handle, listOf(beregning, andreBeregning), bevisId)
@@ -108,7 +72,7 @@ class StormaskinberegningRepositoryTest :
         test("lagrer hver beregning som JSONB med versjon 1") {
             val andreBeregning = beregning.copy(beregningsId = 456L, oppdragGjelder = "annen-testperson")
 
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
 
                 StormaskinberegningRepository.lagreBeregning(handle, listOf(beregning, andreBeregning), bevisId)
@@ -125,7 +89,7 @@ class StormaskinberegningRepositoryTest :
         }
 
         test("lagrer ingen beregninger for en tom liste") {
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
 
                 StormaskinberegningRepository.lagreBeregning(handle, emptyList(), bevisId)
@@ -138,7 +102,7 @@ class StormaskinberegningRepositoryTest :
         }
 
         test("lagrer avvisning knyttet til beviset") {
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
                 val feilmelding = "Ugyldig beregningsmelding"
 
@@ -153,7 +117,7 @@ class StormaskinberegningRepositoryTest :
         }
 
         test("avviser duplikate eksterne beregnings-ID-er") {
-            jdbi.useHandle<Exception> { handle ->
+            postgres.jdbi.useHandle<Exception> { handle ->
                 val bevisId = StormaskinberegningRepository.lagreBevis(handle, payload, null, tidspunkt)
                 StormaskinberegningRepository.lagreBeregning(handle, listOf(beregning), bevisId)
 

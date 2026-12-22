@@ -6,9 +6,10 @@ plugins {
 
 dependencies {
     api(libs.micrometer.registry.prometheus)
-    implementation(project(":libs:kotlinx"))
     api(project(":libs:mq"))
     api(project(":libs:domene"))
+
+    implementation(project(":libs:kotlinx"))
     implementation(project(":libs:log"))
     implementation(libs.jdbi.core)
     implementation(libs.jdbi.kotlin)

@@ -10,7 +10,6 @@ import java.util.TimeZone
 
 import apps.beregningsplattform.skattekortmottak.TestUtil.SYNTETISK_PERSONIDENT
 import apps.beregningsplattform.skattekortmottak.TestUtil.readFromResource
-import com.zaxxer.hikari.HikariDataSource
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -28,104 +27,15 @@ import libs.domene.skattekort.Skattekort
 import libs.domene.skattekort.SkattekortId
 import libs.domene.skattekort.Tilleggsopplysning
 import libs.kotlinx.KotlinxJson
-import org.flywaydb.core.Flyway
-import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.statement.UnableToCreateStatementException
 import org.jdbi.v3.core.statement.UnableToExecuteStatementException
-import org.testcontainers.containers.PostgreSQLContainer
-
-private fun skattekort(
-    id: SkattekortId? = null,
-    inntektsaar: Int = 2026,
-    forskuddsTrekk: List<Forskuddstrekk> = barn(),
-) = Skattekort(
-    id = id,
-    personident = "01020304050",
-    inntektsaar = inntektsaar,
-    kilde = "skatteetaten",
-    identifikator = 123456,
-    utstedtDato = LocalDate.of(2025, 12, 1),
-    tidspktReg = LocalDateTime.of(2026, 1, 2, 3, 4, 5, 123_456_000),
-    tilleggsopplysning =
-        linkedSetOf(
-            Tilleggsopplysning.KILDESKATT_PAA_LOENN,
-            Tilleggsopplysning.OPPHOLD_PAA_SVALBARD,
-            Tilleggsopplysning.KILDESKATT_PENSJONIST,
-            Tilleggsopplysning.OPPHOLD_I_TILTAKSSONE,
-        ),
-    forskuddsTrekk = forskuddsTrekk,
-)
-
-private fun barn(id: ForskuddstrekkId? = null) =
-    listOf(
-        Forskuddstrekk(
-            id = id,
-            typeForskuddsTrekk = ForskuddstrekkType.TABELLKORT,
-            trekkKode = ForskuddstrekkKode.PENSJON,
-            trekktabell = "7100",
-            prosentsats = null,
-            antallMndForTrekk = BigDecimal("10.5"),
-            frikortBelop = null,
-            tidspktReg = LocalDateTime.of(2026, 2, 3, 4, 5, 6, 234_567_000),
-        ),
-        Forskuddstrekk(
-            typeForskuddsTrekk = ForskuddstrekkType.PROSENTKORT,
-            trekkKode = ForskuddstrekkKode.LOENN_FRA_NAV,
-            trekktabell = null,
-            prosentsats = BigDecimal("33.50"),
-            antallMndForTrekk = null,
-            frikortBelop = null,
-            tidspktReg = LocalDateTime.of(2026, 3, 4, 5, 6, 7, 345_678_000),
-        ),
-        Forskuddstrekk(
-            typeForskuddsTrekk = ForskuddstrekkType.FRIKORT,
-            trekkKode = ForskuddstrekkKode.LOENN_FRA_HOVEDARBEIDSGIVER,
-            trekktabell = null,
-            prosentsats = null,
-            antallMndForTrekk = null,
-            frikortBelop = 55000,
-            tidspktReg = LocalDateTime.of(2026, 4, 5, 6, 7, 8, 456_789_000),
-        ),
-    )
 
 class SkattekortRepositoryTest :
     FunSpec({
-        val postgres = PostgreSQLContainer<Nothing>("postgres:18-alpine")
-        var dataSource: HikariDataSource? = null
-        lateinit var jdbi: Jdbi
+        val postgres = PostgresListener()
+        extensions(postgres)
 
-        beforeSpec {
-            postgres.start()
-            val database =
-                HikariDataSource().apply {
-                    jdbcUrl = postgres.jdbcUrl
-                    username = postgres.username
-                    password = postgres.password
-                }
-            dataSource = database
-            Flyway
-                .configure()
-                .dataSource(database)
-                .schemas("skattekortmottak")
-                .locations("classpath:db/migration/skattekortmottak")
-                .load()
-                .migrate()
-            jdbi = Jdbi.create(database)
-        }
-
-        afterSpec {
-            try {
-                dataSource?.close()
-            } finally {
-                postgres.stop()
-            }
-        }
-
-        beforeEach {
-            jdbi.useHandle<Exception> { handle ->
-                handle.execute("TRUNCATE TABLE skattekortmottak.forskuddstrekk, skattekortmottak.skattekort")
-            }
-        }
+        val jdbi by lazy { postgres.jdbi }
 
         test("mottak lagrer kort og trekk, hopper over ny levering av samme kort og bevarer nye kort") {
             val service = SkattekortService({ arbeid -> jdbi.useTransaction<Exception> { arbeid(it) } }, mockk())
@@ -664,3 +574,57 @@ class SkattekortRepositoryTest :
             }
         }
     })
+
+private fun skattekort(
+    id: SkattekortId? = null,
+    inntektsaar: Int = 2026,
+    forskuddsTrekk: List<Forskuddstrekk> = barn(),
+) = Skattekort(
+    id = id,
+    personident = "01020304050",
+    inntektsaar = inntektsaar,
+    kilde = "skatteetaten",
+    identifikator = 123456,
+    utstedtDato = LocalDate.of(2025, 12, 1),
+    tidspktReg = LocalDateTime.of(2026, 1, 2, 3, 4, 5, 123_456_000),
+    tilleggsopplysning =
+        linkedSetOf(
+            Tilleggsopplysning.KILDESKATT_PAA_LOENN,
+            Tilleggsopplysning.OPPHOLD_PAA_SVALBARD,
+            Tilleggsopplysning.KILDESKATT_PENSJONIST,
+            Tilleggsopplysning.OPPHOLD_I_TILTAKSSONE,
+        ),
+    forskuddsTrekk = forskuddsTrekk,
+)
+
+private fun barn(id: ForskuddstrekkId? = null) =
+    listOf(
+        Forskuddstrekk(
+            id = id,
+            typeForskuddsTrekk = ForskuddstrekkType.TABELLKORT,
+            trekkKode = ForskuddstrekkKode.PENSJON,
+            trekktabell = "7100",
+            prosentsats = null,
+            antallMndForTrekk = BigDecimal("10.5"),
+            frikortBelop = null,
+            tidspktReg = LocalDateTime.of(2026, 2, 3, 4, 5, 6, 234_567_000),
+        ),
+        Forskuddstrekk(
+            typeForskuddsTrekk = ForskuddstrekkType.PROSENTKORT,
+            trekkKode = ForskuddstrekkKode.LOENN_FRA_NAV,
+            trekktabell = null,
+            prosentsats = BigDecimal("33.50"),
+            antallMndForTrekk = null,
+            frikortBelop = null,
+            tidspktReg = LocalDateTime.of(2026, 3, 4, 5, 6, 7, 345_678_000),
+        ),
+        Forskuddstrekk(
+            typeForskuddsTrekk = ForskuddstrekkType.FRIKORT,
+            trekkKode = ForskuddstrekkKode.LOENN_FRA_HOVEDARBEIDSGIVER,
+            trekktabell = null,
+            prosentsats = null,
+            antallMndForTrekk = null,
+            frikortBelop = 55000,
+            tidspktReg = LocalDateTime.of(2026, 4, 5, 6, 7, 8, 456_789_000),
+        ),
+    )
