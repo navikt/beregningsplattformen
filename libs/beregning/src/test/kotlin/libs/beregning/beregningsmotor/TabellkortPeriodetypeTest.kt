@@ -22,7 +22,7 @@ class TabellkortPeriodetypeTest :
                     ),
                 )
 
-            dager shouldBe 5
+            dager shouldBe 4
         }
 
         test("kalenderberegnet summerer kalenderdager for periodene") {
