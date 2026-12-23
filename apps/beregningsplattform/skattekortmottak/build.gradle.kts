@@ -26,4 +26,5 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.kotest.extensions.now)
     testImplementation(project(":libs:jdbc"))
+    testImplementation(testFixtures(project(":libs:log")))
 }

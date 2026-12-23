@@ -15,6 +15,7 @@ dependencies {
 
     testImplementation(testFixtures(project(":libs:mq")))
     testImplementation(project(":libs:jdbc"))
+    testImplementation(testFixtures(project(":libs:log")))
     testImplementation(libs.micrometer.registry.prometheus)
     testImplementation(libs.testcontainers.postgresql)
 }
