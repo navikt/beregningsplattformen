@@ -15,5 +15,6 @@ dependencies {
     implementation(libs.jdbi.kotlin)
 
     testImplementation(project(":libs:jdbc"))
+    testImplementation(testFixtures(project(":libs:log")))
     testImplementation(libs.testcontainers.postgresql)
 }
