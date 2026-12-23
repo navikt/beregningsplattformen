@@ -210,6 +210,9 @@ Responsen inneholder vedtakets ID, eksterne trekk-ID, trekktypekode, saldo, gyld
 prioritetsdato, perioder og fagområder. Periodene inneholder startdato, sluttdato, sats og satstype,
 mens fagområdene inneholder kode.
 
+Feilsvar med status 400, 403, 415 eller 500 bruker `application/problem+json`
+med feltene `title`, `status` og `detail`.
+
 ## Databasemodell
 
 Modellen viser trekk-tabellene etter Flyway-migrasjonene V1–V5.

@@ -4,17 +4,16 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.concurrent.Executors
 
-import kotlin.time.Instant
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.int
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 import apps.trekk.TrekkService
+import apps.trekk.config.problemDetails
 import apps.trekk.config.requestValidationTrekkConfig
-import apps.trekk.config.statusPageConfig
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -30,6 +29,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.requestvalidation.RequestValidation
+import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import io.mockk.Runs
@@ -159,7 +159,7 @@ internal class TrekkApiTest :
             }
         }
 
-        test("ugyldig JSON gir 400 uten serviceoppslag") {
+        test("ugyldig JSON gir 400 med Problem Details uten serviceoppslag") {
             testApplication {
                 application {
                     trekkTestModule(service)
@@ -172,12 +172,19 @@ internal class TrekkApiTest :
                     }
 
                 response.status shouldBe HttpStatusCode.BadRequest
+                response.contentType()?.withoutParameters() shouldBe ContentType("application", "problem+json")
+                KotlinxJson.parseToJsonElement(response.bodyAsText()) shouldBe
+                    buildJsonObject {
+                        put("title", "Ugyldig forespørsel")
+                        put("status", 400)
+                        put("detail", "Forespørselen har ugyldig format eller innhold")
+                    }
             }
 
             verify(exactly = 0) { service.hentTrekkForBruker(any()) }
         }
 
-        test("manglende fødselsnummer gir 400 med JSON-feilobjekt") {
+        test("manglende fødselsnummer gir 400 med Problem Details") {
             testApplication {
                 application {
                     trekkTestModule(service)
@@ -190,14 +197,13 @@ internal class TrekkApiTest :
                     }
 
                 response.status shouldBe HttpStatusCode.BadRequest
-                response.contentType()?.withoutParameters() shouldBe ContentType.Application.Json
-
-                val feil = KotlinxJson.parseToJsonElement(response.bodyAsText()).jsonObject
-                feil.getValue("status").jsonPrimitive.int shouldBe 400
-                feil.getValue("error").jsonPrimitive.content shouldBe "Bad Request"
-                feil.getValue("message").jsonPrimitive.content shouldBe "Forespørselen har ugyldig format eller innhold"
-                feil.getValue("path").jsonPrimitive.content shouldBe ENDPOINT
-                Instant.parse(feil.getValue("timestamp").jsonPrimitive.content)
+                response.contentType()?.withoutParameters() shouldBe ContentType("application", "problem+json")
+                KotlinxJson.parseToJsonElement(response.bodyAsText()) shouldBe
+                    buildJsonObject {
+                        put("title", "Ugyldig forespørsel")
+                        put("status", 400)
+                        put("detail", "Forespørselen har ugyldig format eller innhold")
+                    }
             }
 
             verify(exactly = 0) { service.hentTrekkForBruker(any()) }
@@ -236,6 +242,13 @@ internal class TrekkApiTest :
                     }
 
                 response.status shouldBe HttpStatusCode.UnsupportedMediaType
+                response.contentType()?.withoutParameters() shouldBe ContentType("application", "problem+json")
+                KotlinxJson.parseToJsonElement(response.bodyAsText()) shouldBe
+                    buildJsonObject {
+                        put("title", "Medietypen støttes ikke")
+                        put("status", 415)
+                        put("detail", "Forespørselen må sendes som JSON")
+                    }
             }
 
             verify(exactly = 0) { service.hentTrekkForBruker(any()) }
@@ -257,16 +270,13 @@ internal class TrekkApiTest :
                     }
 
                 response.status shouldBe HttpStatusCode.InternalServerError
-                response.contentType()?.withoutParameters() shouldBe ContentType.Application.Json
-
-                val body = response.bodyAsText()
-                val feil = KotlinxJson.parseToJsonElement(body).jsonObject
-                feil.getValue("status").jsonPrimitive.int shouldBe 500
-                feil.getValue("error").jsonPrimitive.content shouldBe "Internal Server Error"
-                feil.getValue("message").jsonPrimitive.content shouldBe "En teknisk feil har oppstått"
-                feil.getValue("path").jsonPrimitive.content shouldBe ENDPOINT
-                Instant.parse(feil.getValue("timestamp").jsonPrimitive.content)
-                body.contains(internFeilmelding) shouldBe false
+                response.contentType()?.withoutParameters() shouldBe ContentType("application", "problem+json")
+                KotlinxJson.parseToJsonElement(response.bodyAsText()) shouldBe
+                    buildJsonObject {
+                        put("title", "Intern serverfeil")
+                        put("status", 500)
+                        put("detail", "En teknisk feil har oppstått")
+                    }
             }
 
             verify(exactly = 1) { service.hentTrekkForBruker(FODSELSNUMMER) }
@@ -280,7 +290,9 @@ private fun Application.trekkTestModule(service: TrekkService) {
     install(RequestValidation) {
         requestValidationTrekkConfig()
     }
-    statusPageConfig()
+    install(StatusPages) {
+        problemDetails()
+    }
     routing {
         trekkApi(service)
     }

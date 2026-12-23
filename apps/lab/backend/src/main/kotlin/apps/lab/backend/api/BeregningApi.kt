@@ -29,10 +29,10 @@ internal fun Route.beregningApi(beregningService: BeregningService = BeregningSe
 }
 
 private suspend fun ApplicationCall.respondUgyldigOppdrag(feil: Oppdragstidslinjeresultat.Ugyldig) {
-    val status =
+    val (status, title) =
         when (feil.type) {
-            Oppdragsfeil.UGYLDIG_XML -> HttpStatusCode.BadRequest
-            Oppdragsfeil.BLANDET_UTBETALING_OG_SIMULERING -> HttpStatusCode.Conflict
+            Oppdragsfeil.UGYLDIG_XML -> HttpStatusCode.BadRequest to "Ugyldig forespørsel"
+            Oppdragsfeil.BLANDET_UTBETALING_OG_SIMULERING -> HttpStatusCode.Conflict to "Konflikt"
         }
-    respondProblem(status, Feilmelding.fra(feil.feil))
+    respondProblem(status = status, title = title, detail = Feilmelding.fra(feil.feil))
 }

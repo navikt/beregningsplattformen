@@ -13,6 +13,7 @@ import io.ktor.server.auth.Authentication
 import io.ktor.server.metrics.micrometer.MicrometerMetrics
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.requestvalidation.RequestValidation
+import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.get
@@ -38,7 +39,9 @@ fun Application.commonConfig(azureConfig: TokenValidationConfig) {
     install(RequestValidation) {
         requestValidationTrekkConfig()
     }
-    statusPageConfig()
+    install(StatusPages) {
+        problemDetails()
+    }
     install(MicrometerMetrics) {
         registry = Metrics.prometheusMeterRegistry
         meterBinders =

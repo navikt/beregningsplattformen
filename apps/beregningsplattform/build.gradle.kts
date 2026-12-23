@@ -16,9 +16,10 @@ dependencies {
     implementation(project(":libs:log"))
     implementation(project(":libs:http"))
     implementation(project(":libs:jdbc"))
+    implementation(project(":libs:kotlinx"))
+
     implementation(libs.jdbi.core)
     implementation(libs.jdbi.kotlin)
-    implementation(project(":libs:kotlinx"))
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.server.netty)

@@ -4,9 +4,8 @@ import java.net.URI
 import java.time.Instant
 import java.util.Base64
 
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 import apps.trekk.TrekkService
 import apps.trekk.api.TrekkOppslagRequest
@@ -192,7 +191,7 @@ internal class AutentiseringIntegrasjonTest :
             }
         }
 
-        test("gyldig app-token med feil rolle gir 403 med JSON-feilobjekt") {
+        test("gyldig app-token med feil rolle gir 403 med Problem Details") {
             withMockOAuth2Server {
                 val token = m2mTokenMedFeilRolle()
 
@@ -205,14 +204,13 @@ internal class AutentiseringIntegrasjonTest :
                         }
 
                     respons.status shouldBe HttpStatusCode.Forbidden
-                    respons.contentType()?.withoutParameters() shouldBe ContentType.Application.Json
-
-                    val feil = KotlinxJson.parseToJsonElement(respons.bodyAsText()).jsonObject
-                    feil.getValue("status").jsonPrimitive.int shouldBe 403
-                    feil.getValue("error").jsonPrimitive.content shouldBe "Forbidden"
-                    feil.getValue("message").jsonPrimitive.content shouldBe "Du har ikke tilgang til å utføre denne handlingen"
-                    feil.getValue("path").jsonPrimitive.content shouldBe "/api/v1/trekkvedtak"
-                    Instant.parse(feil.getValue("timestamp").jsonPrimitive.content)
+                    respons.contentType()?.withoutParameters() shouldBe ContentType("application", "problem+json")
+                    KotlinxJson.parseToJsonElement(respons.bodyAsText()) shouldBe
+                        buildJsonObject {
+                            put("title", "Ingen tilgang")
+                            put("status", 403)
+                            put("detail", "Du har ikke tilgang til å utføre denne handlingen")
+                        }
                 }
 
                 verify(exactly = 0) { service.hentTrekkForBruker(any()) }
