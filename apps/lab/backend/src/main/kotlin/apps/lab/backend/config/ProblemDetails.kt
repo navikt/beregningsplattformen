@@ -12,25 +12,39 @@ import io.ktor.server.plugins.requestvalidation.RequestValidationException
 import io.ktor.server.plugins.statuspages.StatusPagesConfig
 import io.ktor.server.response.respondText
 import libs.kotlinx.KotlinxJson
-import libs.log.sensitiveLogger
-
-private val apiErrorLogger = sensitiveLogger("apps.lab.backend.api.error")
+import libs.log.open
+import libs.log.sensitive
 
 internal fun StatusPagesConfig.problemDetails() {
     exception<Throwable> { call, cause ->
         when (cause) {
             is CancellationException -> throw cause
             is UgyldigTrekkgrunnlagException -> {
-                apiErrorLogger.warn("Avviste ugyldig trekkgrunnlag", cause)
-                call.respondProblem(HttpStatusCode.BadRequest, cause.detalj)
+                open.error("Avviste ugyldig trekkgrunnlag")
+                sensitive.error("Ugyldig trekkgrunnlag", cause)
+                call.respondProblem(
+                    status = HttpStatusCode.BadRequest,
+                    title = "Ugyldig forespørsel",
+                    detail = cause.detalj,
+                )
             }
             is BadRequestException, is RequestValidationException -> {
-                apiErrorLogger.warn("Avviste ugyldig beregningsforespørsel", cause)
-                call.respondProblem(HttpStatusCode.BadRequest, "Kontroller formatet og innholdet i forespørselen.")
+                open.error("Avviste ugyldig beregningsforespørsel")
+                sensitive.error("Avviste ugyldig beregningsforespørsel", cause)
+                call.respondProblem(
+                    status = HttpStatusCode.BadRequest,
+                    title = "Ugyldig forespørsel",
+                    detail = "Kontroller formatet og innholdet i forespørselen.",
+                )
             }
             else -> {
-                apiErrorLogger.error("Uventet feil ved behandling av beregningsforespørsel", cause)
-                call.respondProblem(HttpStatusCode.InternalServerError, "Det oppsto en teknisk feil. Prøv igjen senere.")
+                open.error("Uventet feil ved behandling av beregningsforespørsel")
+                sensitive.error("Uventet feil ved behandling av beregningsforespørsel", cause)
+                call.respondProblem(
+                    status = HttpStatusCode.InternalServerError,
+                    title = "Intern serverfeil",
+                    detail = "Det oppsto en teknisk feil. Prøv igjen senere.",
+                )
             }
         }
     }
@@ -43,19 +57,13 @@ private data class ProblemDetails(
     val detail: String,
 )
 
-internal suspend fun ApplicationCall.respondProblem(
+suspend fun ApplicationCall.respondProblem(
     status: HttpStatusCode,
-    detaljer: String,
+    title: String,
+    detail: String,
 ) {
-    val title =
-        when (status) {
-            HttpStatusCode.BadRequest -> "Ugyldig forespørsel"
-            HttpStatusCode.Conflict -> "Konflikt"
-            HttpStatusCode.InternalServerError -> "Intern serverfeil"
-            else -> status.description
-        }
     respondText(
-        text = KotlinxJson.encodeToString(ProblemDetails(title, status.value, detaljer)),
+        text = KotlinxJson.encodeToString(ProblemDetails(title, status.value, detail)),
         contentType = ContentType("application", "problem+json"),
         status = status,
     )

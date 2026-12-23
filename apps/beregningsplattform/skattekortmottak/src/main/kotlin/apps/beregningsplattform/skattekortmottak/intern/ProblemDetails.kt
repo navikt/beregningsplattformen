@@ -22,7 +22,8 @@ internal val SkattekortProblemDetails =
             when (cause) {
                 is CancellationException -> throw cause
                 is SkattekortUtilgjengeligException -> {
-                    open.warn("Kunne ikke kontakte skattekorttjenesten")
+                    open.error("Kunne ikke kontakte skattekorttjenesten")
+                    sensitive.error("Kunne ikke kontakte skattekorttjenesten", cause)
                     call.respondProblem(
                         status = HttpStatusCode.ServiceUnavailable,
                         title = "Tjenesten er utilgjengelig",
@@ -30,7 +31,8 @@ internal val SkattekortProblemDetails =
                     )
                 }
                 is BadRequestException, is IllegalArgumentException, is DateTimeException -> {
-                    open.warn("Avviste skattekort med ugyldig format eller innhold")
+                    open.error("Avviste skattekort med ugyldig format eller innhold")
+                    sensitive.error("Avviste skattekort med ugyldig format eller innhold", cause)
                     call.respondProblem(
                         status = HttpStatusCode.BadRequest,
                         title = "Ugyldig forespørsel",
