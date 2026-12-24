@@ -47,6 +47,7 @@ kover = "0.9.11"
 
 # Versjoner for midlertidige sikkerhetsoverstyringer
 commons-compress = "1.28.0"
+kafka-clients = "4.2.2"
 lz4-java = "1.16.0"
 snappy-java = "1.1.10.12"
 
@@ -128,6 +129,7 @@ nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimb
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 # Jackson via Logstash Logback Encoder i :libs:log (GHSA-6v53-7c9g-w56r).
 jackson3-bom = { module = "tools.jackson:jackson-bom", version.ref = "jackson3" }
+kafka-clients = { module = "org.apache.kafka:kafka-clients", version.ref = "kafka-clients" }
 # LZ4 via Kotest Testcontainers i testene for :apps:beregningsplattform (GHSA-xx22-p4ch-683r).
 lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
 # Snappy via Kafka i Kotest Testcontainers. Fjern regelen når Kafka trekker inn minst 1.1.10.9 (GHSA-gwq9-9ffj-mvrv, GHSA-xqrx-qh46-34m7, GHSA-q233-g92q-qxp6).

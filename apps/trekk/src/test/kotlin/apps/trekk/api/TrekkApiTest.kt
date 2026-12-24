@@ -43,7 +43,6 @@ import io.mockk.verify
 import libs.authorization.requireAccess
 import libs.kotlinx.KotlinxJson
 
-private const val ENDPOINT = "$API_V1/$TREKK_VEDTAK"
 private const val FODSELSNUMMER = "01019012345"
 
 internal class TrekkApiTest :
@@ -70,7 +69,7 @@ internal class TrekkApiTest :
                 }
 
                 val response =
-                    client.post(ENDPOINT) {
+                    client.post("$API_V1/trekkvedtak") {
                         contentType(ContentType.Application.Json)
                         setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
                     }
@@ -119,7 +118,7 @@ internal class TrekkApiTest :
                 }
 
                 val response =
-                    client.post(ENDPOINT) {
+                    client.post("$API_V1/trekkvedtak") {
                         contentType(ContentType.Application.Json)
                         setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
                     }
@@ -146,7 +145,7 @@ internal class TrekkApiTest :
                     }
 
                     val response =
-                        client.post(ENDPOINT) {
+                        client.post("$API_V1/trekkvedtak") {
                             contentType(ContentType.Application.Json)
                             setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
                         }
@@ -166,7 +165,7 @@ internal class TrekkApiTest :
                 }
 
                 val response =
-                    client.post(ENDPOINT) {
+                    client.post("$API_V1/trekkvedtak") {
                         contentType(ContentType.Application.Json)
                         setBody("{")
                     }
@@ -191,7 +190,7 @@ internal class TrekkApiTest :
                 }
 
                 val response =
-                    client.post(ENDPOINT) {
+                    client.post("$API_V1/trekkvedtak") {
                         contentType(ContentType.Application.Json)
                         setBody("{}")
                     }
@@ -217,7 +216,7 @@ internal class TrekkApiTest :
 
                 listOf("0101901234", "010190123456", "0101901234A").forEach { nummer ->
                     val response =
-                        client.post(ENDPOINT) {
+                        client.post("$API_V1/trekkvedtak") {
                             contentType(ContentType.Application.Json)
                             setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(nummer)))
                         }
@@ -236,7 +235,7 @@ internal class TrekkApiTest :
                 }
 
                 val response =
-                    client.post(ENDPOINT) {
+                    client.post("$API_V1/trekkvedtak") {
                         contentType(ContentType.Text.Plain)
                         setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
                     }
@@ -264,7 +263,7 @@ internal class TrekkApiTest :
                 }
 
                 val response =
-                    client.post(ENDPOINT) {
+                    client.post("$API_V1/trekkvedtak") {
                         contentType(ContentType.Application.Json)
                         setBody(KotlinxJson.encodeToString(TrekkOppslagRequest(FODSELSNUMMER)))
                     }
