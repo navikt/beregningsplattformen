@@ -1,6 +1,4 @@
-# Beregningsplattformen
-
-Beregningsplattformen mottar oppdrag og beregner utbetalinger for Navs økonomiplattform.
+![Oversiktsdiagram for beregningsplattformen](beregningsplattformen.png)
 
 ## Kom i gang
 
@@ -48,8 +46,6 @@ Kjør fra repoets rot:
 ├── gradle/                          # Gradle Wrapper og versjonskatalog
 └── dokumentasjon/                   # prosjektdokumentasjon
 ```
-
-![Oversiktsdiagram for beregningsplattformen](beregningsplattformen.png)
 
 ## GitHub Actions og deploy
 
