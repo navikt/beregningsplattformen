@@ -31,6 +31,16 @@ dependencies {
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.mockk)
     testImplementation(libs.mock.oauth2.server)
+
+    constraints {
+        testRuntimeOnly(libs.kafka.clients) {
+            because(
+                "GitHub Advisory Database: GHSA-ppj6-m59w-vr92 (>= 3.3.0, < 4.2.2), " +
+                    "GHSA-7xcv-9qfj-9q57 (>= 2.4.0, < 4.2.2) og GHSA-j27v-m9ww-p89m (>= 4.1.0, < 4.2.2). " +
+                    "Fjern regelen når Kotest Testcontainers trekker inn Kafka Clients 4.2.2 eller nyere.",
+            )
+        }
+    }
 }
 
 application {
