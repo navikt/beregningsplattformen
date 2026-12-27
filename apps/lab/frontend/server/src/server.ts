@@ -40,37 +40,21 @@ server.use(
 // Klientsider i React Router må få index.html ved refresh, ellers gir de 404 i miljø
 const KLIENTSIDER = ["/send-inn-oppdrags-xml"];
 
-server.get(KLIENTSIDER, (request, response, next) => {
-	if (!KLIENTSIDER.includes(request.path)) {
-		next();
-		return;
-	}
-
+server.get(KLIENTSIDER, (_request, response) => {
 	response.sendFile(path.join(BUILD_PATH, "index.html"));
 });
 
-function asyncHandler(
-    fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>,
-) {
-    return (req: Request, res: Response, next: NextFunction) => {
-        Promise.resolve(fn(req, res, next)).catch(next);
-    };
-}
-
 server.use(express.json());
 
-server.post("/api/v1/beregn", asyncHandler(async (request, response) => {
-  const backendUrl = new URL(
-    "/api/v1/beregn",
-    config.backendUrl,
-  ).toString();
-  await sendRequest(
-    request,
-    response,
-    backendUrl,
-    "Videresender XML-forespørsel til backend",
-  );
-}));
+server.post("/api/v1/beregn", async (request, response) => {
+	const backendUrl = new URL("/api/v1/beregn", config.backendUrl).toString();
+	await sendRequest(
+		request,
+		response,
+		backendUrl,
+		"Videresender XML-forespørsel til backend",
+	);
+});
 
 const internalRouter = express.Router();
 
@@ -82,13 +66,10 @@ internalRouter.get("/isReady", (_req: Request, res: Response) => {
     res.sendStatus(200);
 });
 
-internalRouter.get(
-    "/metrics",
-    asyncHandler(async (_req: Request, res: Response) => {
-        res.set("Content-Type", register.contentType);
-        res.send(await register.metrics());
-    }),
-);
+internalRouter.get("/metrics", async (_req, res) => {
+	res.set("Content-Type", register.contentType);
+	res.send(await register.metrics());
+});
 
 server.use("/internal", internalRouter);
 
