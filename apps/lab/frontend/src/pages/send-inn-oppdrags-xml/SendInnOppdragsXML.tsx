@@ -1,12 +1,10 @@
 import { Box, Button, HStack, VStack } from "@navikt/ds-react";
 import { type SubmitEvent, useRef, useState } from "react";
-import { postBeregn } from "../../api/apiService";
-import { LaStaaResultater } from "./components/LaStaaResultater";
+import { hentBeregningsfeilmelding, postBeregn } from "../../api/beregningApi";
 import {
 	FellesBeregningsfelt,
 	type FellesFeltfeil,
 } from "../../components/FellesBeregningsfelt";
-import { Innsendingstidslinje } from "./components/Innsendingstidslinje";
 import {
 	InnsendingerProvider,
 	useInnsendinger,
@@ -16,9 +14,10 @@ import { SkattekortSkjema } from "../../components/SkattekortSkjema";
 import { SkjemalenkeMeldinger } from "../../components/SkjemalenkeMeldinger";
 import { TrekkSkjema } from "../../components/TrekkSkjema";
 import type { BeregningResponse } from "../../types/BeregningResponse";
-import { HttpStatusCodeError } from "../../types/Error";
 import { lesSkattekort } from "../../types/Skattekort";
 import { lesTrekk, type TrekkFeil } from "../../types/Trekk";
+import { Innsendingstidslinje } from "./components/Innsendingstidslinje";
+import { LaStaaResultater } from "./components/LaStaaResultater";
 
 export default function SendInnOppdragsXML() {
 	return (
@@ -90,9 +89,7 @@ function SendInnOppdragsXMLInnhold() {
 			});
 			settRespons(response);
 		} catch (error) {
-			if (error instanceof HttpStatusCodeError && error.apiMessage) {
-				settFeilmelding(error.apiMessage);
-			}
+			settFeilmelding(hentBeregningsfeilmelding(error));
 		} finally {
 			senderRef.current = false;
 			settSender(false);

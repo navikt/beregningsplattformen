@@ -1,73 +1,93 @@
-import axios, {
-	type AxiosInstance,
-	type AxiosRequestConfig,
-	type CreateAxiosDefaults,
-} from "axios";
-import { ApiError, HttpStatusCodeError } from "../../types/Error";
+import axios, { type AxiosRequestConfig } from "axios";
 
-const config = (baseUri: string): CreateAxiosDefaults => ({
-	baseURL: baseUri,
-	timeout: 30000,
-	withCredentials: true,
+export const api = axios.create({
+	baseURL: "/api/v1",
+	timeout: 30_000,
 	headers: {
 		Pragma: "no-cache",
 		"Cache-Control": "no-cache",
-		"Content-Type": "application/json",
 	},
 });
 
-function createApi(baseUri: string): AxiosInstance {
-	const instance = axios.create(config(baseUri));
+api.interceptors.response.use(undefined, (feil: unknown) => {
+	throw new ApiKallFeil(feil);
+});
 
-	instance.interceptors.response.use(
-		(response) => response,
-		(error) => {
-			const status: number | undefined = error.response?.status;
-			const data: unknown = error.response?.data;
-			const apiMessage =
-				typeof data === "object" &&
-				data !== null &&
-				"detail" in data &&
-				typeof data.detail === "string"
-					? data.detail
-					: undefined;
-			if (status === 400 || status === 409) {
-				throw new HttpStatusCodeError(status, apiMessage);
-			}
-			if (status === 401 || status === 403) {
-				return Promise.reject(error);
-			}
-			throw new ApiError(
-				apiMessage ??
-					`Issues with connection to backend${status ? ` (HTTP ${status})` : ""}`,
-			);
-		},
-	);
-	return instance;
+export async function hentApiData<TSvar>(baseUrl: string, url: string) {
+	const { data } = await api.get<TSvar>(url, { baseURL: baseUrl });
+	return data;
 }
 
-const instances = new Map<string, AxiosInstance>();
-
-function api(baseUri: string): AxiosInstance {
-	let instance = instances.get(baseUri);
-	if (!instance) {
-		instance = createApi(baseUri);
-		instances.set(baseUri, instance);
-	}
-	return instance;
-}
-
-export async function axiosFetcher<T>(baseUri: string, url: string) {
-	const res = await api(baseUri).get<T>(url);
-	return res.data;
-}
-
-export async function axiosPostFetcher<T, U>(
-	baseUri: string,
+export async function postApiData<TInnhold, TSvar>(
+	baseUrl: string,
 	url: string,
-	body?: T,
-	requestConfig?: AxiosRequestConfig<T>,
+	body?: TInnhold,
+	requestConfig?: AxiosRequestConfig<TInnhold>,
 ) {
-	const res = await api(baseUri).post<U>(url, body, requestConfig);
-	return res.data;
+	const { data } = await api.post<TSvar>(url, body, {
+		baseURL: baseUrl,
+		...requestConfig,
+	});
+	return data;
+}
+
+type ApiFeil =
+	| { type: "avbrutt" }
+	| { type: "ikkeInnlogget" }
+	| { type: "ingenTilgang" }
+	| { type: "httpFeil"; status: number; data: unknown }
+	| { type: "tidsavbrudd" }
+	| { type: "nettverksfeil" }
+	| { type: "ukjent" };
+
+export class ApiKallFeil extends Error {
+	readonly apiFeil: ApiFeil;
+
+	constructor(årsak: unknown) {
+		super("API-kallet mislyktes.", { cause: årsak });
+		this.name = "ApiKallFeil";
+		this.apiFeil = klassifiserApiFeil(årsak);
+	}
+}
+
+export function hentApiFeilmelding(
+	feil: unknown,
+	standardmelding = "Kunne ikke fullføre forespørselen. Prøv igjen.",
+): string | null {
+	if (!(feil instanceof ApiKallFeil)) return standardmelding;
+
+	switch (feil.apiFeil.type) {
+		case "avbrutt":
+			return null;
+		case "ikkeInnlogget":
+			return "Logg inn på nytt og prøv igjen.";
+		case "ingenTilgang":
+			return "Du har ikke tilgang til å utføre handlingen.";
+		case "tidsavbrudd":
+			return "Tjenesten svarte ikke innen fristen. Prøv igjen.";
+		case "nettverksfeil":
+			return "Kunne ikke koble til tjenesten. Prøv igjen.";
+		case "httpFeil":
+		case "ukjent":
+			return standardmelding;
+	}
+}
+
+function klassifiserApiFeil(feil: unknown): ApiFeil {
+	if (axios.isCancel(feil)) return { type: "avbrutt" };
+	if (!axios.isAxiosError<unknown>(feil)) return { type: "ukjent" };
+
+	if (feil.response) {
+		const { status, data } = feil.response;
+		if (status === 401) return { type: "ikkeInnlogget" };
+		if (status === 403) return { type: "ingenTilgang" };
+		return { type: "httpFeil", status, data };
+	}
+	if (feil.code === "ECONNABORTED" || feil.code === "ETIMEDOUT") {
+		return { type: "tidsavbrudd" };
+	}
+	if (feil.request || feil.code === "ERR_NETWORK") {
+		return { type: "nettverksfeil" };
+	}
+	return { type: "ukjent" };
 }
