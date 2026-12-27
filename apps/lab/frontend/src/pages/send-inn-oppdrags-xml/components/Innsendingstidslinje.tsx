@@ -10,19 +10,19 @@ import {
 	XMarkOctagonFillIcon,
 } from "@navikt/aksel-icons";
 import {
-    BodyShort,
-    Box,
-    Button,
-    CopyButton,
-    Detail, ErrorSummary,
-    Heading,
-    HGrid,
-    HStack,
-    Label,
-    Timeline,
-    ToggleGroup,
-    Tooltip,
-    VStack,
+	BodyShort,
+	Box,
+	Button,
+	CopyButton,
+	Detail,
+	Heading,
+	HGrid,
+	HStack,
+	Label,
+	Timeline,
+	ToggleGroup,
+	Tooltip,
+	VStack,
 } from "@navikt/ds-react";
 import { useState } from "react";
 import type { BeregningResponse } from "../../../types/BeregningResponse";
@@ -163,11 +163,10 @@ function Detaljkort({
 }
 
 type Props = {
-	feilmelding: string | null;
 	respons: BeregningResponse | null;
 };
 
-export function Innsendingstidslinje({ feilmelding, respons }: Props) {
+export function Innsendingstidslinje({ respons }: Props) {
 	const [utvidedeKjeder, settUtvidedeKjeder] = useState<Set<string>>(
 		() => new Set(),
 	);
@@ -224,13 +223,7 @@ export function Innsendingstidslinje({ feilmelding, respons }: Props) {
 				<Heading id="tidslinje-heading" level="2" size="medium">
 					Innsendingstidslinje
 				</Heading>
-				{feilmelding ? (
-                    <ErrorSummary>
-                        {feilmelding.split("\n").map((linje, index) => (
-                            <ErrorSummary.Item key={index}>{linje}</ErrorSummary.Item>
-                        ))}
-                    </ErrorSummary>
-				) : allePerioder.length === 0 ? (
+				{allePerioder.length === 0 ? (
 					<BodyShort>Ingen innsendingstidslinje å vise.</BodyShort>
 				) : (
 					tidslinjeStart &&

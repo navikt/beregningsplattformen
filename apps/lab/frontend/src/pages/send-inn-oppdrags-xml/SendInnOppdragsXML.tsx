@@ -1,4 +1,4 @@
-import { Box, Button, HStack, VStack } from "@navikt/ds-react";
+import { Box, Button, HStack, LocalAlert, VStack } from "@navikt/ds-react";
 import { type SubmitEvent, useRef, useState } from "react";
 import { hentBeregningsfeilmelding, postBeregn } from "../../api/beregningApi";
 import {
@@ -41,10 +41,10 @@ function SendInnOppdragsXMLInnhold() {
 	const [trekkfeil, settTrekkfeil] = useState<TrekkFeil[]>([]);
 	const senderRef = useRef(false);
 	const [sender, settSender] = useState(false);
-	const [feilmelding, settFeilmelding] = useState<string | null>(null);
+	const [innsendingsfeil, settInnsendingsfeil] = useState<string | null>(null);
 	const [respons, settRespons] = useState<BeregningResponse | null>(null);
 	const fjernResultat = () => {
-		settFeilmelding(null);
+		settInnsendingsfeil(null);
 		settRespons(null);
 	};
 
@@ -89,7 +89,7 @@ function SendInnOppdragsXMLInnhold() {
 			});
 			settRespons(response);
 		} catch (error) {
-			settFeilmelding(hentBeregningsfeilmelding(error));
+			settInnsendingsfeil(hentBeregningsfeilmelding(error));
 		} finally {
 			senderRef.current = false;
 			settSender(false);
@@ -155,6 +155,16 @@ function SendInnOppdragsXMLInnhold() {
 							}}
 						/>
 
+						{innsendingsfeil !== null && (
+							<LocalAlert status="error">
+								<LocalAlert.Header>
+									<LocalAlert.Title>Innsendingen mislyktes</LocalAlert.Title>
+								</LocalAlert.Header>
+								<LocalAlert.Content style={{ whiteSpace: "pre-wrap" }}>
+									{innsendingsfeil}
+								</LocalAlert.Content>
+							</LocalAlert>
+						)}
 						<HStack justify="end">
 							<Button type="submit" variant="primary" size="medium">
 								Send inn
@@ -164,7 +174,7 @@ function SendInnOppdragsXMLInnhold() {
 				</VStack>
 			</Box>
 
-			<Innsendingstidslinje feilmelding={feilmelding} respons={respons} />
+			<Innsendingstidslinje respons={respons} />
 
 			<LaStaaResultater
 				gjeldende={respons?.beregningstidslinje?.beregninger ?? []}
