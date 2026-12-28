@@ -4,6 +4,8 @@ De eksisterende workflowene fanger opp nye Gradle-moduler automatisk. Du trenger
 
 Ved push til `main` finner Gradle-oppgaven `paavirkedeModuler` de påvirkede modulene. Workflowen deployer appene i `apper` og kjører `:test` for modulene i `resten`, inkludert alle påvirkede biblioteker.
 
+Endringer som bare gjelder `apps/lab/frontend/`, utløser ikke Gradle-workflowene på PR eller ved push til `main`. Frontenden har egne workflows for PR-tester og deploy.
+
 | Workflow | Når den kjører | Hva den gjør |
 |---|---|---|
 | `gradle-test-pull-request.yaml` | pull request | Kjører `:check` på alle påvirkede moduler. |
