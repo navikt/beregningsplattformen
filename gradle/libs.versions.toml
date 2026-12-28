@@ -3,20 +3,20 @@
 kotlin = "2.5.0"
 
 # Ktor
-ktorVersion = "3.6.2"
+ktorVersion = "3.6.3"
 
 # Micrometer
-micrometerVersion = "1.18.0"
+micrometerVersion = "1.18.1"
 
 # Trekktabeller
 trekkrutine2025 = "1.0_20250507160209_6be0e94"
 trekkrutine2026 = "1.0_20260113090201_5cbf08a"
 
 # Database
-flyway = "13.14.0"
+flyway = "13.15.0"
 hikaricp = "7.1.0"
 postgresql = "42.7.15"
-jdbi = "3.55.0"
+jdbi = "3.56.0"
 
 # Serialization
 jackson = "2.23.1"
@@ -25,17 +25,17 @@ kotlinx-serialization = "1.13.0"
 
 # Logging
 kotlin-logging = "3.0.5"
-logback = "1.6.8"
+logback = "1.6.10"
 logstash-logback-encoder = "9.0"
 slf4j = "2.0.20"
 
 # Messaging and tracing
 ibm-mq = "10.0.1.0"
-opentelemetry = "1.69.0"
+opentelemetry = "1.69.1"
 
 # Test
-h2 = "2.5.252"
-kotest = "6.2.7"
+h2 = "2.6.260"
+kotest = "6.3.0"
 mockk = "1.14.13"
 mock-oauth2-server = "8.1.0"
 testcontainers = "1.21.4"
@@ -47,7 +47,7 @@ kover = "0.9.11"
 
 # Versjoner for midlertidige sikkerhetsoverstyringer
 commons-compress = "1.28.0"
-kafka-clients = "4.2.2"
+kafka-clients = "4.4.0"
 lz4-java = "1.16.0"
 snappy-java = "1.1.10.12"
 

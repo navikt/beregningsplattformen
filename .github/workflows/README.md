@@ -4,6 +4,8 @@ De eksisterende workflowene fanger opp nye Gradle-moduler automatisk. Du trenger
 
 Ved push til `main` finner Gradle-oppgaven `paavirkedeModuler` de påvirkede modulene. Workflowen deployer appene i `apper` og kjører `:test` for modulene i `resten`, inkludert alle påvirkede biblioteker.
 
+Endringer som bare gjelder `apps/lab/frontend/`, utløser ikke Gradle-workflowene på PR eller ved push til `main`. Frontenden har egne workflows for PR-tester og deploy.
+
 | Workflow | Når den kjører | Hva den gjør |
 |---|---|---|
 | `gradle-test-pull-request.yaml` | pull request | Kjører `:check` på alle påvirkede moduler. |
@@ -12,7 +14,7 @@ Ved push til `main` finner Gradle-oppgaven `paavirkedeModuler` de påvirkede mod
 | `gradle-scheduled-apps-main.yaml` | mandag kl. 05 UTC | Deployer alle Gradle-apper på nytt, også når de ikke er endret. |
 | `gradle-manual-deploy.yaml` | manuelt | Deployer én app til ett miljø. `app` og `miljo` sendes til `./gradlew appDeployConfig`. Deploy til prod krever `main`. |
 | `gradle-deploy-app.yaml` | `workflow_call` | Bygger og tester appen, bygger og publiserer Docker-imaget og deployer til valgte miljøer. Brukes av Gradle-workflowene for push, ukentlig og manuell deploy. |
-| `deploy-lab-frontend-dev.yaml` | mandag kl. 05 UTC, relevante push til `main`, manuelt eller via `workflow_call` | Bygger og deployer lab-frontenden til `dev-gcp`. |
+| `lab-frontend-deploy-dev.yaml` | mandag kl. 05 UTC, relevante push til `main`, manuelt eller via `workflow_call` | Bygger og deployer lab-frontenden til `dev-gcp`. |
 | `gradle-dependency-submission.yaml` | push til `main` eller manuelt fra `main` | Rapporterer Gradle-avhengigheter til GitHub. |
 | `dependabot-automerge.yaml` | hverdager kl. 08 UTC, manuelt | Automerger kvalifiserte Dependabot-PR-er for frontend-avhengigheter med labelen `javascript`. |
 | `zizmor-scan.yaml` | pull request og push til main ved workflow-endringer, manuelt | Skanner alle filer i `.github/workflows/` med zizmor for sikkerhetsproblemer. |
