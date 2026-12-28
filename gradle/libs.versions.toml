@@ -3,7 +3,7 @@
 kotlin = "2.5.0"
 
 # Ktor
-ktorVersion = "3.6.2"
+ktorVersion = "3.6.3"
 
 # Micrometer
 micrometerVersion = "1.18.0"
