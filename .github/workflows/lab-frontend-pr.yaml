@@ -1,0 +1,19 @@
+name: Bygg og test Lab-frontenden
+
+on:
+  pull_request:
+    paths:
+      - "apps/lab/frontend/**"
+
+permissions: {}
+
+jobs:
+  build-test-pr:
+    permissions:
+      contents: read
+    uses: navikt/beregningsplattform-gha-workflows/.github/workflows/node-build-pr.yaml@74c378d5e7084080a08d28c2e021892998f290ab # ratchet:navikt/beregningsplattform-gha-workflows/.github/workflows/node-build-pr.yaml@v1.3.0
+    secrets: inherit # zizmor: ignore[secrets-inherit] trusted SHA-pinned workflow within navikt; requires inherited READER_TOKEN
+    with:
+      project-directory: apps/lab/frontend
+      has-vitest: true
+      vitest-command: pnpm run vitest --run
