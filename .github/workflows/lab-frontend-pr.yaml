@@ -1,4 +1,4 @@
-name: Bygg og test Lab-frontenden
+name: Bygg og test Lab-frontend
 
 on:
   pull_request:
