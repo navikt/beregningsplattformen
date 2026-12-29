@@ -7,6 +7,7 @@ import java.time.Month.DECEMBER
 import java.time.Month.JANUARY
 import java.time.Year
 import java.time.YearMonth
+
 import libs.beregning.Beregning
 import libs.beregning.DatoIntervall
 import libs.beregning.DelberegningType.YTELSE
