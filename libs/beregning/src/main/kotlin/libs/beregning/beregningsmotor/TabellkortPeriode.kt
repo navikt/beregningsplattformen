@@ -1,7 +1,6 @@
 package libs.beregning.beregningsmotor
 
 import java.math.BigDecimal
-import java.math.BigDecimal.ZERO
 import java.math.RoundingMode
 import java.util.PriorityQueue
 
@@ -11,7 +10,6 @@ import libs.beregning.TekstEkstraInfo
 import libs.beregning.fordeler.BeregningsScratchpad
 import libs.beregning.fordeler.OppdragDelperiode
 import libs.beregning.intRound
-import libs.beregning.skatt.SkattTabellDagerPeriode
 import libs.beregning.skatt.TabellkortPeriodetype
 import libs.beregning.util.roundToInt
 import libs.domene.skattekort.Forskuddstrekk
@@ -27,65 +25,86 @@ internal data class TabellkortPeriode(
         delperiode
             .fagomraade
             .tabellkortPeriodetype
-
-    fun tilSkattTabellDagerPerioder(): List<SkattTabellDagerPeriode> =
-        when (tabellkortPeriodetype()) {
-            TabellkortPeriodetype.VERDIBEREGNET -> tilVerdiberegnetSkattTabellDagerPerioder()
-            TabellkortPeriodetype.KALENDERBEREGNET -> listOf(tilSkattTabellDagerPeriode())
-        }
-
-    private fun tilVerdiberegnetSkattTabellDagerPerioder(): List<SkattTabellDagerPeriode> {
-        val vedtakssats = delperiode.ytelselinjer.sumOf { it.vedtakssats ?: ZERO }
-        val bruttoYtelse = delperiode.ytelselinjer.sumOf { it.sats }.stripTrailingZeros()
-        val hverdager = delperiode.periode.hverdager
-        return listOf(
-            SkattTabellDagerPeriode(
-                bruttoYtelse = hverdager.sumOf { bruttoYtelse },
-                vedtakssats = vedtakssats,
-                antallKalenderdager = hverdager.size, // TODO: Hvorfor er disse like?
-                antallArbeidsdager = hverdager.size,
-            ),
-        )
-    }
-
-    fun tilSkattTabellDagerPeriode(): SkattTabellDagerPeriode {
-        val hverdager = delperiode.periode.hverdager
-        val sumArbeidsdagSatser = delperiode.ytelselinjer.sumOf { it.vedtakssats ?: ZERO }
-
-        return hverdager.let { arbeidsdager ->
-            SkattTabellDagerPeriode(
-                bruttoYtelse = skatteGrunnlag,
-                vedtakssats = if (arbeidsdager.isEmpty()) ZERO else sumArbeidsdagSatser.divide(BigDecimal(arbeidsdager.size), 10, RoundingMode.HALF_UP),
-                antallKalenderdager = delperiode.periode.dager.size,
-                antallArbeidsdager = arbeidsdager.size,
-            )
-        }
-    }
 }
 
-interface Dagsum {
+internal interface Dagsum {
     val periode: LukketPeriode
+    val kilder: List<TabellkortPeriode>
+
     val fom get() = periode.fom
     val tom get() = periode.tom
-
-    fun overlapperMed(andre: Dagsum) = periode.overlapperMed(andre.periode)
 
     fun dager() = periode.dager()
 
     fun ukedager() = periode.ukedager()
 
+    data class BeregnedeDager(
+        val kalenderDagerGrunnlag: List<KalenderBeregnetDagsum>,
+        val verdiDagerGrunnlag: List<VerdiBeregnetDagsum>,
+    ) {
+        val kalenderDager get() = kalenderDagerGrunnlag.sumOf { it.dager() }
+
+        // TODO: Denne implementasjonen er upresis, men ment å være lik Oppdrag Z
+        fun totalAntallDager(): Int =
+            verdiDagerGrunnlag
+                .sumOf { it.verdiDager() }
+                .verdiBeregnetDager() + kalenderDager
+
+        fun ekstraInfo() {
+            val faktor = if (verdiDagerGrunnlag.sumOf { it.verdiDager() } >= BigDecimal("4.5")) BigDecimal("1.4") else BigDecimal.ONE
+            (kalenderDagerGrunnlag + verdiDagerGrunnlag).sortedBy { it.fom }.forEach { dagsum ->
+                val ekstraInfo =
+                    when (dagsum) {
+                        is KalenderBeregnetDagsum ->
+                            TekstEkstraInfo(
+                                grunn = EkstraInfo.Reasons.SKATT_TABELL_KALENDERBEREGNET_PERIODE,
+                                verdier =
+                                    mapOf(
+                                        "fom" verdi dagsum.fom,
+                                        "tom" verdi dagsum.tom,
+                                        "kalenderdager" verdi dagsum.dager(),
+                                    ),
+                            )
+
+                        is VerdiBeregnetDagsum -> {
+                            val dagerGrunnlag = dagsum.verdiDager()
+                            val skattedager = (dagerGrunnlag * faktor).setScale(2, RoundingMode.HALF_UP)
+                            TekstEkstraInfo(
+                                grunn = EkstraInfo.Reasons.SKATT_TABELL_VERDIBEREGNET_PERIODE,
+                                verdier =
+                                    mapOf(
+                                        "bruttoYtelse" verdi (dagsum.sats * dagsum.ukedager().toBigDecimal()),
+                                        "vedtakssats" verdi dagsum.vedtakssats,
+                                        "arbeidsdager" verdi dagsum.ukedager(),
+                                        "skattedager" verdi if (skattedager.remainder(BigDecimal.ONE).signum() == 0) skattedager.setScale(0) else skattedager,
+                                        "dagerGrunnlag" verdi dagerGrunnlag.setScale(2, RoundingMode.HALF_UP),
+                                    ),
+                            )
+                        }
+
+                        else -> error("Ukjent dagsumtype: ${dagsum::class.simpleName}")
+                    }
+                dagsum.kilder.forEach { kilde -> kilde.scratchpad.ekstraInfo.add(ekstraInfo) }
+            }
+        }
+
+        private fun VerdiBeregnetDagsum.verdiDager(): BigDecimal = (sats * ukedager().toBigDecimal()).divide(vedtakssats, 10, RoundingMode.HALF_UP)
+    }
+
     data class KalenderBeregnetDagsum(
         override val periode: LukketPeriode,
+        override val kilder: List<TabellkortPeriode>,
     ) : Dagsum {
         override fun toString(): String = "KalenderBeregnet[ $periode, dager = ${periode.dager()}]"
     }
 
     data class VerdiBeregnetDagsum(
         override val periode: LukketPeriode,
+        override val kilder: List<TabellkortPeriode>,
         val sats: BigDecimal,
         val vedtakssats: BigDecimal,
     ) : Dagsum {
-        constructor(periode: LukketPeriode, sats: Int, vedtakssats: Int) : this(periode, sats.toBigDecimal(), vedtakssats.toBigDecimal())
+        constructor(periode: LukketPeriode, sats: Int, vedtakssats: Int) : this(periode, listOf(), sats.toBigDecimal(), vedtakssats.toBigDecimal())
 
         override fun toString(): String {
             val intSats = sats.roundToInt()
@@ -98,13 +117,21 @@ interface Dagsum {
         internal fun fromTabellkortPeriode(t: TabellkortPeriode): Dagsum =
             when (t.tabellkortPeriodetype()) {
                 TabellkortPeriodetype.KALENDERBEREGNET ->
-                    KalenderBeregnetDagsum(t.delperiode.periode.tilLukketPeriode())
+                    KalenderBeregnetDagsum(t.delperiode.periode.tilLukketPeriode(), listOf(t))
 
                 TabellkortPeriodetype.VERDIBEREGNET ->
-                    VerdiBeregnetDagsum(t.delperiode.periode.tilLukketPeriode(), t.delperiode.ytelselinjer.sumOf { it.sats }, t.delperiode.ytelselinjer.sumOf { it.vedtakssats ?: BigDecimal.ZERO })
+                    VerdiBeregnetDagsum(
+                        t.delperiode.periode.tilLukketPeriode(),
+                        listOf(t),
+                        t.delperiode.ytelselinjer.sumOf { it.sats },
+                        t.delperiode.ytelselinjer.sumOf {
+                            it.vedtakssats
+                                ?: BigDecimal.ZERO
+                        },
+                    )
             }
 
-        fun beregnTabellkortDager(perioder: List<Dagsum>): Int {
+        fun beregnTabellkortDager(perioder: List<Dagsum>): BeregnedeDager {
             val sorted = PriorityQueue(compareBy<Dagsum> { it.periode.fom }).apply { addAll(perioder) }
             val resultat = mutableListOf<Dagsum>()
             var current = sorted.poll()
@@ -120,57 +147,59 @@ interface Dagsum {
                 }
 
                 if (current is KalenderBeregnetDagsum && del is KalenderBeregnetDagsum) {
-                    current = KalenderBeregnetDagsum(current.periode.omsluttende(del.periode) as LukketPeriode)
+                    if (current.fom.isBefore(del.fom)) {
+                        resultat.add(current.copy(periode = LukketPeriode(current.fom, del.fom.minusDays(1))))
+                    }
+                    val overlappTom = minOf(current.tom, del.tom)
+                    if (current.tom.isAfter(overlappTom)) {
+                        sorted.add(current.copy(periode = LukketPeriode(overlappTom.plusDays(1), current.tom)))
+                    }
+                    if (del.tom.isAfter(overlappTom)) {
+                        sorted.add(del.copy(periode = LukketPeriode(overlappTom.plusDays(1), del.tom)))
+                    }
+                    current = KalenderBeregnetDagsum(LukketPeriode(del.fom, overlappTom), current.kilder + del.kilder)
                     continue
                 }
 
                 if (current is KalenderBeregnetDagsum && del is VerdiBeregnetDagsum) {
                     if (current.periode.fom.isBefore(del.fom)) {
-                        resultat.add(KalenderBeregnetDagsum(LukketPeriode(current.fom, del.fom.minusDays(1))))
-                        if (current.tom.isAfter(del.tom)) {
-                            sorted.add(KalenderBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom)))
-                        }
-                        current = del
-                        continue
-                    } else {
-                        if (del.tom.isAfter(current.tom)) {
-                            sorted.add(KalenderBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom)))
-                        } else if (current.tom.isAfter(del.tom)) {
-                            sorted.add(KalenderBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom)))
-                        }
-                        current = del
-                        continue
+                        resultat.add(KalenderBeregnetDagsum(LukketPeriode(current.fom, del.fom.minusDays(1)), current.kilder))
                     }
+                    if (current.tom.isAfter(del.tom)) {
+                        sorted.add(KalenderBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom), current.kilder))
+                    }
+                    current = del
+                    continue
                 }
                 if (current is VerdiBeregnetDagsum && del is KalenderBeregnetDagsum) {
                     if (del.tom.isAfter(current.tom)) {
-                        sorted.add(KalenderBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom)))
+                        sorted.add(KalenderBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom), del.kilder))
                     }
                     continue
                 }
                 if (current is VerdiBeregnetDagsum && del is VerdiBeregnetDagsum) {
                     if (del.fom.isAfter(current.fom)) {
-                        resultat.add(VerdiBeregnetDagsum(LukketPeriode(current.fom, del.fom.minusDays(1)), current.sats, current.vedtakssats))
+                        resultat.add(VerdiBeregnetDagsum(LukketPeriode(current.fom, del.fom.minusDays(1)), current.kilder, current.sats, current.vedtakssats))
 
                         if (current.tom.isBefore(del.tom)) {
-                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom), del.sats, del.vedtakssats))
-                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, current.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom), del.kilder, del.sats, del.vedtakssats))
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, current.tom), current.kilder + del.kilder, current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         } else if (current.tom.isAfter(del.tom)) {
-                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom), current.sats, current.vedtakssats))
-                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom), current.kilder, current.sats, current.vedtakssats))
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.kilder + del.kilder, current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         } else {
-                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.kilder + del.kilder, current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         }
                         continue
                     } else {
                         if (current.tom.isBefore(del.tom)) {
-                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom), del.sats, del.vedtakssats))
-                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, current.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(current.tom.plusDays(1), del.tom), del.kilder, del.sats, del.vedtakssats))
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, current.tom), current.kilder + del.kilder, current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         } else if (current.tom.isAfter(del.tom)) {
-                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom), current.sats, current.vedtakssats))
-                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                            sorted.add(VerdiBeregnetDagsum(LukketPeriode(del.tom.plusDays(1), current.tom), current.kilder, current.sats, current.vedtakssats))
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.kilder + del.kilder, current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         } else {
-                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.sats + del.sats, current.vedtakssats + del.vedtakssats)
+                            current = VerdiBeregnetDagsum(LukketPeriode(del.fom, del.tom), current.kilder + del.kilder, current.sats + del.sats, current.vedtakssats + del.vedtakssats)
                         }
                         continue
                     }
@@ -181,62 +210,14 @@ interface Dagsum {
             val verdiBeregnet = resultat.filterIsInstance<VerdiBeregnetDagsum>()
             val kalenderBeregnet = resultat.filterIsInstance<KalenderBeregnetDagsum>()
 
-            println("*** verdiBeregnet " + verdiBeregnet)
-            println("*** kalenderBeregnet " + kalenderBeregnet)
-
-            return kalenderBeregnet.sumOf { it.dager() } +
-                (verdiBeregnet.sumOf { vb -> (vb.sats * vb.ukedager().toBigDecimal()).divide(vb.vedtakssats, 10, RoundingMode.HALF_UP) }).verdiBeregnetDager()
+            return BeregnedeDager(
+                kalenderBeregnet,
+                verdiBeregnet,
+            )
         }
     }
 }
 
 fun BigDecimal.verdiBeregnetDager(): Int = if (this.compareTo(BigDecimal("4.5")) < 0) roundToInt() else (multiply(BigDecimal("1.4"))).intRound().toInt()
 
-internal fun List<TabellkortPeriode>.beregnTabellkortDager(): Int = Dagsum.beregnTabellkortDager(this.map(Dagsum::fromTabellkortPeriode))
-
-internal fun List<TabellkortPeriode>.samleEkstraInfo(): List<TekstEkstraInfo> =
-    groupBy { it.tabellkortPeriodetype() }
-        .values
-        .fold(emptyList()) { totalEkstraInfo, perioder ->
-            val periodetype = perioder.first().tabellkortPeriodetype()
-            val perioderForBeregning = perioder.flatMap { it.tilSkattTabellDagerPerioder() }
-
-            when (periodetype) {
-                TabellkortPeriodetype.VERDIBEREGNET -> {
-                    val partitioner = perioderForBeregning.groupBy { it.vedtakssats.stripTrailingZeros() }.values
-                    val partitionEkstraInfo =
-                        partitioner.map { partition ->
-                            partition.tilVerdiberegnetPartiInfo()
-                        }
-                    val dager = partitioner.sumOf { partition -> TabellkortPeriodetype.VERDIBEREGNET.beregnAntallDager(partition) }
-                    (totalEkstraInfo + partitionEkstraInfo)
-                }
-
-                TabellkortPeriodetype.KALENDERBEREGNET -> {
-                    val dager = periodetype.beregnAntallDager(perioderForBeregning)
-                    totalEkstraInfo
-                }
-            }
-        }
-
-internal fun List<SkattTabellDagerPeriode>.tilVerdiberegnetPartiInfo(): TekstEkstraInfo {
-    val totalArbeidsdager = sumOf { it.antallArbeidsdager }
-    require(totalArbeidsdager > 0) { "Kan ikke beregne verdiberegnet partiinformasjon uten arbeidsdager" }
-    val bruttoYtelse = sumOf { it.bruttoYtelse }
-    val vedtakssats =
-        sumOf { it.vedtakssats * BigDecimal(it.antallArbeidsdager) }
-            .divide(BigDecimal(totalArbeidsdager), 10, RoundingMode.HALF_UP)
-            .stripTrailingZeros()
-    val skattedager = TabellkortPeriodetype.VERDIBEREGNET.beregnAntallDager(this)
-
-    return TekstEkstraInfo(
-        grunn = EkstraInfo.Reasons.SKATT_TABELL_VERDIBEREGNET_PARTISJON,
-        verdier =
-            mapOf(
-                "bruttoYtelse" verdi bruttoYtelse,
-                "vedtakssats" verdi vedtakssats,
-                "arbeidsdager" verdi totalArbeidsdager,
-                "skattedager" verdi skattedager,
-            ),
-    )
-}
+internal fun List<TabellkortPeriode>.beregnTabellkortDager(): Dagsum.BeregnedeDager = Dagsum.beregnTabellkortDager(this.map(Dagsum::fromTabellkortPeriode))

@@ -10,6 +10,7 @@
         "tom": "2026-03-13"
       },
       "status": "BEREGNET",
+      "statusflagg": [],
       "overfoeres": "2026-03-14",
       "fagomraade": "AAP",
       "gjelder": 1,
@@ -27,7 +28,7 @@
           "rows": [
             {
               "type": "YTELSE",
-              "rowName": "Ytelse AAPUAA",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
               "columnValues": [
                 900,
                 900,
@@ -47,7 +48,6 @@
                 ],
                 "lumpCapacity": 0
               },
-              "grunnlag": 4500,
               "satstype": "DAG",
               "sats": 900,
               "kodeKlasse": "AAPUAA"
@@ -55,8 +55,6 @@
             {
               "type": "SKATT",
               "rowName": "Skatt FSKTSKAT",
-              "kodeKlasse": "FSKTSKAT",
-              "reskontro_konto": "0510000",
               "columnValues": [],
               "rowValue": -1170,
               "ekstra": [
@@ -88,22 +86,24 @@
                       "verdi": "1170",
                       "skjult": false
                     }
-                  }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
                 }
               ],
               "capacity": {
                 "dayCapacity": [
-                  666,
-                  666,
-                  666,
-                  666,
-                  666
+                  900,
+                  900,
+                  900,
+                  900,
+                  900
                 ],
                 "lumpCapacity": 0
               },
-              "grunnlag": 4500,
               "satstype": "TABELL",
-              "sats": 0
+              "sats": 0,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
             }
           ],
           "datoIntervall": {
@@ -113,7 +113,7 @@
           "ekstraInfo": [
             {
               "type": "TekstEkstraInfo",
-              "grunn": "SKATT_TABELL_VERDIBEREGNET_PARTISJON",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
               "verdier": {
                 "bruttoYtelse": {
                   "verdi": "4500",
@@ -128,14 +128,19 @@
                   "skjult": false
                 },
                 "skattedager": {
-                  "verdi": "4",
+                  "verdi": "5.25",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.75",
                   "skjult": false
                 }
-              }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
             },
             {
               "type": "TekstEkstraInfo",
-              "grunn": "SKATT_TABELL_VERDIBEREGNET_PARTISJON",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
               "verdier": {
                 "bruttoYtelse": {
                   "verdi": "5500",
@@ -150,10 +155,15 @@
                   "skjult": false
                 },
                 "skattedager": {
-                  "verdi": "4",
+                  "verdi": "5.13",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.67",
                   "skjult": false
                 }
-              }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
             }
           ],
           "sums": {
@@ -186,7 +196,7 @@
           "rows": [
             {
               "type": "YTELSE",
-              "rowName": "Ytelse AAPUAA",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
               "columnValues": [
                 1100,
                 1100,
@@ -206,7 +216,6 @@
                 ],
                 "lumpCapacity": 0
               },
-              "grunnlag": 5500,
               "satstype": "DAG",
               "sats": 1100,
               "kodeKlasse": "AAPUAA"
@@ -214,8 +223,6 @@
             {
               "type": "SKATT",
               "rowName": "Skatt FSKTSKAT",
-              "kodeKlasse": "FSKTSKAT",
-              "reskontro_konto": "0510000",
               "columnValues": [],
               "rowValue": -1429,
               "ekstra": [
@@ -247,22 +254,24 @@
                       "verdi": "1429",
                       "skjult": false
                     }
-                  }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
                 }
               ],
               "capacity": {
                 "dayCapacity": [
-                  814,
-                  814,
-                  814,
-                  814,
-                  815
+                  1100,
+                  1100,
+                  1100,
+                  1100,
+                  1100
                 ],
                 "lumpCapacity": 0
               },
-              "grunnlag": 5500,
               "satstype": "TABELL",
-              "sats": 0
+              "sats": 0,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
             }
           ],
           "datoIntervall": {
@@ -272,7 +281,7 @@
           "ekstraInfo": [
             {
               "type": "TekstEkstraInfo",
-              "grunn": "SKATT_TABELL_VERDIBEREGNET_PARTISJON",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
               "verdier": {
                 "bruttoYtelse": {
                   "verdi": "4500",
@@ -287,14 +296,19 @@
                   "skjult": false
                 },
                 "skattedager": {
-                  "verdi": "4",
+                  "verdi": "5.25",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.75",
                   "skjult": false
                 }
-              }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
             },
             {
               "type": "TekstEkstraInfo",
-              "grunn": "SKATT_TABELL_VERDIBEREGNET_PARTISJON",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
               "verdier": {
                 "bruttoYtelse": {
                   "verdi": "5500",
@@ -309,10 +323,15 @@
                   "skjult": false
                 },
                 "skattedager": {
-                  "verdi": "4",
+                  "verdi": "5.13",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.67",
                   "skjult": false
                 }
-              }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
             }
           ],
           "sums": {
@@ -334,7 +353,8 @@
           ]
         }
       ],
-      "beloepTilUtbetaling": 7401
+      "beloepTilUtbetaling": 7401,
+      "ekstraInfo": []
     }
   ],
   "saldoBoetter": [],

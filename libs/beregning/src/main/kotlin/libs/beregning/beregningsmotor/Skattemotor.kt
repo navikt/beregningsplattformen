@@ -364,13 +364,9 @@ class Skattemotor {
         val totalGrunnlag = tabellkortPerioder.sumOf { it.skatteGrunnlag }
         if (totalGrunnlag <= ZERO) return
         val skatteDager = tabellkortPerioder.beregnTabellkortDager()
-        val partitionEkstraInfo: List<EkstraInfo> = tabellkortPerioder.samleEkstraInfo()
+        skatteDager.ekstraInfo()
 
-        tabellkortPerioder.map { it.scratchpad }.distinctBy { System.identityHashCode(it) }.forEach { scratchpad ->
-            scratchpad.ekstraInfo.addAll(partitionEkstraInfo)
-        }
-
-        val tabelltrekkBeregning = SkatteTabell.beregnTabellTrekk(tabellNummer, skatteDager, totalGrunnlag)
+        val tabelltrekkBeregning = SkatteTabell.beregnTabellTrekk(tabellNummer, skatteDager.totalAntallDager(), totalGrunnlag)
         val totalSkatt = tabelltrekkBeregning.trekkbeloep
 
         tabellkortPerioder
@@ -394,7 +390,7 @@ class Skattemotor {
                                     mapOf(
                                         "trekktabell" verdi tabellNummer,
                                         "trekkgrunnlag" verdi totalGrunnlag,
-                                        "skattedager" verdi skatteDager,
+                                        "skattedager" verdi skatteDager.totalAntallDager(),
                                         "totalSkatt" verdi totalSkatt,
                                         "skattegrunnlag" verdi periode.skatteGrunnlag,
                                         "lokalSkatt" verdi lokalSkatt,

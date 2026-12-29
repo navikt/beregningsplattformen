@@ -90,6 +90,13 @@ sealed interface EkstraInfo {
             "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, " +
                 "arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager:heltall}",
         ),
+        SKATT_TABELL_KALENDERBEREGNET_PERIODE(
+            "Kalenderberegning fra {fom:dato} til {tom:dato}: {kalenderdager:heltall} skattedager",
+        ),
+        SKATT_TABELL_VERDIBEREGNET_PERIODE(
+            "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, " +
+                "arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})",
+        ),
         AVVENT("Beregningen er satt på vent ({kodeArsak}). Overføringsdato: {datoOverfores:dato}"),
     }
 }

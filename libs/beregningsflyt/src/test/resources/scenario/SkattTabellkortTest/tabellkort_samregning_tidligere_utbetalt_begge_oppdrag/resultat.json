@@ -1,0 +1,2885 @@
+{
+  "periode": {
+    "fom": "2026-03-02",
+    "tom": "2026-03-27"
+  },
+  "beregninger": [
+    {
+      "id": null,
+      "periode": {
+        "fom": "2026-03-02",
+        "tom": "2026-03-27"
+      },
+      "status": "BEREGNET",
+      "statusflagg": [],
+      "overfoeres": "2026-03-28",
+      "fagomraade": "AAP",
+      "gjelder": 1,
+      "beregnet": "2026-03-28T11:00",
+      "utbetalesTil": null,
+      "delberegninger": [
+        {
+          "oppdragId": 0,
+          "columns": [
+            "2026-03-02",
+            "2026-03-03",
+            "2026-03-04"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                800,
+                800,
+                800
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  800,
+                  800,
+                  800
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 800,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                100,
+                100,
+                100
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  900,
+                  900,
+                  900
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 100,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -1380,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TABELL_HOVEDARBEIDSGIVER",
+                  "verdier": {
+                    "trekktabell": {
+                      "verdi": "8010",
+                      "skjult": false
+                    },
+                    "trekkgrunnlag": {
+                      "verdi": "374700",
+                      "skjult": false
+                    },
+                    "skattedager": {
+                      "verdi": "19",
+                      "skjult": false
+                    },
+                    "totalSkatt": {
+                      "verdi": "191550",
+                      "skjult": false
+                    },
+                    "skattegrunnlag": {
+                      "verdi": "2700",
+                      "skjult": false
+                    },
+                    "lokalSkatt": {
+                      "verdi": "1380",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  900,
+                  900,
+                  900
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "TABELL",
+              "sats": 0,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-02",
+            "tom": "2026-03-04"
+          },
+          "ekstraInfo": [
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "KREVER_TILBAKEKREVING",
+              "verdier": {
+                "oppdrag": {
+                  "verdi": "0",
+                  "skjult": false
+                },
+                "periode": {
+                  "verdi": "Date[2026-03-05 -> 2026-03-06]",
+                  "skjult": false
+                },
+                "utbetalt": {
+                  "verdi": "1000",
+                  "skjult": false
+                },
+                "ytelse": {
+                  "verdi": "800",
+                  "skjult": false
+                }
+              },
+              "template": "Beregning for oppdrag {oppdrag} for periode {periode} har ytelse {ytelse:beloep}, men tidligere utbetalt {utbetalt:beloep}. Dette krever tilbakekreving, som ikke er implementert enda"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2700",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "3",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "2.25",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "3.15",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "4500",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "5",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "5.25",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2100",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "2",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "1.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "2.45",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "7350",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "7",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "6.13",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "8.58",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            }
+          ],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              900,
+              900,
+              900
+            ],
+            "rowValue": -1380,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            2400,
+            300,
+            -1380
+          ]
+        },
+        {
+          "oppdragId": 0,
+          "columns": [
+            "2026-03-05",
+            "2026-03-06"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                800,
+                800
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  800,
+                  800
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 800,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "TIDLIGERE_UTBETALT",
+              "rowName": "Tidligere_utbetalt",
+              "columnValues": [],
+              "rowValue": -1000,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "TIDLIGERE_UTBETALT",
+                  "verdier": {
+                    "beregningId": {
+                      "verdi": "901",
+                      "skjult": false
+                    },
+                    "overfoertDato": {
+                      "verdi": "2026-03-20",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Tidligere utbetalt i beregning {beregningId}, overført {overfoertDato:dato}"
+                }
+              ],
+              "capacity": null,
+              "satstype": null,
+              "sats": null,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": null,
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                100,
+                100
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  400,
+                  400
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 100,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "TIDLIGERE_UTBETALT",
+              "rowName": "Tidligere_utbetalt",
+              "columnValues": [],
+              "rowValue": -1000,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "TIDLIGERE_UTBETALT",
+                  "verdier": {
+                    "beregningId": {
+                      "verdi": "901",
+                      "skjult": false
+                    },
+                    "overfoertDato": {
+                      "verdi": "2026-03-20",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Tidligere utbetalt i beregning {beregningId}, overført {overfoertDato:dato}"
+                }
+              ],
+              "capacity": null,
+              "satstype": null,
+              "sats": null,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": null,
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": 0,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_ETTERBETALING",
+                  "verdier": {
+                    "grunnlag": {
+                      "verdi": "0",
+                      "skjult": false
+                    },
+                    "prosentSats": {
+                      "verdi": "30",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt prosentberegnes fra grunnlag {grunnlag:beloep} med sats {prosentSats:prosent} prosent fordi det er etterbetaling av en tidligere utbetalt ytelse"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "PROSENT",
+              "sats": 30,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-05",
+            "tom": "2026-03-06"
+          },
+          "ekstraInfo": [
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "KREVER_TILBAKEKREVING",
+              "verdier": {
+                "oppdrag": {
+                  "verdi": "0",
+                  "skjult": false
+                },
+                "periode": {
+                  "verdi": "Date[2026-03-05 -> 2026-03-06]",
+                  "skjult": false
+                },
+                "utbetalt": {
+                  "verdi": "1000",
+                  "skjult": false
+                },
+                "ytelse": {
+                  "verdi": "800",
+                  "skjult": false
+                }
+              },
+              "template": "Beregning for oppdrag {oppdrag} for periode {periode} har ytelse {ytelse:beloep}, men tidligere utbetalt {utbetalt:beloep}. Dette krever tilbakekreving, som ikke er implementert enda"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2700",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "3",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "2.25",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "3.15",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "4500",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "5",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "5.25",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2100",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "2",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "1.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "2.45",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "7350",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "7",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "6.13",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "8.58",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            }
+          ],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              900,
+              900
+            ],
+            "rowValue": -2000,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            1600,
+            -1000,
+            200,
+            -1000,
+            0
+          ]
+        },
+        {
+          "oppdragId": 0,
+          "columns": [
+            "2026-03-07",
+            "2026-03-08",
+            "2026-03-09",
+            "2026-03-10",
+            "2026-03-11",
+            "2026-03-12",
+            "2026-03-13",
+            "2026-03-14",
+            "2026-03-15"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                0,
+                0,
+                800,
+                800,
+                800,
+                800,
+                800,
+                0,
+                0
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  0,
+                  0,
+                  800,
+                  800,
+                  800,
+                  800,
+                  800,
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 800,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                0,
+                0,
+                100,
+                100,
+                100,
+                100,
+                100,
+                0,
+                0
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  0,
+                  0,
+                  900,
+                  900,
+                  900,
+                  900,
+                  900,
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 100,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -2300,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TABELL_HOVEDARBEIDSGIVER",
+                  "verdier": {
+                    "trekktabell": {
+                      "verdi": "8010",
+                      "skjult": false
+                    },
+                    "trekkgrunnlag": {
+                      "verdi": "374700",
+                      "skjult": false
+                    },
+                    "skattedager": {
+                      "verdi": "19",
+                      "skjult": false
+                    },
+                    "totalSkatt": {
+                      "verdi": "191550",
+                      "skjult": false
+                    },
+                    "skattegrunnlag": {
+                      "verdi": "4500",
+                      "skjult": false
+                    },
+                    "lokalSkatt": {
+                      "verdi": "2300",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  0,
+                  0,
+                  900,
+                  900,
+                  900,
+                  900,
+                  900,
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "TABELL",
+              "sats": 0,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-07",
+            "tom": "2026-03-15"
+          },
+          "ekstraInfo": [
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "KREVER_TILBAKEKREVING",
+              "verdier": {
+                "oppdrag": {
+                  "verdi": "0",
+                  "skjult": false
+                },
+                "periode": {
+                  "verdi": "Date[2026-03-05 -> 2026-03-06]",
+                  "skjult": false
+                },
+                "utbetalt": {
+                  "verdi": "1000",
+                  "skjult": false
+                },
+                "ytelse": {
+                  "verdi": "800",
+                  "skjult": false
+                }
+              },
+              "template": "Beregning for oppdrag {oppdrag} for periode {periode} har ytelse {ytelse:beloep}, men tidligere utbetalt {utbetalt:beloep}. Dette krever tilbakekreving, som ikke er implementert enda"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2700",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "3",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "2.25",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "3.15",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "4500",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "5",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "5.25",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2100",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "2",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "1.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "2.45",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "7350",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "7",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "6.13",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "8.58",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            }
+          ],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              0,
+              0,
+              900,
+              900,
+              900,
+              900,
+              900,
+              0,
+              0
+            ],
+            "rowValue": -2300,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            4000,
+            500,
+            -2300
+          ]
+        },
+        {
+          "oppdragId": 0,
+          "columns": [
+            "2026-03-16",
+            "2026-03-17"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                900,
+                900
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  900,
+                  900
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 900,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                150,
+                150
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  1050,
+                  1050
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 150,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -1074,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TABELL_HOVEDARBEIDSGIVER",
+                  "verdier": {
+                    "trekktabell": {
+                      "verdi": "8010",
+                      "skjult": false
+                    },
+                    "trekkgrunnlag": {
+                      "verdi": "374700",
+                      "skjult": false
+                    },
+                    "skattedager": {
+                      "verdi": "19",
+                      "skjult": false
+                    },
+                    "totalSkatt": {
+                      "verdi": "191550",
+                      "skjult": false
+                    },
+                    "skattegrunnlag": {
+                      "verdi": "2100",
+                      "skjult": false
+                    },
+                    "lokalSkatt": {
+                      "verdi": "1074",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  1050,
+                  1050
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "TABELL",
+              "sats": 0,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-16",
+            "tom": "2026-03-17"
+          },
+          "ekstraInfo": [
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "KREVER_TILBAKEKREVING",
+              "verdier": {
+                "oppdrag": {
+                  "verdi": "0",
+                  "skjult": false
+                },
+                "periode": {
+                  "verdi": "Date[2026-03-05 -> 2026-03-06]",
+                  "skjult": false
+                },
+                "utbetalt": {
+                  "verdi": "1000",
+                  "skjult": false
+                },
+                "ytelse": {
+                  "verdi": "800",
+                  "skjult": false
+                }
+              },
+              "template": "Beregning for oppdrag {oppdrag} for periode {periode} har ytelse {ytelse:beloep}, men tidligere utbetalt {utbetalt:beloep}. Dette krever tilbakekreving, som ikke er implementert enda"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2700",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "3",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "2.25",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "3.15",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "4500",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "5",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "5.25",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2100",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "2",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "1.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "2.45",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "7350",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "7",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "6.13",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "8.58",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            }
+          ],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              1050,
+              1050
+            ],
+            "rowValue": -1074,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            1800,
+            300,
+            -1074
+          ]
+        },
+        {
+          "oppdragId": 0,
+          "columns": [
+            "2026-03-18"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                900
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  900
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 900,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "TIDLIGERE_UTBETALT",
+              "rowName": "Tidligere_utbetalt",
+              "columnValues": [],
+              "rowValue": -500,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "TIDLIGERE_UTBETALT",
+                  "verdier": {
+                    "beregningId": {
+                      "verdi": "903",
+                      "skjult": false
+                    },
+                    "overfoertDato": {
+                      "verdi": "2026-03-20",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Tidligere utbetalt i beregning {beregningId}, overført {overfoertDato:dato}"
+                }
+              ],
+              "capacity": null,
+              "satstype": null,
+              "sats": null,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": null,
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                150
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  550
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 150,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "TIDLIGERE_UTBETALT",
+              "rowName": "Tidligere_utbetalt",
+              "columnValues": [],
+              "rowValue": -500,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "TIDLIGERE_UTBETALT",
+                  "verdier": {
+                    "beregningId": {
+                      "verdi": "903",
+                      "skjult": false
+                    },
+                    "overfoertDato": {
+                      "verdi": "2026-03-20",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Tidligere utbetalt i beregning {beregningId}, overført {overfoertDato:dato}"
+                }
+              ],
+              "capacity": null,
+              "satstype": null,
+              "sats": null,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": null,
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -15,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_ETTERBETALING",
+                  "verdier": {
+                    "grunnlag": {
+                      "verdi": "50",
+                      "skjult": false
+                    },
+                    "prosentSats": {
+                      "verdi": "30",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt prosentberegnes fra grunnlag {grunnlag:beloep} med sats {prosentSats:prosent} prosent fordi det er etterbetaling av en tidligere utbetalt ytelse"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  50
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "PROSENT",
+              "sats": 30,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-18",
+            "tom": "2026-03-18"
+          },
+          "ekstraInfo": [
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "KREVER_TILBAKEKREVING",
+              "verdier": {
+                "oppdrag": {
+                  "verdi": "0",
+                  "skjult": false
+                },
+                "periode": {
+                  "verdi": "Date[2026-03-05 -> 2026-03-06]",
+                  "skjult": false
+                },
+                "utbetalt": {
+                  "verdi": "1000",
+                  "skjult": false
+                },
+                "ytelse": {
+                  "verdi": "800",
+                  "skjult": false
+                }
+              },
+              "template": "Beregning for oppdrag {oppdrag} for periode {periode} har ytelse {ytelse:beloep}, men tidligere utbetalt {utbetalt:beloep}. Dette krever tilbakekreving, som ikke er implementert enda"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2700",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "3",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "2.25",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "3.15",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "4500",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "5",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "5.25",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2100",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "2",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "1.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "2.45",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "7350",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "7",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "6.13",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "8.58",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            }
+          ],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              1050
+            ],
+            "rowValue": -1015,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            900,
+            -500,
+            150,
+            -500,
+            -15
+          ]
+        },
+        {
+          "oppdragId": 0,
+          "columns": [
+            "2026-03-19",
+            "2026-03-20",
+            "2026-03-21",
+            "2026-03-22",
+            "2026-03-23",
+            "2026-03-24",
+            "2026-03-25",
+            "2026-03-26",
+            "2026-03-27"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                900,
+                900,
+                0,
+                0,
+                900,
+                900,
+                900,
+                900,
+                900
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  900,
+                  900,
+                  0,
+                  0,
+                  900,
+                  900,
+                  900,
+                  900,
+                  900
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 900,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                150,
+                150,
+                0,
+                0,
+                150,
+                150,
+                150,
+                150,
+                150
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  1050,
+                  1050,
+                  0,
+                  0,
+                  1050,
+                  1050,
+                  1050,
+                  1050,
+                  1050
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 150,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -3757,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TABELL_HOVEDARBEIDSGIVER",
+                  "verdier": {
+                    "trekktabell": {
+                      "verdi": "8010",
+                      "skjult": false
+                    },
+                    "trekkgrunnlag": {
+                      "verdi": "374700",
+                      "skjult": false
+                    },
+                    "skattedager": {
+                      "verdi": "19",
+                      "skjult": false
+                    },
+                    "totalSkatt": {
+                      "verdi": "191550",
+                      "skjult": false
+                    },
+                    "skattegrunnlag": {
+                      "verdi": "7350",
+                      "skjult": false
+                    },
+                    "lokalSkatt": {
+                      "verdi": "3757",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  1050,
+                  1050,
+                  0,
+                  0,
+                  1050,
+                  1050,
+                  1050,
+                  1050,
+                  1050
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "TABELL",
+              "sats": 0,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-19",
+            "tom": "2026-03-27"
+          },
+          "ekstraInfo": [
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "KREVER_TILBAKEKREVING",
+              "verdier": {
+                "oppdrag": {
+                  "verdi": "0",
+                  "skjult": false
+                },
+                "periode": {
+                  "verdi": "Date[2026-03-05 -> 2026-03-06]",
+                  "skjult": false
+                },
+                "utbetalt": {
+                  "verdi": "1000",
+                  "skjult": false
+                },
+                "ytelse": {
+                  "verdi": "800",
+                  "skjult": false
+                }
+              },
+              "template": "Beregning for oppdrag {oppdrag} for periode {periode} har ytelse {ytelse:beloep}, men tidligere utbetalt {utbetalt:beloep}. Dette krever tilbakekreving, som ikke er implementert enda"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2700",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "3",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "2.25",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "3.15",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "4500",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "5",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "3.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "5.25",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "2100",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "2",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "1.75",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "2.45",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            },
+            {
+              "type": "TekstEkstraInfo",
+              "grunn": "SKATT_TABELL_VERDIBEREGNET_PERIODE",
+              "verdier": {
+                "bruttoYtelse": {
+                  "verdi": "7350",
+                  "skjult": false
+                },
+                "vedtakssats": {
+                  "verdi": "1200",
+                  "skjult": false
+                },
+                "arbeidsdager": {
+                  "verdi": "7",
+                  "skjult": false
+                },
+                "dagerGrunnlag": {
+                  "verdi": "6.13",
+                  "skjult": false
+                },
+                "skattedager": {
+                  "verdi": "8.58",
+                  "skjult": false
+                }
+              },
+              "template": "Verdiberegnet tabellkortdager-partisjon: brutto ytelse {bruttoYtelse:beloep}, vedtakssats {vedtakssats:beloep}, arbeidsdager {arbeidsdager:heltall}, skattedager {skattedager} ({dagerGrunnlag})"
+            }
+          ],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              1050,
+              1050,
+              0,
+              0,
+              1050,
+              1050,
+              1050,
+              1050,
+              1050
+            ],
+            "rowValue": -3757,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            6300,
+            1050,
+            -3757
+          ]
+        }
+      ],
+      "beloepTilUtbetaling": 7974,
+      "ekstraInfo": []
+    },
+    {
+      "id": null,
+      "periode": {
+        "fom": "2026-03-02",
+        "tom": "2026-03-27"
+      },
+      "status": "BEREGNET",
+      "statusflagg": [],
+      "overfoeres": "2026-03-28",
+      "fagomraade": "AAPARENA",
+      "gjelder": 1,
+      "beregnet": "2026-03-28T11:00",
+      "utbetalesTil": null,
+      "delberegninger": [
+        {
+          "oppdragId": 1,
+          "columns": [
+            "2026-03-02",
+            "2026-03-03",
+            "2026-03-04"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                15500,
+                15500,
+                15500
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  15500,
+                  15500,
+                  15500
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 15500,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                3100,
+                3100,
+                3100
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  18600,
+                  18600,
+                  18600
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 3100,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -28525,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TABELL_HOVEDARBEIDSGIVER",
+                  "verdier": {
+                    "trekktabell": {
+                      "verdi": "8010",
+                      "skjult": false
+                    },
+                    "trekkgrunnlag": {
+                      "verdi": "374700",
+                      "skjult": false
+                    },
+                    "skattedager": {
+                      "verdi": "19",
+                      "skjult": false
+                    },
+                    "totalSkatt": {
+                      "verdi": "191550",
+                      "skjult": false
+                    },
+                    "skattegrunnlag": {
+                      "verdi": "55800",
+                      "skjult": false
+                    },
+                    "lokalSkatt": {
+                      "verdi": "28525",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  18600,
+                  18600,
+                  18600
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "TABELL",
+              "sats": 0,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-02",
+            "tom": "2026-03-04"
+          },
+          "ekstraInfo": [],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              18600,
+              18600,
+              18600
+            ],
+            "rowValue": -28525,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            46500,
+            9300,
+            -28525
+          ]
+        },
+        {
+          "oppdragId": 1,
+          "columns": [
+            "2026-03-05",
+            "2026-03-06"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                15500,
+                15500
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  15500,
+                  15500
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 15500,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "TIDLIGERE_UTBETALT",
+              "rowName": "Tidligere_utbetalt",
+              "columnValues": [],
+              "rowValue": -600,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "TIDLIGERE_UTBETALT",
+                  "verdier": {
+                    "beregningId": {
+                      "verdi": "902",
+                      "skjult": false
+                    },
+                    "overfoertDato": {
+                      "verdi": "2026-03-20",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Tidligere utbetalt i beregning {beregningId}, overført {overfoertDato:dato}"
+                }
+              ],
+              "capacity": null,
+              "satstype": null,
+              "sats": null,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": null,
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                3100,
+                3100
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  18300,
+                  18300
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 3100,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "TIDLIGERE_UTBETALT",
+              "rowName": "Tidligere_utbetalt",
+              "columnValues": [],
+              "rowValue": -600,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "TIDLIGERE_UTBETALT",
+                  "verdier": {
+                    "beregningId": {
+                      "verdi": "902",
+                      "skjult": false
+                    },
+                    "overfoertDato": {
+                      "verdi": "2026-03-20",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Tidligere utbetalt i beregning {beregningId}, overført {overfoertDato:dato}"
+                }
+              ],
+              "capacity": null,
+              "satstype": null,
+              "sats": null,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": null,
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -10800,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_ETTERBETALING",
+                  "verdier": {
+                    "grunnlag": {
+                      "verdi": "36000",
+                      "skjult": false
+                    },
+                    "prosentSats": {
+                      "verdi": "30",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt prosentberegnes fra grunnlag {grunnlag:beloep} med sats {prosentSats:prosent} prosent fordi det er etterbetaling av en tidligere utbetalt ytelse"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  18000,
+                  18000
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "PROSENT",
+              "sats": 30,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-05",
+            "tom": "2026-03-06"
+          },
+          "ekstraInfo": [],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              18600,
+              18600
+            ],
+            "rowValue": -12000,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            31000,
+            -600,
+            6200,
+            -600,
+            -10800
+          ]
+        },
+        {
+          "oppdragId": 1,
+          "columns": [
+            "2026-03-07",
+            "2026-03-08",
+            "2026-03-09",
+            "2026-03-10",
+            "2026-03-11",
+            "2026-03-12",
+            "2026-03-13",
+            "2026-03-14",
+            "2026-03-15"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                0,
+                0,
+                15500,
+                15500,
+                15500,
+                15500,
+                15500,
+                0,
+                0
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  0,
+                  0,
+                  15500,
+                  15500,
+                  15500,
+                  15500,
+                  15500,
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 15500,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                0,
+                0,
+                3100,
+                3100,
+                3100,
+                3100,
+                3100,
+                0,
+                0
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  0,
+                  0,
+                  18600,
+                  18600,
+                  18600,
+                  18600,
+                  18600,
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 3100,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -47542,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TABELL_HOVEDARBEIDSGIVER",
+                  "verdier": {
+                    "trekktabell": {
+                      "verdi": "8010",
+                      "skjult": false
+                    },
+                    "trekkgrunnlag": {
+                      "verdi": "374700",
+                      "skjult": false
+                    },
+                    "skattedager": {
+                      "verdi": "19",
+                      "skjult": false
+                    },
+                    "totalSkatt": {
+                      "verdi": "191550",
+                      "skjult": false
+                    },
+                    "skattegrunnlag": {
+                      "verdi": "93000",
+                      "skjult": false
+                    },
+                    "lokalSkatt": {
+                      "verdi": "47542",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  0,
+                  0,
+                  18600,
+                  18600,
+                  18600,
+                  18600,
+                  18600,
+                  0,
+                  0
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "TABELL",
+              "sats": 0,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-07",
+            "tom": "2026-03-15"
+          },
+          "ekstraInfo": [],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              0,
+              0,
+              18600,
+              18600,
+              18600,
+              18600,
+              18600,
+              0,
+              0
+            ],
+            "rowValue": -47542,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            77500,
+            15500,
+            -47542
+          ]
+        },
+        {
+          "oppdragId": 1,
+          "columns": [
+            "2026-03-16",
+            "2026-03-17"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                18600,
+                18600
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  18600,
+                  18600
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 18600,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                4650,
+                4650
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  23250,
+                  23250
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 4650,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -23771,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TABELL_HOVEDARBEIDSGIVER",
+                  "verdier": {
+                    "trekktabell": {
+                      "verdi": "8010",
+                      "skjult": false
+                    },
+                    "trekkgrunnlag": {
+                      "verdi": "374700",
+                      "skjult": false
+                    },
+                    "skattedager": {
+                      "verdi": "19",
+                      "skjult": false
+                    },
+                    "totalSkatt": {
+                      "verdi": "191550",
+                      "skjult": false
+                    },
+                    "skattegrunnlag": {
+                      "verdi": "46500",
+                      "skjult": false
+                    },
+                    "lokalSkatt": {
+                      "verdi": "23771",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  23250,
+                  23250
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "TABELL",
+              "sats": 0,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-16",
+            "tom": "2026-03-17"
+          },
+          "ekstraInfo": [],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              23250,
+              23250
+            ],
+            "rowValue": -23771,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            37200,
+            9300,
+            -23771
+          ]
+        },
+        {
+          "oppdragId": 1,
+          "columns": [
+            "2026-03-18"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                18600
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  18600
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 18600,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "TIDLIGERE_UTBETALT",
+              "rowName": "Tidligere_utbetalt",
+              "columnValues": [],
+              "rowValue": -300,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "TIDLIGERE_UTBETALT",
+                  "verdier": {
+                    "beregningId": {
+                      "verdi": "904",
+                      "skjult": false
+                    },
+                    "overfoertDato": {
+                      "verdi": "2026-03-20",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Tidligere utbetalt i beregning {beregningId}, overført {overfoertDato:dato}"
+                }
+              ],
+              "capacity": null,
+              "satstype": null,
+              "sats": null,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": null,
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                4650
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  22950
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 4650,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "TIDLIGERE_UTBETALT",
+              "rowName": "Tidligere_utbetalt",
+              "columnValues": [],
+              "rowValue": -300,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "TIDLIGERE_UTBETALT",
+                  "verdier": {
+                    "beregningId": {
+                      "verdi": "904",
+                      "skjult": false
+                    },
+                    "overfoertDato": {
+                      "verdi": "2026-03-20",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Tidligere utbetalt i beregning {beregningId}, overført {overfoertDato:dato}"
+                }
+              ],
+              "capacity": null,
+              "satstype": null,
+              "sats": null,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": null,
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -6795,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_ETTERBETALING",
+                  "verdier": {
+                    "grunnlag": {
+                      "verdi": "22650",
+                      "skjult": false
+                    },
+                    "prosentSats": {
+                      "verdi": "30",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt prosentberegnes fra grunnlag {grunnlag:beloep} med sats {prosentSats:prosent} prosent fordi det er etterbetaling av en tidligere utbetalt ytelse"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  22650
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "PROSENT",
+              "sats": 30,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-18",
+            "tom": "2026-03-18"
+          },
+          "ekstraInfo": [],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              23250
+            ],
+            "rowValue": -7395,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            18600,
+            -300,
+            4650,
+            -300,
+            -6795
+          ]
+        },
+        {
+          "oppdragId": 1,
+          "columns": [
+            "2026-03-19",
+            "2026-03-20",
+            "2026-03-21",
+            "2026-03-22",
+            "2026-03-23",
+            "2026-03-24",
+            "2026-03-25",
+            "2026-03-26",
+            "2026-03-27"
+          ],
+          "rows": [
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                18600,
+                18600,
+                0,
+                0,
+                18600,
+                18600,
+                18600,
+                18600,
+                18600
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  18600,
+                  18600,
+                  0,
+                  0,
+                  18600,
+                  18600,
+                  18600,
+                  18600,
+                  18600
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 18600,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "YTELSE",
+              "rowName": "Ytelse YtelseKlasseKodeRef(kode=AAPUAA)",
+              "columnValues": [
+                4650,
+                4650,
+                0,
+                0,
+                4650,
+                4650,
+                4650,
+                4650,
+                4650
+              ],
+              "rowValue": 0,
+              "ekstra": [],
+              "capacity": {
+                "dayCapacity": [
+                  23250,
+                  23250,
+                  0,
+                  0,
+                  23250,
+                  23250,
+                  23250,
+                  23250,
+                  23250
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "DAG",
+              "sats": 4650,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "AAPUAA",
+              "reskontro_konto": null
+            },
+            {
+              "type": "SKATT",
+              "rowName": "Skatt FSKTSKAT",
+              "columnValues": [],
+              "rowValue": -83199,
+              "ekstra": [
+                {
+                  "type": "TekstEkstraInfo",
+                  "grunn": "SKATT_TABELL_HOVEDARBEIDSGIVER",
+                  "verdier": {
+                    "trekktabell": {
+                      "verdi": "8010",
+                      "skjult": false
+                    },
+                    "trekkgrunnlag": {
+                      "verdi": "374700",
+                      "skjult": false
+                    },
+                    "skattedager": {
+                      "verdi": "19",
+                      "skjult": false
+                    },
+                    "totalSkatt": {
+                      "verdi": "191550",
+                      "skjult": false
+                    },
+                    "skattegrunnlag": {
+                      "verdi": "162750",
+                      "skjult": false
+                    },
+                    "lokalSkatt": {
+                      "verdi": "83199",
+                      "skjult": false
+                    }
+                  },
+                  "template": "Skatt trukket etter tabell {trekktabell}, grunnlag {trekkgrunnlag:beloep}, skattedager {skattedager:heltall}, total beregnet skatt {totalSkatt:beloep}, lokalt skattegrunnlag {skattegrunnlag:beloep}, lokal skatteandel {lokalSkatt:beloep}"
+                }
+              ],
+              "capacity": {
+                "dayCapacity": [
+                  23250,
+                  23250,
+                  0,
+                  0,
+                  23250,
+                  23250,
+                  23250,
+                  23250,
+                  23250
+                ],
+                "lumpCapacity": 0
+              },
+              "satstype": "TABELL",
+              "sats": 0,
+              "oppdragslinjekjedeId": null,
+              "trekkVedtakId": null,
+              "skattType": null,
+              "kodeKlasse": "FSKTSKAT",
+              "reskontro_konto": "0510000"
+            }
+          ],
+          "datoIntervall": {
+            "fom": "2026-03-19",
+            "tom": "2026-03-27"
+          },
+          "ekstraInfo": [],
+          "sums": {
+            "type": "SUM",
+            "rowName": "Sum",
+            "columnValues": [
+              23250,
+              23250,
+              0,
+              0,
+              23250,
+              23250,
+              23250,
+              23250,
+              23250
+            ],
+            "rowValue": -83199,
+            "ekstra": [],
+            "capacity": null,
+            "satstype": null,
+            "sats": null,
+            "oppdragslinjekjedeId": null,
+            "trekkVedtakId": null,
+            "skattType": null,
+            "kodeKlasse": null,
+            "reskontro_konto": null
+          },
+          "sumColumn": [
+            130200,
+            32550,
+            -83199
+          ]
+        }
+      ],
+      "beloepTilUtbetaling": 216068,
+      "ekstraInfo": []
+    }
+  ],
+  "saldoBoetter": [],
+  "satsBoetter": [],
+  "initielleSaldoBoetter": [],
+  "initielleSatsBoetter": [],
+  "restFrikortBeloep": null
+}

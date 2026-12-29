@@ -969,7 +969,7 @@ class SkattemotorTest :
             assertSkattelinjerHarKonto(ordinaer, "FSKTSKAT", "0510000")
         }
 
-        test("beregnSkatteTrekk med tabellkort hovedarbeidsgiver legger til partiinformasjon for verdiberegnet dagberegning") {
+        test("beregnSkatteTrekk med tabellkort hovedarbeidsgiver legger til periodeinformasjon fra verdiberegnet dagberegning") {
             val periode = DatoIntervall("2026-03-02", "2026-03-13")
             val grunnOppdrag = oppdragMedId()
             val grunnLinje = grunnOppdrag.alleOppdragslinjer.first()
@@ -1035,11 +1035,27 @@ class SkattemotorTest :
             val result = skattemotor.beregnSkatteTrekk(medYtelse)
 
             val scratchpad = result.segmenter.first().scratchpad[OppdragId(1)]!!
-            val partiinformasjon = scratchpad.ekstraInfo.filterIsInstance<TekstEkstraInfo>()
+            val periodeinformasjon = scratchpad.ekstraInfo.filterIsInstance<TekstEkstraInfo>()
 
-            partiinformasjon shouldHaveSize 2
-            partiinformasjon.map { it.verdier["vedtakssats"]!!.verdi }.toSet() shouldBe setOf("1200", "1500")
-            partiinformasjon.map { it.verdier["bruttoYtelse"]!!.verdi }.toSet() shouldBe setOf("4500", "5500")
+            periodeinformasjon shouldHaveSize 2
+            periodeinformasjon.map { it.grunn }.toSet() shouldBe setOf(EkstraInfo.Reasons.SKATT_TABELL_VERDIBEREGNET_PERIODE)
+            periodeinformasjon.map { info -> info.verdier.mapValues { it.value.verdi } }.toSet() shouldBe
+                setOf(
+                    mapOf(
+                        "bruttoYtelse" to "4500",
+                        "vedtakssats" to "1200",
+                        "arbeidsdager" to "5",
+                        "dagerGrunnlag" to "3.75",
+                        "skattedager" to "5.25",
+                    ),
+                    mapOf(
+                        "bruttoYtelse" to "5500",
+                        "vedtakssats" to "1500",
+                        "arbeidsdager" to "5",
+                        "dagerGrunnlag" to "3.67",
+                        "skattedager" to "5.13",
+                    ),
+                )
         }
 
         test("beregnSkatteTrekk med tabellkort fordeler korrekt mellom etterbetaling og tabelltrekk perioder") {
